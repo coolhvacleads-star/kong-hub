@@ -331,6 +331,11 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
         "streaks": streak_note.get("rows") if isinstance(streak_note, dict) else None,
     }
     (folder / "latest.json").write_text(json.dumps(latest, indent=2), encoding="utf-8")
+    try:
+        from hub.model_v48 import stamp_qb1
+        print("model v48 qb1 stamp:", stamp_qb1(PWA_DIR.parent, payload))
+    except Exception as exc:
+        print(f"model v48 qb1 stamp skipped: {type(exc).__name__}: {exc}")
     return latest
 
 

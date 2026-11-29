@@ -1686,17 +1686,68 @@ function keyNumbersEl(game, open) {
 
 function rankText(r) { return r == null ? "" : " (#" + r + ")"; }
 
+function m48Team(code) {
+  return ({ LA: "LAR", WSH: "WAS", JAC: "JAX" })[code] || code;
+}
+
+function qbNamesMatch(left, right) {
+  const norm = s => String(s || "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\b(jr|sr|ii|iii|iv|v)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (!left || !right) return false;
+  if (norm(left) === norm(right)) return true;
+  const parts = s => {
+    const bits = String(s || "").toLowerCase().replace(/[^a-z. ]/g, " ").replace(/\b(jr|sr|ii|iii|iv|v)\b/g, " ").replace(/\./g, " ").split(/\s+/).filter(Boolean);
+    return bits.length ? [bits.slice(0, -1).join(""), bits[bits.length - 1]] : ["", ""];
+  };
+  const [fa, la] = parts(left), [fb, lb] = parts(right);
+  if (!la || la !== lb) return false;
+  if (fa && fb && (fa === fb || fa.startsWith(fb) || fb.startsWith(fa))) return true;
+  return !!(fa && fb && fa[0] === fb[0]);
+}
+
+function weekQb1Name(team) {
+  const code = m48Team(team);
+  const players = (state.data && state.data.players) || [];
+  const hit = players.find(p => p.qb1 && p.pos === "QB" && m48Team(p.team) === code);
+  return hit ? hit.name : null;
+}
+
+function teamQb(teamCode, block) {
+  const starter = weekQb1Name(teamCode) || (block && block.qb1 && block.qb1.name) || null;
+  const listed = (block && block.qbs) || [];
+  const fromField = block && block.qb1 && (!starter || qbNamesMatch(block.qb1.name, starter)) ? block.qb1 : null;
+  const hit = (fromField && (fromField.dropbacks || fromField.epa_db != null || fromField.cpoe != null))
+    ? fromField
+    : (starter ? listed.find(q => qbNamesMatch(q.name, starter)) : null);
+  if (starter) {
+    const n = (hit && hit.dropbacks) || 0;
+    const small = !!(hit && hit.small_sample) || n < 60;
+    const note = (hit && hit.sample_note) || (n <= 0 ? "No 2026 dropbacks on this team yet" : (small ? ("Small sample: " + n + " dropbacks") : null));
+    return { name: starter, epa_db: hit && hit.epa_db, sr: hit && hit.sr, cpoe: hit && hit.cpoe, pressure_rate: hit && hit.pressure_rate, dropbacks: n, small_sample: small, sample_note: note };
+  }
+  return fromField || {};
+}
+
+function qbLabel(q) {
+  if (!q || !q.name) return "—";
+  if (q.small_sample) return q.name + (q.dropbacks ? " (" + q.dropbacks + " snaps)" : " (no 2026 snaps)");
+  return q.name;
+}
+
+function qbCpoe(q) {
+  if (!q || q.cpoe == null) return "—";
+  return (q.cpoe > 0 ? "+" : "") + q.cpoe;
+}
+
 function teamMetricsEl(game) {
   const teams = state.m48 && state.m48.epa && state.m48.epa.teams;
   if (!teams) return null;
-  const fix = t => ({ LA: "LAR", WSH: "WAS" }[t] || t);
-  const a = teams[fix(game.away)], h = teams[fix(game.home)];
+  const a = teams[m48Team(game.away)], h = teams[m48Team(game.home)];
   if (!a || !h) return null;
   const card = document.createElement("article");
   card.className = "slip";
   const f = v => v == null ? "—" : (v > 0 ? "+" : "") + v.toFixed(2);
   const pct = v => v == null ? "—" : (v * 100).toFixed(1) + "%";
-  const qb = t => (t.qbs || [])[0] || {};
+  const qa = teamQb(game.away, a), qh = teamQb(game.home, h);
   const rows = [
     ["Off EPA/dropback", f(a.off && a.off.epa_db) + rankText(a.off && a.off.epa_db_rank), f(h.off && h.off.epa_db) + rankText(h.off && h.off.epa_db_rank)],
     ["Off EPA/rush", f(a.off && a.off.epa_rush) + rankText(a.off && a.off.epa_rush_rank), f(h.off && h.off.epa_rush) + rankText(h.off && h.off.epa_rush_rank)],
@@ -1706,10 +1757,11 @@ function teamMetricsEl(game) {
     ["Def success rate", pct(a.def && a.def.sr) + rankText(a.def && a.def.sr_rank), pct(h.def && h.def.sr) + rankText(h.def && h.def.sr_rank)],
     ["Pressure rate (D)", pct(a.pressure_rate) + rankText(a.pressure_rate_rank), pct(h.pressure_rate) + rankText(h.pressure_rate_rank)],
     ["Pressure allowed (O)", pct(a.pressure_allowed) + rankText(a.pressure_allowed_rank), pct(h.pressure_allowed) + rankText(h.pressure_allowed_rank)],
-    ["QB", (qb(a).name || "—"), (qb(h).name || "—")],
-    ["QB CPOE", qb(a).cpoe == null ? "—" : (qb(a).cpoe > 0 ? "+" : "") + qb(a).cpoe, qb(h).cpoe == null ? "—" : (qb(h).cpoe > 0 ? "+" : "") + qb(h).cpoe],
-    ["QB EPA/dropback", f(qb(a).epa_db), f(qb(h).epa_db)],
-    ["QB pressured", pct(qb(a).pressure_rate), pct(qb(h).pressure_rate)],
+    ["QB", qbLabel(qa), qbLabel(qh)],
+    ["QB EPA/play", f(qa.epa_db), f(qh.epa_db)],
+    ["QB success rate", pct(qa.sr), pct(qh.sr)],
+    ["QB CPOE", qbCpoe(qa), qbCpoe(qh)],
+    ["QB pressured", pct(qa.pressure_rate), pct(qh.pressure_rate)],
   ];
   const table = document.createElement("table");
   table.className = "vs-log";
@@ -1719,7 +1771,9 @@ function teamMetricsEl(game) {
   title.textContent = "📊 EPA, success rate, CPOE, pressure";
   const note = document.createElement("p");
   note.className = "meta";
-  note.textContent = "Ranks 1 = best. Info only: out of sample (2023-26) these did not beat closing spreads or totals, so they do not move the sim. Garbage time (Q4, win prob under 5% or over 95%) is filtered out.";
+  const sample = [qa, qh].filter(q => q && q.small_sample && q.sample_note).map(q => q.name + ": " + q.sample_note).join(" · ");
+  note.textContent = "QB rows use this week's verified starters and their 2026 dropbacks on the current team only. Ranks 1 = best. Info only: out of sample (2023-26) these did not beat closing spreads or totals, so they do not move the sim. Garbage time (Q4, win prob under 5% or over 95%) is filtered out."
+    + (sample ? " " + sample + "." : "");
   card.append(title, table, note);
   const keys = keyNumbersEl(game, true);
   if (keys) card.append(keys);

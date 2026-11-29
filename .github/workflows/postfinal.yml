@@ -41,14 +41,17 @@ jobs:
           FORCE: ${{ github.event.inputs.force }}
           REPLAY: ${{ github.event.inputs.replay }}
         run: |
-          set -uo pipefail
-          sb=$(curl -sf --retry 3 --max-time 20 "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard" || echo '{"events":[]}')
-          finals=$(echo "$sb" | jq -c '[.events[]? | select(.competitions[0].status.type.name=="STATUS_FINAL" and .competitions[0].status.type.completed==true) | .id] | sort')
-          state=$(gh api -H "Accept: application/vnd.github.raw" "repos/${{ github.repository }}/contents/data/finals-state.json?ref=gh-pages" 2>/dev/null || echo '{}')
-          seen=$(echo "$state" | jq -c '[(.finals // {}) | to_entries[] | .value.id] | sort' 2>/dev/null || echo '[]')
+          set -u
+          sb=$(curl -sf --retry 3 --max-time 20 "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard") || sb='{"events":[]}'
+          finals=$(printf '%s' "$sb" | jq -c '[.events[]? | select(.competitions[0].status.type.name=="STATUS_FINAL" and .competitions[0].status.type.state=="post" and .competitions[0].status.type.completed==true) | .id] | sort') || finals='[]'
+          # Capture only one JSON value. `$(cmd || echo '{}')` would concatenate a 404 body with {}.
+          state=$(gh api -H "Accept: application/vnd.github.raw" "repos/${{ github.repository }}/contents/data/finals-state.json?ref=gh-pages") || state='{}'
+          seen=$(printf '%s' "$state" | jq -c '[(.finals // {}) | to_entries[] | .value.id // empty] | sort') || seen='[]'
+          echo "$finals" | jq -e 'type=="array"' >/dev/null || finals='[]'
+          echo "$seen" | jq -e 'type=="array"' >/dev/null || seen='[]'
           fresh=$(jq -n --argjson f "$finals" --argjson s "$seen" '$f - $s | length')
           echo "finals=$finals seen=$seen new=$fresh"
-          if [ "$fresh" -gt 0 ] || [ "$FORCE" = "true" ] || [ -n "$REPLAY" ]; then
+          if [ "$fresh" -gt 0 ] || [ "$FORCE" = "true" ] || [ -n "${REPLAY:-}" ]; then
             echo "new=true" >> "$GITHUB_OUTPUT"
           else
             echo "new=false" >> "$GITHUB_OUTPUT"

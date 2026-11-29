@@ -809,14 +809,34 @@ def _fit_skill(skill: list[dict], book_key: str, cal_key: str, target, total: fl
 
 
 def starter_volume(qb: dict | None, att=None) -> bool:
-    """A starter rate needs 80+ dropbacks and no relief-sized attempt sample."""
+    """True when a packed per-game attempt rate is already starter-sized."""
     if qb is None:
         return False
-    if float(qb.get("dropbacks") or 0.0) < 80.0:
-        return False
-    if att is not None and float(att) < 15.0:
-        return False
-    return True
+    if att is not None:
+        return float(att) >= 15.0
+    return float(qb.get("dropbacks") or 0.0) >= 80.0
+
+
+def passing_priors(qb: dict, att, comp, pyd, ptd):
+    """Fill missing starter passing means so a short sample cannot emit 0 TDs or a mid-40s completion rate."""
+    league_att, league_cmp, league_ypa, league_tda, min_cmp = 32.0, 0.645, 7.0, 0.046, 0.55
+    cmp_rt = min(0.75, max(min_cmp, float(qb.get("comp") or qb.get("qb_base_comp") or league_cmp)))
+    ypa = min(8.5, max(6.0, float(qb.get("ypa") or qb.get("qb_base_ypa") or league_ypa)))
+    tda = min(0.08, max(0.035, float(qb.get("ptd") or league_tda)))
+    filled_comp = False
+    if att is None:
+        att = league_att
+    att = min(42.0, max(24.0, float(att)))
+    if comp is None:
+        comp = att * cmp_rt
+        filled_comp = True
+    if pyd is None:
+        pyd = att * ypa
+    if ptd is None or float(ptd) < 0.15:
+        ptd = min(2.2, max(1.0, att * tda))
+    if filled_comp and att > 0 and float(comp) / att < min_cmp:
+        comp = att * min_cmp
+    return att, comp, pyd, ptd
 
 
 VOLUME_FLAGS: list[dict] = []
@@ -844,9 +864,9 @@ def _clamp_calibrated_volume(players: list[dict], qb: dict | None) -> None:
         pyd = qb.get("_cal_pyd")
         if att not in (None, 0) and comp is not None:
             rate = float(comp) / float(att)
-            if rate < 0.50:
-                _flag_volume(qb, "comp_pct", rate, 0.50, f"{comp:.1f}/{att:.1f} = {rate:.1%} below 50%")
-                qb["_cal_comp"] = float(att) * 0.50
+            if rate < 0.55:
+                _flag_volume(qb, "comp_pct", rate, 0.55, f"{comp:.1f}/{att:.1f} = {rate:.1%} below 55%")
+                qb["_cal_comp"] = float(att) * 0.55
                 comp = qb["_cal_comp"]
             elif rate > 0.75:
                 _flag_volume(qb, "comp_pct", rate, 0.75, f"{comp:.1f}/{att:.1f} = {rate:.1%} above 75%")
@@ -889,7 +909,7 @@ def audit_pass_volume(payload: dict) -> list[dict]:
             att, comp, pyd = mean("pass_att"), mean("completions"), mean("pass_yds")
             if att and att > 0 and comp is not None:
                 rate = float(comp) / float(att)
-                if rate < 0.50 or rate > 0.75:
+                if rate < 0.55 or rate > 0.75:
                     flags.append({"player": player.get("name"), "team": player.get("team"), "kind": "comp_pct", "value": round(rate, 3), "detail": f"{comp:.1f} comps / {att:.1f} att"})
             if comp and comp > 0 and pyd is not None:
                 ypc = float(pyd) / float(comp)
@@ -968,9 +988,10 @@ def _set_market_means(players: list[dict], qb: dict | None) -> None:
     comp = qb.get("comp_pg")
     pyd = qb.get("pass_yds_pg")
     ptd = qb.get("pass_td_pg")
-    # Unproven or relief-sample QB1s fall through to the market and skill targets.
-    if not starter_volume(qb, att):
+    # A relief-sized attempt rate is ignored; missing starter fields get shrinkage floors.
+    if att is not None and float(att) < 15.0:
         att = comp = pyd = ptd = None
+    att, comp, pyd, ptd = passing_priors(qb, att, comp, pyd, ptd)
     if pyd is None and att is not None:
         pyd = float(att) * float(qb.get("ypa") or 6.5)
     if pyd is not None:
@@ -1110,7 +1131,7 @@ def _redraw_markets(side: dict, rng, trials: int, team_pass: list[float], own_sc
     skill = [player for player in players if player.get("_cal_rec") is not None or player.get("_cal_yds") is not None]
     if qb is None and not skill:
         return
-    own_pass = qb is not None and qb.get("bookPass") not in (None, "")
+    own_pass = qb is not None and (qb.get("_cal_comp") is not None or qb.get("_cal_pyd") is not None)
     backs = [player for player in players if player.get("pos") == "RB" and float(player.get("_gadget") or 0.0) > 0]
     for trial in range(trials):
         for player in backs:
@@ -1147,7 +1168,9 @@ def _redraw_markets(side: dict, rng, trials: int, team_pass: list[float], own_sc
         else:
             qb["box"]["att"][trial] = float(max(int(qb["box"]["comp"][trial]), nb_draw(rng, float(att), ATT_R)))
         ptd = qb.get("_cal_ptd")
-        qb["box"]["ptd"][trial] = 0.0 if ptd is None else float(_poisson(rng, float(ptd)))
+        # Keep the drive-loop total when no prior exists. Never force a starter to 0 TDs.
+        if ptd is not None:
+            qb["box"]["ptd"][trial] = float(_poisson(rng, float(ptd)))
         if snap_volume:
             margin = None if own_score is None or opp_score is None else float(own_score[trial]) - float(opp_score[trial])
             from hub.role_cap import apply_script_trial

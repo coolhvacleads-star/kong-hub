@@ -1111,39 +1111,73 @@ def per_week(rows: list, key: str, snaps: list | None = None) -> float | None:
 
 
 def qb_pass_rates(logs: list, team: str, *, ramp: float = RAMP_SHARE, snaps: list | None = None) -> dict:
-    """Attempts, yards, and touchdowns per game for the quarterback who is on the field."""
+    """Attempts, yards, and touchdowns per game for the quarterback who is on the field.
+
+    Starter games (15+ attempts) are shrunk toward a prior-club or league mean
+    with a weight of 80 attempts. A short current-club sample is no longer dropped,
+    so a mid-season starter is not left with empty passing priors.
+    """
     def started(rows: list) -> list:
         # Relief appearances (under 15 attempts) are not starter volume.
         return [row for row in rows if (row.get("pass_attempts") or 0) >= 15]
 
     here = started([row for row in logs if _canon(row.get("team") or "") == team])
     prior = started([row for row in logs if _canon(row.get("team") or "") != team])
-    source = here if here else prior
-    if not source:
+    if not here and not prior:
         return {}
-    dropbacks = sum(float(row.get("pass_attempts") or 0) for row in source)
-    if dropbacks < 80:
-        return {}
-    scale = 1.0 if source is here else ramp
-    attempts = per_week(source, "pass_attempts", snaps)
-    yards = per_week(source, "pass_yards", snaps)
-    completions = per_week(source, "completions", snaps)
-    touchdowns = per_week(source, "pass_tds", snaps)
-    # A week file that never copied passing_tds stores 0 on every start.
-    if attempts and attempts >= 15 and (touchdowns or 0) < 0.15:
-        touchdowns = None
-    found = {}
-    if attempts:
-        found["att_pg"] = round(attempts * scale, 2)
-    if completions:
-        found["comp_pg"] = round(completions * scale, 2)
-    if yards:
-        found["pass_yds_pg"] = round(yards * scale, 2)
-    if touchdowns:
-        found["pass_td_pg"] = round(touchdowns * scale, 2)
-    elif attempts:
-        found["pass_td_pg"] = round(min(2.2, max(1.0, attempts * 0.046 * scale)), 2)
-    return found
+
+    def weekly(rows: list):
+        if not rows:
+            return None, None, None, None, 0.0
+        attempts = per_week(rows, "pass_attempts", snaps)
+        completions = per_week(rows, "completions", snaps)
+        yards = per_week(rows, "pass_yards", snaps)
+        touchdowns = per_week(rows, "pass_tds", snaps)
+        n_att = sum(float(row.get("pass_attempts") or 0) for row in rows)
+        # A week file that never copied passing_tds stores 0 on every start.
+        if attempts and attempts >= 15 and (touchdowns or 0) < 0.15:
+            touchdowns = None
+        return attempts, completions, yards, touchdowns, n_att
+
+    cur_att, cur_comp, cur_yds, cur_tds, cur_n = weekly(here)
+    pri_att, pri_comp, pri_yds, pri_tds, pri_n = weekly(prior)
+
+    league_att, league_cmp, league_ypa, league_tda = 32.0, 0.645, 7.0, 0.046
+    shrink_k, min_cmp = 80.0, 0.55
+
+    def blend(cur, n_cur, pri, n_pri, league):
+        if cur is None and pri is None:
+            return league, True
+        if cur is None:
+            weight = n_pri / (n_pri + shrink_k) if n_pri else 0.0
+            return weight * pri + (1.0 - weight) * league, n_pri < shrink_k
+        prior_val = pri if pri is not None else league
+        weight = n_cur / (n_cur + shrink_k)
+        return weight * cur + (1.0 - weight) * prior_val, n_cur < shrink_k
+
+    def per_att(num, den):
+        if num is None or not den or den <= 0:
+            return None
+        return float(num) / float(den)
+
+    att, _thin_att = blend(cur_att, cur_n, pri_att, pri_n, league_att)
+    att = min(42.0, max(24.0, float(att)))
+    cmp_rt, thin_cmp = blend(per_att(cur_comp, cur_att), cur_n, per_att(pri_comp, pri_att), pri_n, league_cmp)
+    if thin_cmp:
+        cmp_rt = max(cmp_rt, min_cmp)
+    cmp_rt = min(0.75, max(min_cmp if thin_cmp else 0.0, cmp_rt))
+    ypa, _ = blend(per_att(cur_yds, cur_att), cur_n, per_att(pri_yds, pri_att), pri_n, league_ypa)
+    ypa = min(8.5, max(6.0, float(ypa)))
+    td_rt, thin_td = blend(per_att(cur_tds, cur_att), cur_n, per_att(pri_tds, pri_att), pri_n, league_tda)
+    td_pg = att * float(td_rt)
+    if td_pg < 0.15 or (thin_td and td_pg < 1.0):
+        td_pg = min(2.2, max(1.0, att * league_tda))
+    return {
+        "att_pg": round(att, 2),
+        "comp_pg": round(att * cmp_rt, 2),
+        "pass_yds_pg": round(att * ypa, 2),
+        "pass_td_pg": round(td_pg, 2),
+    }
 
 
 def usage_rate(logs: list, team: str, *, ramp: float = RAMP_SHARE, snaps: list | None = None) -> dict:

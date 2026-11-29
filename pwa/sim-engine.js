@@ -1111,9 +1111,23 @@
   
   function starterVolume(qb, att) {
     if (!qb) return false;
-    if (+(qb.dropbacks || 0) < 80) return false;
-    if (att != null && +att < 15) return false;
-    return true;
+    if (att != null) return +att >= 15;
+    return +(qb.dropbacks || 0) >= 80;
+  }
+
+  function passingPriors(qb, att, comp, pyd, ptd) {
+    const leagueAtt = 32, leagueCmp = 0.645, leagueYpa = 7, leagueTda = 0.046, minCmp = 0.55;
+    const cmpRt = Math.min(0.75, Math.max(minCmp, +(qb.comp || qb.qb_base_comp || leagueCmp)));
+    const ypa = Math.min(8.5, Math.max(6.0, +(qb.ypa || qb.qb_base_ypa || leagueYpa)));
+    const tda = Math.min(0.08, Math.max(0.035, +(qb.ptd || leagueTda)));
+    let filledComp = false;
+    if (att == null) att = leagueAtt;
+    att = Math.min(42, Math.max(24, +att));
+    if (comp == null) { comp = att * cmpRt; filledComp = true; }
+    if (pyd == null) pyd = att * ypa;
+    if (ptd == null || +ptd < 0.15) ptd = Math.min(2.2, Math.max(1.0, att * tda));
+    if (filledComp && att > 0 && +comp / att < minCmp) comp = att * minCmp;
+    return { att, comp, pyd, ptd };
   }
 
   function flagVolume(player, kind, value, bound, detail) {
@@ -1129,9 +1143,9 @@
       let pyd = qb._cal_pyd;
       if (att && att > 0 && comp != null) {
         const rate = +comp / +att;
-        if (rate < 0.50) {
-          flagVolume(qb, "comp_pct", rate, 0.50, comp.toFixed(1) + "/" + att.toFixed(1) + " below 50%");
-          qb._cal_comp = +att * 0.50;
+        if (rate < 0.55) {
+          flagVolume(qb, "comp_pct", rate, 0.55, comp.toFixed(1) + "/" + att.toFixed(1) + " below 55%");
+          qb._cal_comp = +att * 0.55;
           comp = qb._cal_comp;
         } else if (rate > 0.75) {
           flagVolume(qb, "comp_pct", rate, 0.75, comp.toFixed(1) + "/" + att.toFixed(1) + " above 75%");
@@ -1203,7 +1217,9 @@
     let comp = qb.comp_pg == null ? null : +qb.comp_pg;
     let pyd = qb.pass_yds_pg == null ? null : +qb.pass_yds_pg;
     let ptd = qb.pass_td_pg == null ? null : +qb.pass_td_pg;
-    if (!starterVolume(qb, att)) att = comp = pyd = ptd = null;
+    if (att != null && att < 15) att = comp = pyd = ptd = null;
+    const filled = passingPriors(qb, att, comp, pyd, ptd);
+    att = filled.att; comp = filled.comp; pyd = filled.pyd; ptd = filled.ptd;
     if (pyd == null && att != null) pyd = att * +(qb.ypa || 6.5);
     if (pyd != null) pyd *= dvpMult(qb, "dvp_pass");
     const qbCut = practiceMult(qb);
@@ -1228,7 +1244,6 @@
     const skillYds = skill.reduce(function (sum, player) { return sum + (+player._cal_yds || 0); }, 0);
     if (qb._cal_comp == null) qb._cal_comp = skillRec || null;
     if (qb._cal_pyd == null) qb._cal_pyd = skillYds || null;
-    if (qb.att_pg == null || !starterVolume(qb, qb.att_pg)) qb._cal_att = null;
     clampCalibratedVolume(skill, qb);
     fitSkill(skill, "bookRecs", "_cal_rec", qb._cal_comp, skillRec);
     fitSkill(skill, "bookRec", "_cal_yds", qb._cal_pyd, skillYds);
@@ -1353,7 +1368,7 @@
     const qb = side.qb;
     const skill = players.filter(function (player) { return player._cal_rec != null || player._cal_yds != null; });
     if (!qb && !skill.length) return;
-    const ownPass = qb && qb.bookPass != null;
+    const ownPass = qb && (qb._cal_comp != null || qb._cal_pyd != null);
     const backs = players.filter(function (player) { return player.pos === "RB" && +player._gadget > 0; });
     for (let trial = 0; trial < trials; trial++) {
       backs.forEach(function (player) {
@@ -1386,7 +1401,7 @@
       }
       if (qb._cal_att == null) qb.box.att[trial] = Math.max(qb.box.att[trial], qb.box.comp[trial]);
       else qb.box.att[trial] = Math.max(qb.box.comp[trial], nbDraw(rng, +qb._cal_att, ATT_R));
-      qb.box.ptd[trial] = qb._cal_ptd == null ? 0 : poisson(rng, +qb._cal_ptd);
+      if (qb._cal_ptd != null) qb.box.ptd[trial] = poisson(rng, +qb._cal_ptd);
       if (snapVolume !== false) {
         const margin = (ownScore && oppScore) ? (+ownScore[trial] - +oppScore[trial]) : null;
         applyScriptTrial(players, qb, trial, margin, favoredBy);

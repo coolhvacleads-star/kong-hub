@@ -2318,7 +2318,7 @@ function edgeGroup(row) {
 function render() {
   setTimeout(updateBackBtn, 0);
   const reviewWeek = state.review && state.review.week ? state.review.week : "";
-  const title = { stats: (state.statsFor && state.statsFor.name ? state.statsFor.name + " · Season stats" : "Season stats"), board: "Board", games: "Matchups", match: "Matchup", calc: "Calculator", slip: "Bet slip", review: reviewWeek ? ("Week " + reviewWeek + " Review") : "Review", streaks: "Alt streaks", warroom: "War Room", locker: lockerTitle(), refs: refsTitle(), player: state.player || "Player" };
+  const title = { stats: (state.statsFor && state.statsFor.name ? state.statsFor.name + " · Season stats" : "Season stats"), board: "Board", games: "Matchups", match: "Matchup", calc: "Calculator", bankroll: "Bankroll", slip: "Bet slip", review: reviewWeek ? ("Week " + reviewWeek + " Review") : "Review", streaks: "Alt streaks", warroom: "War Room", locker: lockerTitle(), refs: refsTitle(), player: state.player || "Player" };
   const live = document.getElementById("week-live");
   if (live && state.data) live.textContent = "WEEK " + state.data.week + " LIVE SIM";
   document.getElementById("title").textContent = title[state.tab] || "Board";
@@ -2346,6 +2346,7 @@ function render() {
   else if (state.tab === "games") renderGames(app);
   else if (state.tab === "match") renderMatch(app);
   else if (state.tab === "calc") renderCalc(app);
+  else if (state.tab === "bankroll") renderBankroll(app);
   else if (state.tab === "slip") renderSlip(app);
   else if (state.tab === "review") renderReview(app);
   else if (state.tab === "streaks") renderStreaks(app);
@@ -2663,6 +2664,16 @@ function renderGames(app) {
     grid.append(card);
   });
   app.append(grid);
+}
+
+function renderBankroll(app) {
+  if (window.KongBankroll && KongBankroll.render) KongBankroll.render(app, state);
+  else {
+    const p = document.createElement("p");
+    p.className = "meta";
+    p.textContent = "Bankroll sim failed to load. Close the app and reopen it.";
+    app.append(p);
+  }
 }
 
 function renderCalc(app) {

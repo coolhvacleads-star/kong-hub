@@ -1,0 +1,98 @@
+name: Post-final War Room update
+
+# Cheap check every 15 minutes during game windows. The heavy job only runs when ESPN lists an official final
+# that the live site has not processed yet (data/finals-state.json on gh-pages). Times are UTC; CT is UTC-6.
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Run the update even if no new final is found (re-processes the latest final)"
+        type: boolean
+        default: false
+      replay:
+        description: "Space-separated game keys to re-process, e.g. 'PHI@DAL DEN@PIT'"
+        type: string
+        default: ""
+  schedule:
+    # Sunday 2:30 PM-6:00 PM CT
+    - cron: "30,45 20 * * 0"
+    - cron: "*/15 21-23 * * 0"
+    # Sunday 6:00 PM-11:30 PM CT (Monday UTC) and late Saturday 6:00-11:30 PM CT (Sunday UTC)
+    - cron: "*/15 0-4 * * 0,1"
+    - cron: "0,15,30 5 * * 0,1,2,5"
+    # Monday night and Thursday night 9:00-11:30 PM CT (Tuesday and Friday UTC)
+    - cron: "*/15 3-4 * * 2,5"
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      new: ${{ steps.cmp.outputs.new }}
+      games: ${{ steps.cmp.outputs.games }}
+    steps:
+      - name: Compare ESPN finals with what the site has processed
+        id: cmp
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ github.event.inputs.force }}
+          REPLAY: ${{ github.event.inputs.replay }}
+        run: |
+          set -uo pipefail
+          sb=$(curl -sf --retry 3 --max-time 20 "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard" || echo '{"events":[]}')
+          finals=$(echo "$sb" | jq -c '[.events[]? | select(.competitions[0].status.type.name=="STATUS_FINAL" and .competitions[0].status.type.completed==true) | .id] | sort')
+          state=$(gh api -H "Accept: application/vnd.github.raw" "repos/${{ github.repository }}/contents/data/finals-state.json?ref=gh-pages" 2>/dev/null || echo '{}')
+          seen=$(echo "$state" | jq -c '[(.finals // {}) | to_entries[] | .value.id] | sort' 2>/dev/null || echo '[]')
+          fresh=$(jq -n --argjson f "$finals" --argjson s "$seen" '$f - $s | length')
+          echo "finals=$finals seen=$seen new=$fresh"
+          if [ "$fresh" -gt 0 ] || [ "$FORCE" = "true" ] || [ -n "$REPLAY" ]; then
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            echo "No new final. Exiting."
+          fi
+          echo "games=$fresh" >> "$GITHUB_OUTPUT"
+
+  update:
+    needs: check
+    if: needs.check.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Same group as the full publish so the two never deploy at once. Waiting is fine; nothing here cancels a running full refresh.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    env:
+      PYTHONPATH: ${{ github.workspace }}
+      POSTFINAL_FORCE: ${{ github.event.inputs.force }}
+      POSTFINAL_REPLAY: ${{ github.event.inputs.replay }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the code
+        run: base64 -d bundle.tgz.b64 | tar -xz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Start from the live site (every file the last run published)
+        run: |
+          git fetch --depth 1 origin gh-pages
+          rm -rf pwa && mkdir pwa
+          git archive FETCH_HEAD | tar -x -C pwa
+          ls pwa/data | wc -l
+      - name: Review, settle, refit weights, re-decide picks
+        run: python scripts/pages_job.py postfinal
+      - name: Scan the public folder
+        run: python scripts/scan_public_pwa.py pwa
+      - name: Deploy gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./pwa
+          publish_branch: gh-pages
+          force_orphan: true

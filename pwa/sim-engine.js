@@ -416,9 +416,11 @@
   function environment(spec) {
     const roof = String(spec.roof || "");
     const indoor = /indoor|dome|canopy|closed|retractable/i.test(roof);
-    const wind = indoor ? 0 : +spec.wind || 0;
+    let wind = indoor ? 0 : +(spec.wind_game != null ? spec.wind_game : spec.wind) || 0;
     const gust = indoor ? 0 : +spec.gust || 0;
     const precip = indoor ? 0 : +spec.precip || 0;
+    const precipIn = indoor ? 0 : +spec.precip_in || 0;
+    if (!indoor && gust > wind) wind = Math.max(wind, 0.55 * wind + 0.45 * Math.min(gust, wind + 22));
     const altitude = indoor ? 0 : +spec.altitude || 0;
     let boost = indoor ? 1.025 : 1;
     if (altitude >= 3000) boost *= 1 + Math.min(0.03, 0.01 * (altitude - 3000) / 1000);

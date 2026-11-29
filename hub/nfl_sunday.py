@@ -34,14 +34,46 @@ ROOF_OVERRIDE = {
     "CLE@NO": "dome",
     "HOU@LAC": "canopy",
 }
+# Home stadiums that are enclosed. Retractables count as closed (no weather)
+# unless the team confirms the roof is open.
+HOME_ROOF = {
+    "ATL": "retractable",
+    "DET": "dome",
+    "NO": "dome",
+    "MIN": "dome",
+    "LV": "dome",
+    "LAR": "canopy",
+    "LAC": "canopy",
+    "ARI": "retractable",
+    "DAL": "retractable",
+    "HOU": "retractable",
+    "IND": "retractable",
+}
+OPEN_ROOF = {"open", "opened", "roof open", "open-air"}
 INDOOR = {"indoor", "dome", "canopy", "closed", "retractable"}
+
+# Confirmed Week 12 2026 starters (injury replacements and recent changes).
+# These beat a stale ESPN depth chart. NE / LAC / SF were already locked.
+QB1_CONFIRMED = {
+    "NE": "Tommy DeVito",
+    "LAC": "DJ Uiagalelei",       # Herbert in concussion protocol
+    "SF": "Mac Jones",            # Purdy ankle
+    "IND": "Anthony Richardson Sr.",  # Jones waived Nov 20
+    "NYG": "J.J. McCarthy",       # Winston is the backup
+    "ARI": "Josh Johnson",        # Beck out, back spasms
+}
+# Never allow these names to be published as QB1.
+NOT_QB1 = {
+    "Daniel Jones",
+    "Jameis Winston",
+}
 
 
 def prepare(data_dir, *, season: int = 2026, week: int = 9) -> dict:
     injuries = _injuries(data_dir)
     charts, skill = _depth_charts(data_dir)
     board = _scoreboard(data_dir, season, week)
-    return {"injuries": injuries, "depth": charts, "skill": skill, "scoreboard": board}
+    return {"injuries": injuries, "depth": charts, "skill": skill, "scoreboard": board, "season": season, "week": week}
 
 
 def excluded_names(pack: dict) -> set[str]:
@@ -62,33 +94,82 @@ def questionable_map(pack: dict) -> dict[str, dict]:
 
 
 def qb1_by_team(pack: dict, priors: dict[str, list[dict]]) -> dict[str, str]:
-    """Highest healthy depth-chart quarterback, else the active passer with the most attempts."""
+    """Highest healthy depth-chart quarterback, else the active passer with the most attempts.
+
+    A confirmed starter (beat wire or the ESPN/injury starter feed in QB1_CONFIRMED)
+    overrides a stale depth chart. Waived or named non-starters never stick as QB1.
+    """
     chosen = {}
     depth = pack.get("depth") or {}
     blocked = excluded_names(pack)
+    if int(pack.get("season") or 0) == 2026 and int(pack.get("week") or 0) == 12:
+        blocked = blocked | {normalize_person(name) for name in NOT_QB1}
+    rostered = {
+        team: {normalize_person(player.get("player_name") or player.get("name") or "") for player in players}
+        for team, players in (priors or {}).items()
+    }
     for team, names in depth.items():
+        on_club = rostered.get(team)
         for name in names:
-            if normalize_person(name) in blocked:
+            norm = normalize_person(name)
+            if norm in blocked:
+                continue
+            if on_club is not None and norm not in on_club:
                 continue
             chosen[team] = name
             break
-    for team, players in priors.items():
+    for team, players in (priors or {}).items():
         if team in chosen:
             continue
-        qbs = [player for player in players if player.get("position") == "QB" and normalize_person(player["player_name"]) not in blocked]
+        qbs = [
+            player for player in players
+            if player.get("position") == "QB" and normalize_person(player.get("player_name") or "") not in blocked
+        ]
         if not qbs:
             continue
         qbs.sort(key=lambda player: player.get("pass_attempts_n") or 0, reverse=True)
         chosen[team] = qbs[0]["player_name"]
+    # Confirmed starters and any beat-wire / ESPN starter feed on the pack win last.
+    # Hard-coded confirmations are for this week only so a later Sunday refresh cannot freeze them.
+    verified = {}
+    if int(pack.get("season") or 0) == 2026 and int(pack.get("week") or 0) == 12:
+        verified.update(QB1_CONFIRMED)
+    verified.update(pack.get("starters") or pack.get("espn_starters") or {})
+    for team, name in verified.items():
+        club = _canon(team)
+        if not name or normalize_person(name) in blocked:
+            continue
+        on_club = rostered.get(club)
+        if on_club is not None and normalize_person(name) not in on_club:
+            # Honor a pack- or week-confirmed name even if the prior roster is a step behind.
+            feed = pack.get("starters") or pack.get("espn_starters") or {}
+            if club not in feed and club not in verified:
+                continue
+        prev = chosen.get(club)
+        chosen[club] = name
+        if prev and normalize_person(prev) != normalize_person(name):
+            print(f"sunday audit: QB1 override {club}: {prev} -> {name}", flush=True)
     return chosen
+
+
+
+def _resolve_roof(game_id: str, home: str | None, live_roof, sched_roof) -> str:
+    """Stadium type by home team. Retractables stay closed unless someone confirms open."""
+    incoming = (live_roof or sched_roof or "").strip().lower()
+    mapped = ROOF_OVERRIDE.get(game_id) or HOME_ROOF.get(_canon(home or ""))
+    if mapped:
+        if incoming in OPEN_ROOF:
+            return "outdoor"
+        if mapped in {"dome", "canopy", "indoor"}:
+            return mapped
+        return "indoor"
+    return incoming or "outdoor"
 
 
 def apply_game_facts(game: dict, pack: dict, coords: dict) -> dict:
     label = game["id"]
     live = (pack.get("scoreboard") or {}).get(label) or {}
-    roof = ROOF_OVERRIDE.get(label) or live.get("roof") or game.get("roof") or "outdoor"
-    if roof in {"closed", "retractable"}:
-        roof = "indoor" if label in ROOF_OVERRIDE else roof
+    roof = _resolve_roof(label, game.get("home"), live.get("roof"), game.get("roof"))
     kick = live.get("kickoff_ct") or game.get("kickoff_ct")
     iso = live.get("kickoff") or game.get("kickoff")
     day = _day(iso)

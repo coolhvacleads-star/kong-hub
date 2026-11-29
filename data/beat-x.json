@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-11-29T00:56:37Z",
-  "updated_ct": "Sat 6:56 PM CT",
+  "generated_at": "2026-11-29T16:15:36Z",
+  "updated_ct": "Sun 10:15 AM CT",
   "timezone": "America/Chicago",
   "source": "session_compiler",
   "note": "Compiled outside the GitHub Action from beat-writer posts (last 48 hours). The Action will replace this file automatically if an X_BEARER_TOKEN repo secret is added.",
@@ -67,6 +67,17 @@
       {
         "handle": "pauldehnerjr",
         "name": "Paul Dehner Jr.",
+        "text": "Rain the topic of the day in Cincinnati.   No let up in sight. Boots and poncho day at Paycor. Kickoff at 1pm.",
+        "published_at": "2026-11-29T16:11:32Z",
+        "published_ct": "Sun 10:11 AM CT",
+        "url": "https://x.com/pauldehnerjr/status/2127072982006718651",
+        "players": [],
+        "impact": "-1 steady rain at Paycor for the noon CT kick — trims passing and kicking volume.",
+        "score": -1
+      },
+      {
+        "handle": "pauldehnerjr",
+        "name": "Paul Dehner Jr.",
         "text": "#Bengals activate Andrei Iosivas off IR. They waive safety Russ Yeast in the process. \n\nAlso, CB Jalen Davis does not get activated off IR and moves from doubtful to out for tomorrow.",
         "published_at": "2026-11-28T21:18:38Z",
         "published_ct": "Sat 3:18 PM CT",
@@ -95,7 +106,7 @@
       {
         "handle": "MaryKayCabot",
         "name": "Mary Kay Cabot",
-        "text": "#Browns have activated RB Raheim Sanders (hip) from injured reserve. Sanders will have no injury designation for Sunday's game. To make room, they waived RB Jaleel McLaughlin. Also elevated TE Zaire Mitchell-Paden &amp; TE Carsen Ryan from the practice squad.",
+        "text": "#Browns have activated RB Raheim Sanders (hip) from injured reserve. Sanders will have no injury designation for Sunday's game. To make room, they waived RB Jaleel McLaughlin. Also elevated TE Zaire Mitchell-Paden & TE Carsen Ryan from the practice squad.",
         "published_at": "2026-11-28T19:06:05Z",
         "published_ct": "Sat 1:06 PM CT",
         "url": "https://x.com/MaryKayCabot/status/2126754518389964872",
@@ -108,7 +119,7 @@
       {
         "handle": "MaryKayCabot",
         "name": "Mary Kay Cabot",
-        "text": "ICYMI: #Browns WR Denzel Boston and #Raiders TE Brock Bowers both questionable for #SundayNightFootball after missing Friday: ---&gt;",
+        "text": "ICYMI: #Browns WR Denzel Boston and #Raiders TE Brock Bowers both questionable for #SundayNightFootball after missing Friday: --->",
         "published_at": "2026-11-28T16:42:08Z",
         "published_ct": "Sat 10:42 AM CT",
         "url": "https://x.com/MaryKayCabot/status/2126718294145048727",
@@ -291,19 +302,6 @@
         ],
         "impact": "-2 cuts David Onyemata's usage — declared out vs. Dolphins.",
         "score": -2
-      },
-      {
-        "handle": "RichCimini",
-        "name": "Rich Cimini",
-        "text": "Rookie WR Omar Cooper Jr. (ankle/groin) is out for Sunday, per Glenn. Next week is the bye. They want to give him the extra time. #Jets",
-        "published_at": "2026-11-27T15:51:31Z",
-        "published_ct": "Fri 9:51 AM CT",
-        "url": "https://x.com/RichCimini/status/2126343169625243925",
-        "players": [
-          "Omar Cooper Jr."
-        ],
-        "impact": "-2 cuts Omar Cooper Jr.'s usage — out Sunday.",
-        "score": -2
       }
     ],
     "NE": [
@@ -351,6 +349,33 @@
       }
     ],
     "NYG": [
+      {
+        "handle": "JordanRaanan",
+        "name": "Jordan Raanan",
+        "text": "Abdul Carter one of several Giants players wearing a mask and dealing with “illness” this week. Something has been going around the locker room.   #Giants #Colts",
+        "published_at": "2026-11-29T15:46:17Z",
+        "published_ct": "Sun 9:46 AM CT",
+        "url": "https://x.com/JordanRaanan/status/2127066625471848521",
+        "players": [
+          "Abdul Carter"
+        ],
+        "impact": "-1 illness running through the Giants locker room; Carter playing through it.",
+        "score": -1
+      },
+      {
+        "handle": "JordanRaanan",
+        "name": "Jordan Raanan",
+        "text": "This is the week that TE Thomas Fidone jumps Theo Johnson on the depth chart. Expectation is that Fidone sees an increase in his role Sunday vs. the Colts.",
+        "published_at": "2026-11-29T13:31:15Z",
+        "published_ct": "Sun 7:31 AM CT",
+        "url": "https://x.com/JordanRaanan/status/2127032646249402571",
+        "players": [
+          "Thomas Fidone",
+          "Theo Johnson"
+        ],
+        "impact": "+2 boosts Thomas Fidone's usage — passes Theo Johnson on the depth chart; Johnson's role shrinks.",
+        "score": 2
+      },
       {
         "handle": "JordanRaanan",
         "name": "Jordan Raanan",
@@ -462,36 +487,22 @@
         ],
         "impact": "+1 boosts Darrell Baker Jr.'s usage — more snaps as CB3 with Brents out.",
         "score": 1
-      },
-      {
-        "handle": "DavidFurones_",
-        "name": "David Furones",
-        "text": "Dolphins RT Austin Jackson expected to play Sunday.",
-        "published_at": "2026-11-27T15:39:25Z",
-        "published_ct": "Fri 9:39 AM CT",
-        "url": "https://x.com/DavidFurones_/status/2126340123189256586",
-        "players": [
-          "Austin Jackson"
-        ],
-        "impact": "+1 boosts Austin Jackson's usage — expected to play.",
-        "score": 1
-      },
-      {
-        "handle": "DavidFurones_",
-        "name": "David Furones",
-        "text": "Dolphins CB JuJu Brents will be out Sunday.\n\nSafety Dante Trader is expected to be available and be back at his starting post, per coach Jeff Hafley.",
-        "published_at": "2026-11-27T15:38:04Z",
-        "published_ct": "Fri 9:38 AM CT",
-        "url": "https://x.com/DavidFurones_/status/2126339783379079258",
-        "players": [
-          "JuJu Brents",
-          "Dante Trader"
-        ],
-        "impact": "-1 cuts JuJu Brents's usage — Brents out; Trader back starting.",
-        "score": -1
       }
     ],
     "MIN": [
+      {
+        "handle": "alec_lewis",
+        "name": "Alec Lewis",
+        "text": "Vikings LB Blake Cashman is having a hard time jogging through the warmup. Not looking promising.",
+        "published_at": "2026-11-29T16:11:22Z",
+        "published_ct": "Sun 10:11 AM CT",
+        "url": "https://x.com/alec_lewis/status/2127072937794740343",
+        "players": [
+          "Blake Cashman"
+        ],
+        "impact": "-1 cuts Blake Cashman's usage — struggling in warmups, may not go (defense only).",
+        "score": -1
+      },
       {
         "handle": "alec_lewis",
         "name": "Alec Lewis",
@@ -525,6 +536,20 @@
       {
         "handle": "ESPNdirocco",
         "name": "Michael DiRocco",
+        "text": "Jaguars K Cam Little and QB Quinn Ewers are both dealing with an illness today, Won't impact their game statuses, per the Jaguars.",
+        "published_at": "2026-11-29T15:44:35Z",
+        "published_ct": "Sun 9:44 AM CT",
+        "url": "https://x.com/ESPNdirocco/status/2127066199733235992",
+        "players": [
+          "Quinn Ewers",
+          "Cam Little"
+        ],
+        "impact": "0 Ewers and Little ill but both playing — no status change.",
+        "score": 0
+      },
+      {
+        "handle": "ESPNdirocco",
+        "name": "Michael DiRocco",
         "text": "Jaguars RB Bhayshul Tuten (ankle/foot) also ruled out for Sunday. Some good news: LT Walker Little (knee) has no game status.",
         "published_at": "2026-11-27T20:51:38Z",
         "published_ct": "Fri 2:51 PM CT",
@@ -534,22 +559,22 @@
         ],
         "impact": "-2 cuts Bhayshul Tuten's usage — ruled out Sunday.",
         "score": -2
-      },
-      {
-        "handle": "CameronWolfe",
-        "name": "Cameron Wolfe",
-        "text": "Jaguars top WR Parker Washington is OUT this Sunday vs. Titans with shoulder injury suffered in practice yesterday. \n\n“Week to week injury. Hope to have him back ASAP. But week to week.” — Jaguars HC Liam Coen",
-        "published_at": "2026-11-27T15:35:23Z",
-        "published_ct": "Fri 9:35 AM CT",
-        "url": "https://x.com/CameronWolfe/status/2126339109299880429",
-        "players": [
-          "Parker Washington"
-        ],
-        "impact": "-2 cuts Parker Washington's usage — out Sunday, week to week.",
-        "score": -2
       }
     ],
     "HOU": [
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "#Texans new starting right tackle today vs. #Ravens: veteran lineman Braden Smith Smith had an 88.6 Pro Football Focus blocking grade vs. #Colts, 94.1 run blocking grade, 59.5 pass block grade, two pressures, and zero sacks, hits",
+        "published_at": "2026-11-29T14:59:20Z",
+        "published_ct": "Sun 8:59 AM CT",
+        "url": "https://x.com/AaronWilson_NFL/status/2127054810641735781",
+        "players": [
+          "Braden Smith"
+        ],
+        "impact": "+1 Braden Smith takes over at RT — strong run-blocking grade helps the Texans' ground game.",
+        "score": 1
+      },
       {
         "handle": "AaronWilson_NFL",
         "name": "Aaron Wilson",

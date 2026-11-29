@@ -52,7 +52,7 @@ jobs:
         run: base64 -d bundle.tgz.b64 | tar -xz
       - name: Keep committed source on top of the packed bundle
         run: |
-          git checkout HEAD -- hub scripts pwa/app.js pwa/sw.js pwa/sim-engine.js pwa/app.css pwa/index.html || true
+          git checkout HEAD -- hub scripts pwa/app.js pwa/sw.js pwa/sim-engine.js pwa/bankroll-sim.js pwa/app.css pwa/index.html || true
           git checkout HEAD -- pwa/data/model-v48.json || true
       - name: Keep the newest Beat (X) compile from main
         run: |

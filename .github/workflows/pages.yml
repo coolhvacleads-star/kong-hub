@@ -50,6 +50,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unpack the board
         run: base64 -d bundle.tgz.b64 | tar -xz
+      - name: Keep the newest Beat (X) compile from main
+        run: |
+          if git cat-file -e HEAD:data/beat-x.json 2>/dev/null; then
+            m=$(git show HEAD:data/beat-x.json | jq -r '.generated_at // ""')
+            b=$(jq -r '.generated_at // ""' data/beat-x.json 2>/dev/null || echo "")
+            if [[ "$m" > "$b" ]]; then
+              mkdir -p data pwa/data
+              git show HEAD:data/beat-x.json > data/beat-x.json
+              cp data/beat-x.json pwa/data/beat-x.json
+              echo "beat-x.json from main ($m) replaces bundle copy ($b)"
+            fi
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

@@ -1,0 +1,339 @@
+"""Cap a player who is projected way above his recent role, and hand the leftover work to teammates.
+
+A 'high' flag used to be display-only. When a back or receiver is over 160% of his
+last 2–3 active games (weighted toward the latest, and pulled toward the snap-share
+trend), carries and targets are capped to that role. Excess stays on the team.
+New-club games only: a mid-season arrival is judged on the new team, not the old one.
+"""
+
+from __future__ import annotations
+
+HIGH = 1.60
+WEIGHTS = (4.0, 2.0, 1.0)  # newest, previous, one more
+SNAP_LO, SNAP_HI = 0.55, 1.20
+
+from hub.line_grades import _canon
+
+
+def _num(value, default=0.0) -> float:
+    try:
+        if value is None or value == "":
+            return default
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _snap(value) -> float | None:
+    try:
+        if value is None or value == "":
+            return None
+        pct = float(value)
+    except (TypeError, ValueError):
+        return None
+    if pct > 1.5:
+        pct /= 100.0
+    if pct < 0:
+        return None
+    return min(pct, 1.0)
+
+
+def _blend(values: list[float], weights=WEIGHTS) -> float:
+    usable = [float(v) for v in values if v is not None]
+    if not usable:
+        return 0.0
+    w = list(weights[: len(usable)])
+    total = sum(w) or 1.0
+    return sum(v * k for v, k in zip(usable, w)) / total
+
+
+def _snap_scale(snaps: list[float | None]) -> float:
+    found = [s for s in snaps if s is not None]
+    if not found:
+        return 1.0
+    latest = found[0]
+    mean = sum(found) / len(found)
+    if mean <= 0.04:
+        return 1.0
+    return max(SNAP_LO, min(SNAP_HI, 0.65 + 0.35 * (latest / mean)))
+
+
+def club_games(logs: list, snaps: list | None, team: str, season: int, week: int) -> list[dict]:
+    """Active games on this club, newest first, capped at three."""
+    team = _canon(team)
+    here = []
+    for row in logs or []:
+        if _canon(row.get("team") or "") != team:
+            continue
+        if int(row.get("season") or 0) != season:
+            continue
+        wk = int(row.get("week") or 0)
+        if wk <= 0 or wk >= week:
+            continue
+        here.append(row)
+    if not here:
+        return []
+    by_week: dict[int, dict] = {}
+    for row in here:
+        wk = int(row["week"])
+        by_week[wk] = dict(row)
+    snap_map = {}
+    for row in snaps or []:
+        if not isinstance(row, dict):
+            continue
+        if _canon(row.get("team") or "") not in {"", team} and row.get("team"):
+            if _canon(row.get("team")) != team:
+                continue
+        if int(row.get("season") or 0) not in {0, season}:
+            continue
+        pct = _snap(row.get("offense_pct") if row.get("offense_pct") is not None else row.get("snap_share"))
+        wk = int(row.get("week") or 0)
+        if wk and pct is not None:
+            snap_map[wk] = pct
+    games = []
+    for wk in sorted(by_week, reverse=True):
+        row = by_week[wk]
+        car = _num(row.get("carries"))
+        tgt = _num(row.get("targets"))
+        rec = _num(row.get("receptions"))
+        snaps_n = _num(row.get("snaps"))
+        share = _snap(row.get("snap_share")) or snap_map.get(wk)
+        if car <= 0 and tgt <= 0 and rec <= 0 and (share or 0) <= 0 and snaps_n <= 0:
+            continue
+        games.append({"week": wk, "team": team, "carries": car, "targets": tgt, "receptions": rec, "snap": share})
+        if len(games) == 3:
+            break
+    return games
+
+
+def role_rates(games: list[dict]) -> dict:
+    """Weighted recent carries and targets, nudged by the snap-share trend."""
+    if not games:
+        return {"n": 0, "carries": None, "targets": None, "snap": None}
+    scale = _snap_scale([g.get("snap") for g in games])
+    carries = round(_blend([g["carries"] for g in games]) * scale, 2)
+    targets = round(_blend([g["targets"] for g in games]) * scale, 2)
+    snaps = [g.get("snap") for g in games if g.get("snap") is not None]
+    return {
+        "n": len(games),
+        "carries": carries,
+        "targets": targets,
+        "snap": None if not snaps else round(snaps[0], 3),
+        "snap_scale": round(scale, 3),
+        "games": games,
+    }
+
+
+def attach_role(player: dict, logs: list, snaps: list | None, team: str, season: int, week: int) -> dict:
+    games = club_games(logs, snaps, team, season, week)
+    role = role_rates(games)
+    player["role_log"] = games
+    player["role_carries"] = role["carries"]
+    player["role_targets"] = role["targets"]
+    player["role_n"] = role["n"]
+    if role.get("snap") is not None and player.get("snap_pct") is None:
+        player["snap_pct"] = role["snap"]
+    return role
+
+
+def _flagged(projected: float, role: float | None, games: int) -> bool:
+    if role is None or games < 2 or role < 0.4:
+        return False
+    return projected > HIGH * role and projected - role >= 1.0
+
+
+def _weights_for(mates: list[dict], kind: str) -> list[float]:
+    out = []
+    for player in mates:
+        games = player.get("role_log") or []
+        snap = _blend([g.get("snap") or 0.0 for g in games]) if games else _num(player.get("snap_pct"))
+        touch = _blend([g.get(kind) or 0.0 for g in games]) if games else 0.0
+        if touch <= 0:
+            touch = _num(player.get("role_carries") if kind == "carries" else player.get("role_targets"))
+        if touch <= 0:
+            touch = _num(player.get("_gadget") if kind == "carries" else player.get("_weight"))
+        out.append(max(0.05, 0.4 * max(snap, 0.0) * 20.0 + 0.6 * max(touch, 0.0)))
+    return out
+
+
+def apply_high_usage_cap(players: list[dict]) -> list[dict]:
+    """Cap flagged players' _gadget (carries) and _weight (targets). Preserve team totals."""
+    live = [p for p in players if p.get("status") != "out"]
+    changes = []
+
+    def cap_group(group: list[dict], field: str, role_key: str, kind: str, ypc_key: str | None) -> None:
+        if not group:
+            return
+        before = {id(p): _num(p.get(field)) for p in group}
+        cuts = []
+        for player in group:
+            role = player.get(role_key)
+            proj = before[id(player)]
+            n = int(player.get("role_n") or len(player.get("role_log") or []))
+            if not _flagged(proj, role, n):
+                continue
+            cap = max(0.0, float(role))
+            excess = proj - cap
+            player[field] = cap
+            if ypc_key and cap > 0 and player.get(ypc_key):
+                pass  # yards follow carries * ypc later
+            player["usage_flag"] = "high"
+            player["usage_reason"] = "above 160% of the last 3 active games"
+            cap_info = dict(player.get("usage_cap") or {})
+            cap_info[kind] = {"before": round(proj, 2), "after": round(cap, 2), "role": round(float(role), 2)}
+            player["usage_cap"] = cap_info
+            cuts.append((player, excess))
+        if not cuts:
+            return
+        pool = sum(x[1] for x in cuts)
+        receivers = [p for p in group if id(p) not in {id(c[0]) for c in cuts}]
+        if not receivers:
+            # nobody else: put it back on the least-flagged cut so the team total holds
+            for player, excess in cuts:
+                player[field] = before[id(player)]
+                player.pop("usage_cap", None)
+            return
+        weights = _weights_for(receivers, kind)
+        total_w = sum(weights) or 1.0
+        for player, weight in zip(receivers, weights):
+            player[field] = _num(player.get(field)) + pool * weight / total_w
+        for player, excess in cuts:
+            slot = (player.get("usage_cap") or {}).get(kind) or {}
+            slot["redistributed"] = round(excess, 2)
+            changes.append({"player": player.get("name"), "team": player.get("team"), "kind": kind, **slot})
+
+    backs = [p for p in live if p.get("pos") == "RB"]
+    skill = [p for p in live if p.get("pos") in {"RB", "WR", "TE"}]
+    cap_group(backs, "_gadget", "role_carries", "carries", "_ypc")
+    cap_group(skill, "_weight", "role_targets", "targets", None)
+    for player in live:
+        if player.get("usage_cap"):
+            cap = player["usage_cap"]
+            if "carries" in cap:
+                player["rush_recent"] = cap["carries"]["after"]
+                player["rush_pg"] = cap["carries"]["after"]
+            if "targets" in cap:
+                player["tgt_pg"] = cap["targets"]["after"]
+    return changes
+
+
+def script_mults(margin, favored_by=None, *, residual: bool = False) -> tuple[float, float, float]:
+    """Pass, rush, and RB-target multipliers. margin and favored_by are from this team's view (positive = leading / favored).
+
+    Caps keep one game from turning into an all-pass or all-run script.
+    residual=True returns realized / expected so a Vegas baseline is not applied twice.
+    """
+
+    def raw(score) -> tuple[float, float, float]:
+        if score is None:
+            return (1.0, 1.0, 1.0)
+        trail = max(-14.0, min(14.0, -float(score)))
+        pass_m = 1.0 + trail * 0.007
+        pass_m = max(0.90, min(1.12, pass_m))
+        rush_m = max(0.86, min(1.10, 2.0 - pass_m))
+        rb_tgt = max(1.0, min(1.18, 1.0 + max(0.0, pass_m - 1.0) * 1.3))
+        return (pass_m, rush_m, rb_tgt)
+
+    realized = raw(margin)
+    if not residual:
+        return realized
+    expected = raw(favored_by)
+    return (
+        max(0.90, min(1.12, realized[0] / expected[0])),
+        max(0.86, min(1.10, realized[1] / expected[1])),
+        max(0.90, min(1.18, realized[2] / expected[2])),
+    )
+
+
+def apply_script_means(players: list[dict], qb: dict | None, favored_by) -> dict:
+    """Shift calibrated means for the expected script from the Vegas spread."""
+    pass_m, rush_m, rb_tgt = script_mults(favored_by, residual=False)
+    if abs(pass_m - 1.0) < 0.004 and abs(rush_m - 1.0) < 0.004:
+        return {"pass": 1.0, "rush": 1.0, "rb_targets": 1.0, "applied": False}
+    if qb is not None:
+        if qb.get("_cal_att") is not None:
+            qb["_cal_att"] = max(24.0, min(42.0, float(qb["_cal_att"]) * pass_m))
+        if qb.get("_cal_comp") is not None:
+            qb["_cal_comp"] = float(qb["_cal_comp"]) * pass_m
+        if qb.get("_cal_pyd") is not None:
+            qb["_cal_pyd"] = float(qb["_cal_pyd"]) * pass_m
+        if qb.get("_cal_ptd") is not None:
+            qb["_cal_ptd"] = float(qb["_cal_ptd"]) * (0.5 + 0.5 * pass_m)
+    for player in players:
+        pos = player.get("pos")
+        if pos == "RB":
+            if player.get("_gadget"):
+                player["_gadget"] = float(player["_gadget"]) * rush_m
+            if player.get("_cal_rec") is not None:
+                player["_cal_rec"] = float(player["_cal_rec"]) * rb_tgt
+            if player.get("_cal_yds") is not None:
+                player["_cal_yds"] = float(player["_cal_yds"]) * rb_tgt
+            if player.get("_weight"):
+                player["_weight"] = float(player["_weight"]) * rb_tgt
+        elif pos in {"WR", "TE"}:
+            if player.get("_cal_rec") is not None:
+                player["_cal_rec"] = float(player["_cal_rec"]) * pass_m
+            if player.get("_cal_yds") is not None:
+                player["_cal_yds"] = float(player["_cal_yds"]) * pass_m
+            if player.get("_weight"):
+                player["_weight"] = float(player["_weight"]) * pass_m
+    return {"pass": round(pass_m, 3), "rush": round(rush_m, 3), "rb_targets": round(rb_tgt, 3), "applied": True, "favored_by": favored_by}
+
+
+def apply_script_trial(players: list[dict], qb: dict | None, trial: int, margin, favored_by) -> None:
+    """Per-draw residual around the Vegas baseline, using this trial's score margin."""
+    pass_m, rush_m, rb_tgt = script_mults(margin, favored_by, residual=True)
+    if abs(pass_m - 1.0) < 0.004 and abs(rush_m - 1.0) < 0.004 and abs(rb_tgt - 1.0) < 0.004:
+        return
+
+    def scale(box, keys, mult):
+        if not box:
+            return
+        for key in keys:
+            series = box.get(key)
+            if series:
+                series[trial] = float(series[trial]) * mult
+
+    if qb is not None:
+        scale(qb.get("box"), ("att", "comp", "pyd", "ptd"), pass_m)
+    for player in players:
+        box = player.get("box")
+        pos = player.get("pos")
+        if pos == "RB":
+            scale(box, ("car", "ryd", "rtd"), rush_m)
+            scale(box, ("tgt", "rec", "cyd", "ctd"), rb_tgt)
+        elif pos in {"WR", "TE"}:
+            scale(box, ("tgt", "rec", "cyd", "ctd"), pass_m)
+
+
+def apply_env_means(players: list[dict], qb: dict | None, env: dict) -> dict:
+    """Move calibrated passing and rushing means for rain and wind. All factors are already capped in environment()."""
+    boost = float(env.get("pass_boost") or 1.0)
+    comp_pen = float(env.get("comp_pen") or 0.0)
+    run_nudge = float(env.get("run_nudge") or 0.0)
+    deep = 1.0 - min(0.08, max(0.0, (1.0 - boost) * 0.5 + comp_pen * 0.4))
+    att_m = 1.0 - min(0.06, max(0.0, run_nudge))
+    rec_m = 1.0 - min(0.05, max(0.0, comp_pen * 0.6))
+    if qb is not None:
+        if qb.get("_cal_att") is not None:
+            qb["_cal_att"] = max(24.0, min(42.0, float(qb["_cal_att"]) * att_m))
+        if qb.get("_cal_comp") is not None:
+            qb["_cal_comp"] = float(qb["_cal_comp"]) * rec_m
+        if qb.get("_cal_pyd") is not None:
+            qb["_cal_pyd"] = float(qb["_cal_pyd"]) * boost * deep
+        if qb.get("_cal_ptd") is not None:
+            qb["_cal_ptd"] = float(qb["_cal_ptd"]) * boost
+        if qb.get("_ypa_abs") is not None:
+            qb["_ypa_abs"] = float(qb["_ypa_abs"]) * boost * deep
+        if qb.get("_comp") is not None:
+            pass  # already reduced by comp_pen in prepare_side
+    for player in players:
+        adot = _num(player.get("adot"), 10.0)
+        extra = 1.0 - min(0.08, max(0.0, (adot - 8.0) / 20.0) * max(0.0, 1.0 - deep) * 2.0)
+        if player.get("_cal_yds") is not None:
+            player["_cal_yds"] = float(player["_cal_yds"]) * boost * extra
+        if player.get("_cal_rec") is not None:
+            player["_cal_rec"] = float(player["_cal_rec"]) * rec_m
+        if player.get("_gadget") and player.get("pos") == "RB":
+            player["_gadget"] = float(player["_gadget"]) * (1.0 + min(0.06, max(0.0, run_nudge)))
+    return {"pass_boost": round(boost, 3), "deep": round(deep, 3), "comp_pen": round(comp_pen, 3), "run_nudge": round(run_nudge, 3), "att": round(att_m, 3), "rec": round(rec_m, 3)}

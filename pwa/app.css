@@ -735,3 +735,26 @@ nav button span { font-size: 8px; }
 .ts-card .ranks { display: flex; flex-wrap: wrap; gap: 4px; }
 
 .use-row .actual-use { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); font-weight: 700; }
+
+.ts-card .game-log { margin: 10px 0 0; }
+.ts-card .game-log > summary {
+  cursor: pointer; font-size: 12px; letter-spacing: 0.08em; color: var(--muted);
+  font-weight: 800; text-transform: uppercase;
+}
+.ts-card .game-log-scroll {
+  overflow: auto; max-height: 280px; margin-top: 8px;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 10px;
+  background: rgba(0,0,0,0.22);
+}
+.ts-card .game-log table {
+  width: 100%; border-collapse: collapse; font-size: 11px;
+  font-family: "JetBrains Mono", monospace; min-width: 620px;
+}
+.ts-card .game-log th, .ts-card .game-log td {
+  padding: 5px 7px; text-align: center; white-space: nowrap;
+}
+.ts-card .game-log th { color: var(--muted); font-size: 10px; letter-spacing: 0.04em; position: sticky; top: 0; background: rgba(8,10,18,0.92); }
+.ts-card .game-log td:nth-child(2), .ts-card .game-log th:nth-child(2) { text-align: left; }
+.ts-card .game-log tr.win td:nth-child(4) { color: #6EE7B7; font-weight: 800; }
+.ts-card .game-log tr.loss td:nth-child(4) { color: #FCA5A5; font-weight: 800; }

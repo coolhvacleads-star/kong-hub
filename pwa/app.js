@@ -4012,6 +4012,44 @@ function rankClass(n) {
   return "rank";
 }
 
+
+function gameLogEl(team, games) {
+  const details = document.createElement("details");
+  details.className = "game-log";
+  const sum = document.createElement("summary");
+  sum.textContent = "Game log  (" + games.length + ")";
+  details.append(sum);
+  const scroller = document.createElement("div");
+  scroller.className = "game-log-scroll";
+  const table = document.createElement("table");
+  const head = document.createElement("tr");
+  ["Wk", "Opp", "", "Score", "Run-Pass", "Run%", "Q1", "Q2", "Q3", "Q4", "OT"].forEach(label => {
+    const th = document.createElement("th");
+    th.textContent = label;
+    head.append(th);
+  });
+  table.append(head);
+  const qcell = (pair) => !pair ? "—" : pair[0] + "-" + pair[1];
+  games.forEach(game => {
+    const tr = document.createElement("tr");
+    const result = game.result || "";
+    tr.className = result === "W" ? "win" : result === "L" ? "loss" : "";
+    const opp = (game.at === "away" ? "@" : "vs ") + (game.opp || "");
+    const score = result + " " + (game.pts ?? "") + "-" + (game.opp_pts ?? "");
+    const mix = (game.run_plays ?? "—") + "-" + (game.pass_plays ?? "—");
+    const runp = game.run_pct == null ? "—" : game.run_pct.toFixed(1) + "%";
+    [game.week ?? "—", opp, game.at === "away" ? "A" : "H", score, mix, runp, qcell(game.q1), qcell(game.q2), qcell(game.q3), qcell(game.q4), qcell(game.ot)].forEach(text => {
+      const td = document.createElement("td");
+      td.textContent = text;
+      tr.append(td);
+    });
+    table.append(tr);
+  });
+  scroller.append(table);
+  details.append(scroller);
+  return details;
+}
+
 function teamStatsPanel(game) {
   const pack = state.teamStats;
   if (!pack || !pack.teams) return null;
@@ -4096,6 +4134,18 @@ function teamStatsPanel(game) {
       ["Neutral sec/play", withRank(pace.neutral_sec_per_play, pace.neutral_sec_per_play_rank)],
       ["Time of poss", withRank(pace.top, pace.top_rank)],
     ]);
+    const split = row.split || {};
+    const pctPts = (v) => v == null ? "—" : v.toFixed(1) + "%";
+    section("Run vs pass", [
+      ["Season run", withRank(pctPts(split.run_pct), split.run_pct_rank)],
+      ["Season pass", withRank(pctPts(split.pass_pct), split.pass_pct_rank)],
+      ["Run / pass plays", (split.run_plays ?? "—") + " / " + (split.pass_plays ?? "—")],
+      ["Neutral run", withRank(pctPts(split.neutral_run_pct), split.neutral_run_pct_rank)],
+      ["Neutral pass", pctPts(split.neutral_pass_pct)],
+    ]);
+    if (row.game_log && row.game_log.length) {
+      el.append(gameLogEl(game[key], row.game_log));
+    }
     grid.append(el);
   });
   card.append(grid);

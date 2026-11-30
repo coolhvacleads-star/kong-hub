@@ -26,6 +26,9 @@ COLUMNS = (
     "third_down_converted", "third_down_failed",
     "qtr", "score_differential",
     "game_seconds_remaining", "drive", "drive_time_of_possession",
+    "qb_dropback", "qb_scramble", "qb_kneel", "qb_spike",
+    "rush", "pass", "pass_attempt", "rush_attempt",
+    "down", "ydstogo", "total_home_score", "total_away_score",
 )
 
 
@@ -205,6 +208,10 @@ def build(data_dir, *, season: int = 2026) -> dict:
         row["def"]["pass_ypg_rank"] = pass_def[team]
         row["def"]["rush_ypg_rank"] = rush_def[team]
     _attach_pace(frame, points, rows)
+    try:
+        _attach_run_pass(frame, rows)
+    except Exception as exc:
+        print(f"run/pass split skipped: {type(exc).__name__}: {exc}")
 
     as_of = None
     if "game_date" in games.columns and games["game_date"].notna().any():
@@ -356,3 +363,145 @@ def _top_seconds(value) -> float | None:
 def _fmt_clock(seconds: float) -> str:
     total = int(round(seconds))
     return f"{total // 60}:{total % 60:02d}"
+
+
+def _attach_run_pass(frame: pd.DataFrame, rows: dict) -> None:
+    """Season and game-by-game offensive run/pass mix, plus quarter scores."""
+    if frame is None or frame.empty or "play_type" not in frame.columns:
+        return
+    plays = frame[frame["posteam"].notna() & frame["game_id"].notna()].copy()
+    if plays.empty:
+        return
+
+    def flag(col):
+        if col not in plays.columns:
+            return pd.Series(False, index=plays.index)
+        return pd.to_numeric(plays[col], errors="coerce").fillna(0) > 0
+
+    typ = plays["play_type"].fillna("").astype(str)
+    kneel = flag("qb_kneel") | typ.eq("qb_kneel")
+    spike = flag("qb_spike") | typ.eq("qb_spike")
+    scramble = flag("qb_scramble")
+    dropback = flag("qb_dropback") | typ.isin(["pass", "sack"]) | (scramble & typ.eq("run"))
+    designed = typ.eq("run") & ~scramble
+    usable = ~kneel & ~spike & typ.isin(["pass", "run", "sack"])
+    plays["_pass"] = usable & dropback
+    plays["_run"] = usable & designed & ~plays["_pass"]
+
+    down = pd.to_numeric(plays["down"], errors="coerce") if "down" in plays.columns else pd.Series(float("nan"), index=plays.index)
+    qtr = pd.to_numeric(plays["qtr"], errors="coerce") if "qtr" in plays.columns else pd.Series(float("nan"), index=plays.index)
+    margin = pd.to_numeric(plays["score_differential"], errors="coerce") if "score_differential" in plays.columns else pd.Series(float("nan"), index=plays.index)
+    plays["_neutral"] = (plays["_pass"] | plays["_run"]) & qtr.isin([1, 2, 3]) & down.isin([1, 2]) & margin.abs().le(7)
+
+    season = {}
+    for team, block in plays.groupby("posteam", dropna=False):
+        run_n = int(block["_run"].sum())
+        pass_n = int(block["_pass"].sum())
+        total = run_n + pass_n
+        n_run = int((block["_neutral"] & block["_run"]).sum())
+        n_pass = int((block["_neutral"] & block["_pass"]).sum())
+        n_tot = n_run + n_pass
+        season[team] = {
+            "run_plays": run_n,
+            "pass_plays": pass_n,
+            "run_pct": _r(100.0 * run_n / total, 1) if total else None,
+            "pass_pct": _r(100.0 * pass_n / total, 1) if total else None,
+            "neutral_run_pct": _r(100.0 * n_run / n_tot, 1) if n_tot else None,
+            "neutral_pass_pct": _r(100.0 * n_pass / n_tot, 1) if n_tot else None,
+        }
+
+    run_rank = _ranks({team: row["run_pct"] or 0 for team, row in season.items()}, True)
+    pass_rank = _ranks({team: row["pass_pct"] or 0 for team, row in season.items()}, True)
+    neu_rank = _ranks({team: row["neutral_run_pct"] or 0 for team, row in season.items()}, True)
+    for team, row in rows.items():
+        split = dict(season.get(team) or {})
+        if split.get("run_pct") is not None:
+            split["run_pct_rank"] = run_rank.get(team)
+            split["pass_pct_rank"] = pass_rank.get(team)
+        if split.get("neutral_run_pct") is not None:
+            split["neutral_run_pct_rank"] = neu_rank.get(team)
+        row["split"] = split
+
+    logs = {team: [] for team in rows}
+    games = plays.drop_duplicates("game_id")
+    for rec in games.itertuples(index=False):
+        gid = rec.game_id
+        home = rec.home_team
+        away = rec.away_team
+        if not home or not away:
+            continue
+        hs = float(getattr(rec, "home_score", 0) or 0)
+        aws = float(getattr(rec, "away_score", 0) or 0)
+        week = int(rec.week) if pd.notna(getattr(rec, "week", None)) else None
+        date = str(rec.game_date)[:10] if pd.notna(getattr(rec, "game_date", None)) else None
+        block = plays[plays["game_id"] == gid]
+        quarters = _quarter_scores(block, home, away)
+        for team, opp, at, pts, opp_pts in (
+            (home, away, "home", hs, aws),
+            (away, home, "away", aws, hs),
+        ):
+            if team not in rows:
+                continue
+            mine = block[block["posteam"] == team]
+            run_n = int(mine["_run"].sum())
+            pass_n = int(mine["_pass"].sum())
+            total = run_n + pass_n
+            result = "W" if pts > opp_pts else "L" if pts < opp_pts else "T"
+            qmap = {}
+            for key in ("q1", "q2", "q3", "q4", "ot"):
+                pair = quarters.get(key)
+                if not pair:
+                    qmap[key] = None
+                else:
+                    us, them = (pair[0], pair[1]) if at == "home" else (pair[1], pair[0])
+                    qmap[key] = [us, them]
+            logs.setdefault(team, []).append({
+                "week": week,
+                "date": date,
+                "opp": opp,
+                "at": at,
+                "result": result,
+                "pts": int(pts),
+                "opp_pts": int(opp_pts),
+                "run_plays": run_n,
+                "pass_plays": pass_n,
+                "run_pct": _r(100.0 * run_n / total, 1) if total else None,
+                "pass_pct": _r(100.0 * pass_n / total, 1) if total else None,
+                "q1": qmap["q1"],
+                "q2": qmap["q2"],
+                "q3": qmap["q3"],
+                "q4": qmap["q4"],
+                "ot": qmap["ot"],
+            })
+    for team, games_log in logs.items():
+        games_log.sort(key=lambda row: (row.get("week") is None, row.get("week") or 0, row.get("date") or ""))
+        if team in rows:
+            rows[team]["game_log"] = games_log
+
+
+def _quarter_scores(block: pd.DataFrame, home: str, away: str) -> dict:
+    """Cumulative-to-period scores for Q1-Q4 and OT. Values are [home, away] points in that period."""
+    out = {"q1": [0, 0], "q2": [0, 0], "q3": [0, 0], "q4": [0, 0]}
+    if block.empty or "qtr" not in block.columns:
+        return out
+    if "total_home_score" not in block.columns or "total_away_score" not in block.columns:
+        return out
+    home_s = pd.to_numeric(block["total_home_score"], errors="coerce")
+    away_s = pd.to_numeric(block["total_away_score"], errors="coerce")
+    qtr = pd.to_numeric(block["qtr"], errors="coerce")
+    ends = {}
+    prev_h, prev_a = 0.0, 0.0
+    for q in range(1, 6):
+        part = home_s[qtr == q]
+        part_a = away_s[qtr == q]
+        if part.empty:
+            h, a = prev_h, prev_a
+        else:
+            h = float(part.max())
+            a = float(part_a.max())
+        key = "ot" if q == 5 else f"q{q}"
+        if q == 5 and part.empty:
+            continue
+        ends[key] = [int(round(h - prev_h)), int(round(a - prev_a))]
+        prev_h, prev_a = h, a
+    return ends

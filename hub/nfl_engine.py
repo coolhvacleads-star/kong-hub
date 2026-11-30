@@ -424,8 +424,12 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
         ypr *= _clamp(pass_eff, 0.92, 1.08) * _clamp(env_mult, 0.94, 1.06)
         player["_ypr"] = _clamp(ypr, 8.0, 14.5)
         raw_ypc = float(player.get("ypc") or 4.3) * _clamp(run_eff, 0.92, 1.08)
-        player["_ypc"] = _clamp(0.35 * raw_ypc + 0.65 * 4.35, 3.7, 5.05)
-        player["_ypc"] = _clamp(player["_ypc"] * _clamp(1.0 + run_gap * 0.004, 0.97, 1.03), 3.55, 5.25)
+        # Small-sample YPC (a 6-carry RB3 at 4.8) shrinks harder toward the league 4.35.
+        sample = sum(float(game.get("carries") or 0) for game in (player.get("role_log") or []))
+        weight = 0.20 if sample < 15 else 0.35
+        player["_ypc"] = _clamp(weight * raw_ypc + (1.0 - weight) * 4.35, 3.7, 5.05)
+        # Run-gap only, no stacked DvP. Combined multiplier stays inside 0.97-1.03.
+        player["_ypc"] = _clamp(player["_ypc"] * _clamp(1.0 + run_gap * 0.004, 0.97, 1.03), 3.55, 5.05)
         player["_carry"] = max(float(player.get("carry") or 0.0), 0.0)
         open_pct = player.get("open_pct")
         if player["pos"] == "WR":
@@ -487,7 +491,7 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
     )
     qb_rate = None if qb is None else qb.get("untargeted_rate")
     throwaway = anchor_targets(players, pass_plays, qb_rate)
-    from hub.role_cap import apply_env_means, apply_high_usage_cap, apply_script_means
+    from hub.role_cap import apply_env_means, apply_high_usage_cap, apply_script_means, clamp_depth_carries
     apply_high_usage_cap(live)
     for player in live:
         player["_base_tgt"] = float(player.get("_weight") or 0.0)
@@ -496,6 +500,7 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
     _set_market_means(live, qb)
     apply_env_means(live, qb, env)
     apply_script_means(live, qb, favored)
+    clamp_depth_carries(live)
     _tilt_man_zone(live, opp, league)
     from hub.nfl_sim import apply_qb_rush
     apply_qb_rush(players)
@@ -1136,7 +1141,7 @@ def _redraw_markets(side: dict, rng, trials: int, team_pass: list[float], own_sc
     for trial in range(trials):
         for player in backs:
             carries = nb_draw(rng, float(player["_gadget"]), CAR_R)
-            yards = skew_yards(rng, float(player["_gadget"]) * float(player.get("_ypc") or 4.4), RUSH_CV)
+            yards = skew_yards(rng, float(player["_gadget"]) * float(player.get("_ypc") or 4.4), RUSH_CV, align="mean")
             player["box"]["car"][trial] = float(carries)
             player["box"]["ryd"][trial] = yards
         caught = 0
@@ -1181,6 +1186,8 @@ def _redraw_markets(side: dict, rng, trials: int, team_pass: list[float], own_sc
                 fracs[id(player)] = draw_frac(player, rng, margin=margin, favored_by=favored_by, total=total, typical=player.get("snap_pct"))
                 expected[id(player)] = expected_frac(player.get("pos"), favored_by, total)
             scale_trial(players, fracs, trial, qb=qb, expected=expected)
+        from hub.role_cap import clamp_depth_trial
+        clamp_depth_trial(players, trial)
         team_pass[trial] = qb["box"]["pyd"][trial] if qb and qb.get("box") and qb["box"].get("pyd") else team_pass[trial]
 
 

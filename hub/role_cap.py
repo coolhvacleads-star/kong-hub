@@ -24,6 +24,64 @@ def _num(value, default=0.0) -> float:
         return default
 
 
+
+def last_n_carry_max(player: dict) -> float:
+    games = player.get("role_log") or []
+    return max((_num(game.get("carries")) for game in games), default=0.0)
+
+
+def clamp_depth_trial(players: list[dict], trial: int) -> None:
+    """Hard-cap a depth back's realized carries in one trial at his last-N max."""
+    for player in players or []:
+        if player.get("pos") != "RB":
+            continue
+        cap = depth_carry_cap(player)
+        if cap is None:
+            continue
+        box = player.get("box") or {}
+        cars = box.get("car")
+        if cars is None:
+            continue
+        try:
+            car = float(cars[trial])
+        except (IndexError, TypeError, ValueError):
+            continue
+        if car > cap and car > 0:
+            ryd = box.get("ryd")
+            if ryd is not None:
+                ryd[trial] = float(ryd[trial]) * (cap / car)
+            cars[trial] = cap
+
+
+def clamp_depth_carries(players: list[dict]) -> None:
+    """Re-apply last-N caps after script/weather multipliers bump _gadget."""
+    for player in players or []:
+        if player.get("pos") != "RB" or player.get("status") == "out":
+            continue
+        cap = depth_carry_cap(player)
+        if cap is None:
+            continue
+        if _num(player.get("_gadget")) > cap:
+            player["_gadget"] = cap
+
+
+def depth_carry_cap(player: dict) -> float | None:
+    """RB2/RB3 cannot be handed leftover workhorse carries past their recent max."""
+    try:
+        depth = int(player.get("depth") or 0)
+    except (TypeError, ValueError):
+        depth = 0
+    recent_max = last_n_carry_max(player)
+    role = _num(player.get("role_carries"))
+    pg = _num(player.get("rush_recent") or player.get("rush_pg"))
+    if depth >= 2:
+        return recent_max if recent_max > 0 else min(3.0, max(role, pg, 0.0))
+    if depth == 1:
+        cap = max(recent_max, role, pg)
+        return cap if cap > 0 else None
+    return None
+
+
 def _snap(value) -> float | None:
     try:
         if value is None or value == "":
@@ -193,10 +251,23 @@ def apply_high_usage_cap(players: list[dict]) -> list[dict]:
                 player[field] = before[id(player)]
                 player.pop("usage_cap", None)
             return
+        # Depth backs only take leftovers up to their recent-max cap. Unused
+        # excess stays vacant — do not dump a workhorse's leftover on the RB3.
         weights = _weights_for(receivers, kind)
         total_w = sum(weights) or 1.0
-        for player, weight in zip(receivers, weights):
-            player[field] = _num(player.get(field)) + pool * weight / total_w
+        leftover = pool
+        if kind == "carries":
+            for player, weight in zip(receivers, weights):
+                share = pool * weight / total_w
+                cap = depth_carry_cap(player)
+                room = share if cap is None else max(0.0, cap - _num(player.get(field)))
+                take = min(share, room)
+                player[field] = _num(player.get(field)) + take
+                leftover -= take
+        else:
+            for player, weight in zip(receivers, weights):
+                player[field] = _num(player.get(field)) + pool * weight / total_w
+                leftover = 0.0
         for player, excess in cuts:
             slot = (player.get("usage_cap") or {}).get(kind) or {}
             slot["redistributed"] = round(excess, 2)

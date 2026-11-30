@@ -188,12 +188,18 @@ def nb_draw(rng, mean: float, r: float) -> int:
     return poisson_big(rng, mean * gamma_unit(rng, r))
 
 
-def skew_yards(rng, center: float, cv: float, cap: float = 260.0) -> float:
-    """Right-skewed yards whose MEDIAN sits on `center` (the old normal draw's center)."""
+def skew_yards(rng, center: float, cv: float, cap: float = 260.0, *, align: str = "median") -> float:
+    """Right-skewed yards. Default align='median' keeps receiving/passing centers.
+
+    align='mean' makes E[yards] sit on `center`. Rush draws use this so reported
+    YPC is not 20%+ hot from a median-calibrated gamma (RUSH_CV 0.75).
+    """
     if center <= 0:
         return 0.0
     k = 1.0 / (cv * cv)
-    return min(cap, center * gamma_unit(rng, k) / gamma_median_unit(k))
+    unit = gamma_unit(rng, k)
+    denom = 1.0 if align == "mean" else gamma_median_unit(k)
+    return min(cap, center * unit / denom)
 
 
 def yard_center(season, line, price, cv: float = REC_CV) -> float:

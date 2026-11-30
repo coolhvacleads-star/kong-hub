@@ -758,7 +758,7 @@
       players: live,
       qb: activeQb,
       catchers: aimed,
-      rushers: live.filter(function (player) { return player.pos !== "QB" && player._carry > 0; }),
+      rushers: live.filter(function (player) { return player.pos === "RB" && player._carry > 0; }),
       pass_rate: passPlays / totalPlays,
       plays: totalPlays / 11,
       sack: clamp(sack, 0.035, 0.085),
@@ -783,17 +783,27 @@
     return 0.68;
   }
 
+  function skillRushRate(player) {
+    if (!player || player.status === "out") return 0;
+    const season = Math.max(0, +player.rush_pg || 0);
+    const logs = player.role_log || [];
+    const recent = logs.length ? logs.reduce(function (sum, game) { return sum + (+game.carries || 0); }, 0) / logs.length : null;
+    let actual = recent == null ? season : 0.5 * season + 0.5 * recent;
+    if (actual < 0.08) return 0;
+    return Math.min(actual, 1.5);
+  }
+
   function parkSkillCarries(players) {
     const backs = players.filter(function (player) { return player.pos === "RB" && player.status !== "out"; });
     let freed = 0;
     players.forEach(function (player) {
-      if (player.pos !== "WR" && player.pos !== "TE" || player.status === "out") {
+      if (player.pos !== "WR" && player.pos !== "TE") return;
+      if (player.status === "out") {
         player._gadget = 0;
+        player._carry = 0;
         return;
       }
-      let rate = +player.rush_pg || 0;
-      if (rate < 0.8) rate = Math.min(rate, 1.2);
-      player._gadget = rate;
+      player._gadget = skillRushRate(player);
       freed += +player._carry || 0;
       player._carry = 0;
     });
@@ -2229,7 +2239,7 @@
   }
 
   function scalePlayerEfficiency(player, m, scoreLocked) {
-    if (player._ypc) player._ypc = clamp(+player._ypc * m, 1.0, 7.5);
+    if (player._ypc && (player.pos === "RB" || player.pos === "QB" || (+player._gadget || 0) > 0 || (+player._carry || 0) > 0)) player._ypc = clamp(+player._ypc * m, 1.0, 7.5);
     if (player._ypr) player._ypr = clamp(+player._ypr * m, 3, 20);
     if (player._ypa_abs != null) player._ypa_abs = +player._ypa_abs * m;
     if (player._cal_pyd != null) player._cal_pyd = +player._cal_pyd * m;
@@ -2314,7 +2324,7 @@
   }
 
   function refreshSidePools(side) {
-    side.rushers = (side.players || []).filter(function (player) { return player.pos !== "QB" && ((+player._carry || 0) > 0 || (+player._gadget || 0) > 0); });
+    side.rushers = (side.players || []).filter(function (player) { return player.pos === "RB" && ((+player._carry || 0) > 0 || (+player._gadget || 0) > 0); });
     side.catchers = (side.players || []).filter(function (player) { return player.pos !== "QB" && (+player._weight || 0) > 0; });
   }
 
@@ -2493,7 +2503,7 @@
               qb.box.int[t] += 1;
             }
           } else {
-            const rushers = off.rushers;
+            const rushers = (off.rushers || []).filter(function (player) { return player.pos === "RB"; });
             if (!rushers.length) continue;
             const rusher = pick(rng, rushers, "_carry");
             if (rusher.box.car[t] >= 22) continue;
@@ -2510,8 +2520,8 @@
           if (rng() < rate && off.qb && off.catchers.length) {
             off.qb.box.ptd[t] += 1;
             pick(rng, off.catchers, "_weight").box.ctd[t] += 1;
-          } else if (off.rushers.length) {
-            pick(rng, off.rushers, "_carry").box.rtd[t] += 1;
+          } else if ((off.rushers || []).some(function (player) { return player.pos === "RB"; })) {
+            pick(rng, off.rushers.filter(function (player) { return player.pos === "RB"; }), "_carry").box.rtd[t] += 1;
           }
         } else if (rng() < off.p_fg) points[offI] += 3;
       }

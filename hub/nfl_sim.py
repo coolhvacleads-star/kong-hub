@@ -870,18 +870,34 @@ def carry_cap(player: dict) -> float:
     return 0.68
 
 
+
+def skill_rush_rate(player: dict) -> float:
+    """Jet-sweep / end-around rate from 2026 usage only. Most WRs stay near 0-0.3."""
+    if not player or player.get("status") == "out":
+        return 0.0
+    season = max(0.0, float(player.get("rush_pg") or 0.0))
+    logs = player.get("role_log") or []
+    recent = None
+    if logs:
+        recent = sum(float(game.get("carries") or 0.0) for game in logs) / len(logs)
+    actual = season if recent is None else 0.5 * season + 0.5 * recent
+    if actual < 0.08:
+        return 0.0
+    return min(actual, 1.5)
+
+
 def park_skill_carries(players: list[dict]) -> None:
     """WR/TE keep their own 2026 rush rate. They do not take a share of RB carries."""
     backs = [player for player in players if player.get("pos") == "RB" and player.get("status") != "out"]
     freed = 0.0
     for player in players:
-        if player.get("pos") not in {"WR", "TE"} or player.get("status") == "out":
-            player["_gadget"] = 0.0
+        if player.get("pos") not in {"WR", "TE"}:
             continue
-        rate = float(player.get("rush_pg") or 0.0)
-        if rate < 0.8:
-            rate = min(rate, 1.2)
-        player["_gadget"] = rate
+        if player.get("status") == "out":
+            player["_gadget"] = 0.0
+            player["_carry"] = 0.0
+            continue
+        player["_gadget"] = skill_rush_rate(player)
         freed += float(player.get("_carry") or 0.0)
         player["_carry"] = 0.0
     if freed <= 0 or not backs:

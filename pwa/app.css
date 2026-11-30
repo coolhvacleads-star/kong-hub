@@ -727,3 +727,9 @@ nav button span { font-size: 8px; }
 .use-row .lab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 800; }
 .use-row .lab .hint { color: var(--muted); font-size: 12px; font-weight: 700; }
 .scenario input[type="range"].usage { height: 28px; }
+
+.use-row .sr-row { display: grid; gap: 2px; margin-top: 4px; }
+.use-row .sr-row .hint { color: var(--muted); font-size: 12px; font-weight: 700; }
+.scenario input[type="range"].sr { height: 28px; }
+.scenario .blowout .sc-row { margin: 6px 0 8px; }
+.ts-card .ranks { display: flex; flex-wrap: wrap; gap: 4px; }

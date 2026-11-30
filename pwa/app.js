@@ -3389,9 +3389,13 @@ function defaultScenario(game) {
     pace: "normal",
     weather: { rain: !!wx.rain, wind15: !!wx.wind15, snow: !!wx.snow },
     blowout: false,
+    blowoutTrail: "",
+    blowoutBy: 0,
+    blowoutManual: false,
     awaySuccess: 0,
     homeSuccess: 0,
     usage: cloneUsage(model),
+    playerSuccess: clonePlayerSuccess(model),
   };
 }
 
@@ -3413,6 +3417,29 @@ function emptyUsage() {
   return { carries: {}, targets: {}, qbAtt: {} };
 }
 
+function clonePlayerSuccess(model) {
+  const out = { away: {}, home: {} };
+  ["away", "home"].forEach(key => {
+    const list = (model[key] && model[key].usage && model[key].usage.players) || [];
+    list.forEach(player => {
+      if (player && player.name) out[key][player.name] = player.sr != null ? +player.sr : 45;
+    });
+  });
+  return out;
+}
+
+function mergePlayerSuccess(baseS, savedS) {
+  const out = JSON.parse(JSON.stringify(baseS || { away: {}, home: {} }));
+  if (!savedS) return out;
+  ["away", "home"].forEach(side => {
+    const src = savedS[side] || {};
+    Object.keys(out[side] || {}).forEach(name => {
+      if (src[name] != null && Number.isFinite(+src[name])) out[side][name] = +src[name];
+    });
+  });
+  return out;
+}
+
 function ensureScenario(game) {
   if (state.scenario && state.scenario.gameId === game.id) return state.scenario;
   const saved = loadScenarios()[game.id];
@@ -3420,9 +3447,14 @@ function ensureScenario(game) {
   const row = saved ? Object.assign(base, saved, {
     weather: Object.assign({}, base.weather, saved.weather || {}),
     usage: mergeUsage(base.usage, saved.usage),
+    playerSuccess: mergePlayerSuccess(base.playerSuccess, saved.playerSuccess),
   }) : base;
   if (row.awaySuccess == null) row.awaySuccess = 0;
   if (row.homeSuccess == null) row.homeSuccess = 0;
+  if (row.blowoutTrail == null) row.blowoutTrail = "";
+  if (row.blowoutBy == null) row.blowoutBy = 0;
+  if (row.blowoutManual == null) row.blowoutManual = false;
+  if (!row.blowoutManual) syncBlowoutFromScore(row);
   row.gameId = game.id;
   state.scenario = row;
   return row;
@@ -3501,6 +3533,8 @@ function scenarioDirty(game, sc, model) {
   if (+sc.awaySuccess) return true;
   if (+sc.homeSuccess) return true;
   if (usageDirty(sc, model)) return true;
+  if (playerSuccessDirty(sc, model)) return true;
+  if (sc.blowoutTrail && +sc.blowoutBy >= 1) return true;
   return false;
 }
 
@@ -3532,7 +3566,56 @@ function scenarioPayload(game, sc, model) {
     });
     if (!Object.keys(payload.usage).length) delete payload.usage;
   }
+  if (playerSuccessDirty(sc, model)) {
+    payload.playerSuccess = {};
+    ["away", "home"].forEach(side => {
+      const have = (sc.playerSuccess && sc.playerSuccess[side]) || {};
+      const modelMap = modelSuccessMap(model, side);
+      const row = {};
+      Object.keys(modelMap).forEach(name => {
+        if (Math.abs((+have[name] || 0) - modelMap[name]) >= 1) row[name] = +have[name];
+      });
+      if (Object.keys(row).length) payload.playerSuccess[side] = row;
+    });
+    if (!Object.keys(payload.playerSuccess).length) delete payload.playerSuccess;
+  }
+  if (sc.blowoutTrail && +sc.blowoutBy >= 1) {
+    payload.blowoutTrail = sc.blowoutTrail;
+    payload.blowoutBy = +sc.blowoutBy;
+  }
   return payload;
+}
+
+function modelSuccessMap(model, side) {
+  const out = {};
+  (((model[side] && model[side].usage && model[side].usage.players) || [])).forEach(player => {
+    out[player.name] = player.sr != null ? +player.sr : 45;
+  });
+  return out;
+}
+
+function playerSuccessDirty(sc, model) {
+  if (!sc || !sc.playerSuccess || !model) return false;
+  return ["away", "home"].some(side => {
+    const have = sc.playerSuccess[side] || {};
+    const want = modelSuccessMap(model, side);
+    return Object.keys(want).some(name => Math.abs((+have[name] || 0) - want[name]) >= 1);
+  });
+}
+
+function syncBlowoutFromScore(sc) {
+  if (!sc || sc.blowoutManual) return;
+  const a = sc.awayScore;
+  const h = sc.homeScore;
+  if (a === "" || a == null || h === "" || h == null || !Number.isFinite(+a) || !Number.isFinite(+h)) return;
+  const diff = +h - +a;
+  if (Math.abs(diff) < 1) {
+    sc.blowoutTrail = "";
+    sc.blowoutBy = 0;
+    return;
+  }
+  sc.blowoutTrail = diff > 0 ? "away" : "home";
+  sc.blowoutBy = Math.max(1, Math.min(28, Math.round(Math.abs(diff))));
 }
 
 function splitLabel(runPct) {
@@ -3574,7 +3657,7 @@ function scenarioPanel(game) {
   card.append(head);
   const hint = document.createElement("p");
   hint.className = "meta";
-  hint.textContent = "Set the run/pass split, a final score, usage, and success rate vs the opponent, then sim. The run/pass slider is the last word on play calls. A typed score still wins on points.";
+  hint.textContent = "Set the run/pass split, a final score, usage, per-player success, and a blowout margin, then sim. The run/pass slider is the last word on play calls. A typed score still wins on points, and it fills the blowout slider unless you move it yourself.";
   card.append(hint);
   ["away", "home"].forEach(key => {
     const team = game[key];
@@ -3622,8 +3705,10 @@ function scenarioPanel(game) {
     input.setAttribute("aria-label", game[side] + " predicted score");
     input.oninput = () => {
       sc[key] = input.value === "" ? "" : +input.value;
+      if (!sc.blowoutManual) syncBlowoutFromScore(sc);
       saveScenario(game.id, sc);
     };
+    input.onchange = () => { if (!sc.blowoutManual) { syncBlowoutFromScore(sc); saveScenario(game.id, sc); render(); } };
     box.append(lab, input);
     return box;
   }
@@ -3653,13 +3738,8 @@ function scenarioPanel(game) {
     btn.onclick = () => { sc.weather[key] = !sc.weather[key]; saveScenario(game.id, sc); render(); };
     wxRow.append(btn);
   });
-  const blow = document.createElement("button");
-  blow.type = "button";
-  blow.className = "chip" + (sc.blowout ? " on" : "");
-  blow.textContent = "Blowout / garbage time";
-  blow.onclick = () => { sc.blowout = !sc.blowout; saveScenario(game.id, sc); render(); };
-  wxRow.append(blow);
   card.append(wxRow);
+  card.append(blowoutPanel(game, sc, model));
   ["away", "home"].forEach(key => {
     const wrap = document.createElement("div");
     wrap.className = "sc-team";
@@ -3695,6 +3775,59 @@ function scenarioPanel(game) {
   foot.textContent = "Last script is saved on this device for this matchup. Hit Sim 1,000× or 10,000× to run it.";
   card.append(foot);
   return card;
+}
+
+function blowoutPanel(game, sc, model) {
+  const wrap = document.createElement("div");
+  wrap.className = "sc-team blowout";
+  const lab = document.createElement("div");
+  lab.className = "lab";
+  const strong = document.createElement("strong");
+  function label() {
+    if (!sc.blowoutTrail || +sc.blowoutBy < 1) return "Blowout  none";
+    return "Blowout  " + game[sc.blowoutTrail] + " trails by " + Math.round(+sc.blowoutBy) + (sc.blowoutManual ? "" : "  (from your score)");
+  }
+  strong.textContent = label();
+  const hint = document.createElement("span");
+  hint.className = "hint";
+  hint.textContent = "Trailer throws more; leader runs and sits starters late.";
+  lab.append(strong, hint);
+  wrap.append(lab);
+  const chips = document.createElement("div");
+  chips.className = "sc-row";
+  [["", "None"], ["away", game.away + " trails"], ["home", game.home + " trails"]].forEach(([value, text]) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = text;
+    if ((sc.blowoutTrail || "") === value) btn.className = "on";
+    btn.onclick = () => {
+      sc.blowoutManual = true;
+      sc.blowoutTrail = value;
+      if (value && +sc.blowoutBy < 1) sc.blowoutBy = 14;
+      if (!value) sc.blowoutBy = 0;
+      saveScenario(game.id, sc);
+      render();
+    };
+    chips.append(btn);
+  });
+  wrap.append(chips);
+  const range = document.createElement("input");
+  range.type = "range";
+  range.min = "0";
+  range.max = "28";
+  range.step = "1";
+  range.value = String(+sc.blowoutBy || 0);
+  range.setAttribute("aria-label", "Blowout margin");
+  range.oninput = () => {
+    sc.blowoutManual = true;
+    sc.blowoutBy = +range.value;
+    if (sc.blowoutBy >= 1 && !sc.blowoutTrail) sc.blowoutTrail = "away";
+    if (sc.blowoutBy < 1) sc.blowoutTrail = "";
+    strong.textContent = label();
+    saveScenario(game.id, sc);
+  };
+  wrap.append(range);
+  return wrap;
 }
 
 function usagePanel(game, sc, model) {
@@ -3755,14 +3888,43 @@ function usagePanel(game, sc, model) {
           Array.from(pos.querySelectorAll(".use-row")).forEach((node, index) => {
             const other = list[index];
             if (!other) return;
-            const otherHint = node.querySelector(".hint");
-            const otherRange = node.querySelector("input[type=range]");
+            const otherHint = node.querySelector(".hint.usage-hint") || node.querySelector(".hint");
+            const otherRange = node.querySelector("input[type=range].usage");
             if (otherHint) otherHint.textContent = labelOf(Math.round((+usage[kind][other.name] || 0) * 10) / 10, Math.round((+modelU[kind][other.name] || 0) * 10) / 10);
             if (otherRange && other.name !== player.name) otherRange.value = String(Math.round(+usage[kind][other.name] || 0));
           });
           saveScenario(game.id, sc);
         };
+        hint.classList.add("usage-hint");
         row.append(lab, range);
+        if (kind !== "targets" || player.pos !== "RB") {
+          const srBox = document.createElement("div");
+          srBox.className = "sr-row";
+          const srLab = document.createElement("span");
+          srLab.className = "hint";
+          const rates = (sc.playerSuccess && sc.playerSuccess[key]) || {};
+          const modelSr = player.sr != null ? +player.sr : 45;
+          if (rates[player.name] == null) rates[player.name] = modelSr;
+          const srText = () => "Success " + Math.round(+rates[player.name] || 0) + "%  (model " + Math.round(modelSr) + "%)";
+          srLab.textContent = srText();
+          const sr = document.createElement("input");
+          sr.type = "range";
+          sr.className = "usage sr";
+          sr.min = "25";
+          sr.max = "75";
+          sr.step = "1";
+          sr.value = String(Math.round(+rates[player.name] || modelSr));
+          sr.setAttribute("aria-label", player.name + " success rate");
+          sr.oninput = () => {
+            rates[player.name] = +sr.value;
+            if (!sc.playerSuccess) sc.playerSuccess = { away: {}, home: {} };
+            sc.playerSuccess[key] = rates;
+            srLab.textContent = srText();
+            saveScenario(game.id, sc);
+          };
+          srBox.append(srLab, sr);
+          row.append(srBox);
+        }
         pos.append(row);
       });
       details.append(pos);
@@ -3823,7 +3985,7 @@ function teamStatsPanel(game) {
     who.append(logoEl(game[key], "sm"), document.createTextNode(" " + game[key] + "  " + row.games + "g"));
     const ranks = document.createElement("div");
     ranks.className = "ranks";
-    [["Off yds", row.off && row.off.yds_rank], ["Off pts", row.off && row.off.pts_rank], ["Def yds", row.def && row.def.yds_rank], ["Def pts", row.def && row.def.pts_rank]].forEach(([label, rank]) => {
+    [["Off yds", row.off && row.off.yds_rank], ["Off pass", row.off && row.off.pass_ypg_rank], ["Off rush", row.off && row.off.rush_ypg_rank], ["Off pts", row.off && row.off.pts_rank], ["Def yds", row.def && row.def.yds_rank], ["Def pass", row.def && row.def.pass_ypg_rank], ["Def rush", row.def && row.def.rush_ypg_rank], ["Def pts", row.def && row.def.pts_rank]].forEach(([label, rank]) => {
       const chip = document.createElement("span");
       chip.className = rankClass(rank);
       chip.textContent = label + " " + fmtRank(rank);
@@ -3848,18 +4010,19 @@ function teamStatsPanel(game) {
     const o = row.off || {};
     const d = row.def || {};
     const pct = (v) => v == null ? "—" : Math.round(v * 1000) / 10 + "%";
+    const withRank = (val, rank) => (val ?? "—") + (rank != null ? "  (" + fmtRank(rank) + ")" : "");
     section("Offense", [
-      ["Yds/g", o.ypg ?? "—"],
-      ["Pass yds/g", o.pass_ypg ?? "—"],
-      ["Rush yds/g", o.rush_ypg ?? "—"],
-      ["Pts/g", o.ppg ?? "—"],
+      ["Yds/g", withRank(o.ypg, o.yds_rank)],
+      ["Pass yds/g", withRank(o.pass_ypg, o.pass_ypg_rank)],
+      ["Rush yds/g", withRank(o.rush_ypg, o.rush_ypg_rank)],
+      ["Pts/g", withRank(o.ppg, o.pts_rank)],
       ["Giveaways", (o.giveaways ?? "—") + (o.giveaways_pg != null ? "  (" + o.giveaways_pg + "/g)" : "")],
       ["3rd down", pct(o.third_down_pct)],
     ]);
     section("Defense", [
-      ["Yds/g", d.ypg ?? "—"],
-      ["Pass yds/g", d.pass_ypg ?? "—"],
-      ["Rush yds/g", d.rush_ypg ?? "—"],
+      ["Yds/g", withRank(d.ypg, d.yds_rank)],
+      ["Pass yds/g", withRank(d.pass_ypg, d.pass_ypg_rank)],
+      ["Rush yds/g", withRank(d.rush_ypg, d.rush_ypg_rank)],
       ["Pts/g", d.ppg ?? "—"],
       ["Sacks", d.sacks ?? "—"],
       ["INTs", d.ints ?? "—"],
@@ -3867,6 +4030,14 @@ function teamStatsPanel(game) {
       ["Takeaways", (d.takeaways ?? "—") + (d.takeaways_pg != null ? "  (" + d.takeaways_pg + "/g)" : "")],
       ["3rd down allowed", pct(d.third_down_pct)],
       ["TO diff", row.to_diff ?? "—"],
+    ]);
+    const pace = row.pace || {};
+    section("Pace & possession", [
+      ["Plays/g", withRank(pace.plays_pg, pace.plays_pg_rank)],
+      ["Sec/play", withRank(pace.sec_per_play, pace.sec_per_play_rank)],
+      ["Neutral plays/g", withRank(pace.neutral_plays_pg, pace.neutral_plays_pg_rank)],
+      ["Neutral sec/play", withRank(pace.neutral_sec_per_play, pace.neutral_sec_per_play_rank)],
+      ["Time of poss", withRank(pace.top, pace.top_rank)],
     ]);
     grid.append(el);
   });

@@ -2100,7 +2100,7 @@
     }
     function meta(list) {
       return list.map(function (player) {
-        return { name: player.name, pos: player.pos, depth: player.depth, espn_id: player.espn_id || "" };
+        return { name: player.name, pos: player.pos, depth: player.depth, espn_id: player.espn_id || "", sr: Math.round(playerBaselineSr(player) * 1000) / 10 };
       });
     }
     const qbAtt = {};
@@ -2188,6 +2188,82 @@
     return true;
   }
 
+  function playerBaselineSr(player) {
+    const s = (player && player.splits && player.splits.success) || {};
+    const v = s.matchup != null ? +s.matchup : s.player != null ? +s.player : s.league != null ? +s.league : 0.45;
+    return clamp(v > 1 ? v / 100 : v, 0.15, 0.75);
+  }
+
+  function successFactor(userPct, baseline) {
+    const user = clamp(+userPct, 25, 75) / 100;
+    const base = clamp(+baseline || 0.45, 0.15, 0.75);
+    return clamp(1 + 0.65 * (user / base - 1), 0.70, 1.35);
+  }
+
+  function scalePlayerEfficiency(player, m, scoreLocked) {
+    if (player._ypc) player._ypc = clamp(+player._ypc * m, 2.6, 6.6);
+    if (player._ypr) player._ypr = clamp(+player._ypr * m, 5, 18);
+    if (player._ypa_abs != null) player._ypa_abs = +player._ypa_abs * m;
+    if (player._cal_pyd != null) player._cal_pyd = +player._cal_pyd * m;
+    if (player._cal_yds != null) player._cal_yds = +player._cal_yds * m;
+    const catchM = clamp(1 + 0.40 * (m - 1), 0.80, 1.20);
+    if (player._cal_rec != null) player._cal_rec = +player._cal_rec * catchM;
+    if (player._cal_comp != null) player._cal_comp = +player._cal_comp * catchM;
+    if (player._comp != null) player._comp = clamp(+player._comp * clamp(1 + 0.35 * (m - 1), 0.85, 1.15), 0.50, 0.78);
+    if (!scoreLocked) {
+      if (player._lam_rtd) player._lam_rtd = +player._lam_rtd * m;
+      if (player._lam_ctd) player._lam_ctd = +player._lam_ctd * m;
+      if (player._cal_ptd != null) player._cal_ptd = +player._cal_ptd * m;
+    }
+  }
+
+  function applyPlayerSuccess(side, shares, scoreLocked) {
+    if (!shares) return false;
+    let used = false;
+    (side.players || []).forEach(function (player) {
+      if (shares[player.name] == null) return;
+      const base = playerBaselineSr(player);
+      const user = +shares[player.name];
+      if (!Number.isFinite(user) || Math.abs(user - base * 100) < 0.6) return;
+      const m = successFactor(user, base);
+      if (Math.abs(m - 1) < 0.002) return;
+      scalePlayerEfficiency(player, m, scoreLocked);
+      used = true;
+    });
+    return used;
+  }
+
+  function applyGradedBlowout(trailer, leader, by) {
+    const margin = clamp(+by, 0, 28);
+    if (margin < 1) return false;
+    const intensity = margin / 28;
+    if (!trailer._splitLocked) {
+      const vol = sideVolume(trailer);
+      if (vol.plays > 0) {
+        const pass = clamp(vol.att / vol.plays + 0.04 + 0.12 * intensity, 0.30, 0.75);
+        applySplitOverride(trailer, (1 - pass) * 100);
+        trailer._splitLocked = false;
+      }
+    }
+    if (!leader._splitLocked) {
+      const vol = sideVolume(leader);
+      if (vol.plays > 0) {
+        const pass = clamp(vol.att / vol.plays - 0.03 - 0.10 * intensity, 0.30, 0.75);
+        applySplitOverride(leader, (1 - pass) * 100);
+        leader._splitLocked = false;
+      }
+    }
+    applyPace(trailer, 1 + 0.04 + 0.10 * intensity);
+    applyPace(leader, 1 - 0.03 - 0.08 * intensity);
+    if (margin >= 14) {
+      const share = clamp(0.06 + 0.12 * ((margin - 14) / 14), 0.06, 0.18);
+      shiftBlowoutVolume(leader, share);
+      leader._blowout = true;
+      trailer._blowout = true;
+    }
+    return true;
+  }
+
   function applySuccessMult(side, pct, scoreLocked) {
     const m = 1 + clamp(+pct, -25, 25) / 100;
     if (Math.abs(m - 1) < 0.002) return false;
@@ -2259,17 +2335,24 @@
     if (homeScore != null) { retargetScore(home, homeScore); used = true; }
     const awayRun = finiteNum(scenario.awayRunPct);
     const homeRun = finiteNum(scenario.homeRunPct);
+    const gradedBlow = !!(scenario.blowoutTrail && finiteNum(scenario.blowoutBy) >= 1);
     if (awayRun != null) { applySplitOverride(away, awayRun); used = true; }
-    else if (awayScore != null && homeScore != null) {
+    else if (awayScore != null && homeScore != null && !gradedBlow) {
       applyScriptToMeans(away, away.favored, awayScore - homeScore);
       used = true;
     }
     if (homeRun != null) { applySplitOverride(home, homeRun); used = true; }
-    else if (awayScore != null && homeScore != null) {
+    else if (awayScore != null && homeScore != null && !gradedBlow) {
       applyScriptToMeans(home, home.favored, homeScore - awayScore);
       used = true;
     }
-    if (scenario.blowout) {
+    const trail = scenario.blowoutTrail;
+    const blowBy = finiteNum(scenario.blowoutBy);
+    if (trail && blowBy && blowBy >= 1) {
+      const trailer = trail === "home" ? home : away;
+      const leader = trail === "home" ? away : home;
+      if (applyGradedBlowout(trailer, leader, blowBy)) used = true;
+    } else if (scenario.blowout) {
       shiftBlowoutVolume(away, 0.10);
       shiftBlowoutVolume(home, 0.10);
       away._blowout = true;
@@ -2279,6 +2362,12 @@
     if (scenario.usage) {
       if (applyUsage(away, scenario.usage.away)) used = true;
       if (applyUsage(home, scenario.usage.home)) used = true;
+    }
+    const awayScoreLocked = awayScore != null;
+    const homeScoreLocked = homeScore != null;
+    if (scenario.playerSuccess) {
+      if (applyPlayerSuccess(away, scenario.playerSuccess.away, awayScoreLocked)) used = true;
+      if (applyPlayerSuccess(home, scenario.playerSuccess.home, homeScoreLocked)) used = true;
     }
     return used;
   }

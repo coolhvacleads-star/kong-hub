@@ -1238,12 +1238,20 @@ def apply_qb_rush(players: list[dict]) -> None:
             player["_gadget"] = 0.0
             continue
         carries = max(0.0, float(player.get("qb_rush_pg") or 0.0))
-        ypc = float(player.get("qb_rush_ypc") or 4.3)
+        ypc = float(player.get("qb_rush_ypc") or 4.0)
+        recent = [float(game.get("carries") or 0) for game in (player.get("role_log") or []) if float(game.get("carries") or 0) > 0]
+        if recent:
+            rec = sum(recent) / len(recent)
+            if carries > rec + 0.75:
+                carries = 0.35 * carries + 0.65 * rec
+        carries = max(0.0, min(8.0, carries))
+        ypc = max(1.5, min(6.2, ypc))
         line = player.get("bookRush")
         if line not in (None, "") and ypc > 0:
             yards = carries * ypc
-            carries = 0.45 * carries + 0.55 * (float(line) / ypc)
-            yards = 0.45 * yards + 0.55 * float(line)
+            book_car = min(carries + 1.0, float(line) / ypc)
+            carries = 0.60 * carries + 0.40 * book_car
+            yards = 0.60 * yards + 0.40 * min(float(line), 40.0)
             ypc = yards / carries if carries else ypc
         player["_gadget"] = carries
         player["_ypc"] = ypc

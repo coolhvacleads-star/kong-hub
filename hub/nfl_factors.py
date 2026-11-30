@@ -176,6 +176,11 @@ class Bundle:
             if player.get("pos") == "QB":
                 for key, value in qb_pass_rates(logs, team, snaps=snaps).items():
                     player[key] = value
+        try:
+            from hub.role_cap import attach_usage_actual
+            attach_usage_actual(players, self.weeks, team, self.season, self.week)
+        except Exception as exc:
+            print(f"usage_actual skipped: {type(exc).__name__}: {exc}")
 
     def _give_back_departures(self, players: list[dict], team: str) -> None:
         """Split a traded player's old per-game work across the teammates who stayed."""
@@ -447,7 +452,7 @@ class Bundle:
             "rzTarget": _rz_rate(active, "rz_targets", "targets"),
             "rzCarry": _rz_rate(active, "rz_carries", "carries"),
             "madden_skill": self._skill_grade(norm, team),
-            **_qb_rush_fields(pos, active),
+            **_qb_rush_fields(pos, active, season=self.season),
             "splits": {
                 "vs_opp": vs,
                 "env": env,
@@ -1075,13 +1080,38 @@ class Bundle:
         return norm
 
 
-def _qb_rush_fields(pos: str, logs: list) -> dict:
-    """A quarterback's own carries and yards per game. Empty for other positions."""
+def _qb_rush_fields(pos: str, logs: list, season: int | None = None) -> dict:
+    """A quarterback's 2026 rushing rate. Prior seasons only shrink a thin current sample."""
     if pos != "QB" or not logs:
         return {}
-    carries = sum(row.get("carries") or 0 for row in logs) / len(logs)
-    yards = sum(row.get("rush_yards") or 0 for row in logs) / len(logs)
-    ypc = yards / carries if carries >= 0.25 else 4.3
+    if season is None:
+        season = max(int(row.get("season") or 0) for row in logs)
+    current = [row for row in logs if int(row.get("season") or 0) == season]
+    prior = [row for row in logs if int(row.get("season") or 0) < season]
+
+    def avg(rows):
+        if not rows:
+            return 0.0, 0.0
+        carries = sum(row.get("carries") or 0 for row in rows) / len(rows)
+        yards = sum(row.get("rush_yards") or 0 for row in rows) / len(rows)
+        return carries, yards
+
+    carries, yards = avg(current)
+    # League-ish pocket prior. Do not let an old mobile year (or one spike) set the mean.
+    league_c, league_y = 2.2, 9.0
+    n = len(current)
+    if n == 0:
+        pc, py = avg(prior[-6:]) if prior else (league_c, league_y)
+        carries = 0.30 * pc + 0.70 * league_c
+        yards = 0.30 * py + 0.70 * league_y
+    elif n < 4:
+        w = n / (n + 4)
+        carries = w * carries + (1 - w) * league_c
+        yards = w * yards + (1 - w) * league_y
+    carries = max(0.0, min(8.0, carries))
+    yards = max(0.0, min(40.0, yards))
+    ypc = yards / carries if carries >= 0.25 else 4.0
+    ypc = max(1.5, min(6.2, ypc))
     return {"qb_rush_pg": round(carries, 2), "qb_rush_ypc": round(ypc, 2)}
 
 

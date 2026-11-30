@@ -408,3 +408,69 @@ def apply_env_means(players: list[dict], qb: dict | None, env: dict) -> dict:
         if player.get("_gadget") and player.get("pos") == "RB":
             player["_gadget"] = float(player["_gadget"]) * (1.0 + min(0.06, max(0.0, run_nudge)))
     return {"pass_boost": round(boost, 3), "deep": round(deep, 3), "comp_pen": round(comp_pen, 3), "run_nudge": round(run_nudge, 3), "att": round(att_m, 3), "rec": round(rec_m, 3)}
+
+
+def attach_usage_actual(players: list[dict], weeks: dict, team: str, season: int, week: int) -> None:
+    """Stamp 2026 season and last-3 carry/target shares. Never raises."""
+    try:
+        _stamp_usage_actual(players, weeks, team, season, week)
+    except Exception as exc:
+        print(f"usage_actual skipped: {type(exc).__name__}: {exc}")
+
+
+def _stamp_usage_actual(players: list[dict], weeks: dict, team: str, season: int, week: int) -> None:
+    from collections import defaultdict
+    team_week = defaultdict(lambda: {"car": 0.0, "tgt": 0.0})
+    player_week = defaultdict(lambda: defaultdict(lambda: {"car": 0.0, "tgt": 0.0}))
+    for logs in (weeks or {}).values():
+        for row in logs or []:
+            if int(row.get("season") or 0) != season:
+                continue
+            if (row.get("team") or "") != team:
+                continue
+            wk = int(row.get("week") or 0)
+            if not (0 < wk < week):
+                continue
+            car = float(row.get("carries") or 0)
+            tgt = float(row.get("targets") or 0)
+            team_week[wk]["car"] += car
+            team_week[wk]["tgt"] += tgt
+            key = normalize(row.get("player_name") or row.get("name") or "")
+            if key:
+                player_week[key][wk]["car"] += car
+                player_week[key][wk]["tgt"] += tgt
+    if not team_week:
+        return
+    ordered = sorted(team_week)
+    last3 = set(ordered[-3:])
+    sea_car = sum(row["car"] for row in team_week.values())
+    sea_tgt = sum(row["tgt"] for row in team_week.values())
+    l3_car = sum(team_week[wk]["car"] for wk in last3)
+    l3_tgt = sum(team_week[wk]["tgt"] for wk in last3)
+    def pct(part, whole):
+        if not whole:
+            return 0.0
+        return round(100.0 * part / whole, 1)
+    for player in players:
+        if (player.get("pos") or "") == "QB":
+            continue
+        key = normalize(player.get("name") or "")
+        rows = player_week.get(key) or {}
+        # Fall back to this player's already-attached role_log if the week index missed him.
+        if not rows and player.get("role_log"):
+            for game in player["role_log"]:
+                wk = int(game.get("week") or 0)
+                rows[wk] = {"car": float(game.get("carries") or 0), "tgt": float(game.get("targets") or 0)}
+        player["usage_actual"] = {
+            "car_share": pct(sum(row["car"] for row in rows.values()), sea_car),
+            "tgt_share": pct(sum(row["tgt"] for row in rows.values()), sea_tgt),
+            "l3_car_share": pct(sum(rows[wk]["car"] for wk in last3 if wk in rows), l3_car),
+            "l3_tgt_share": pct(sum(rows[wk]["tgt"] for wk in last3 if wk in rows), l3_tgt),
+            "games": len(rows),
+            "l3_games": sum(1 for wk in last3 if wk in rows),
+        }
+
+
+def normalize(name: str) -> str:
+    from hub.nfl_roster import normalize_person
+    return normalize_person(name)

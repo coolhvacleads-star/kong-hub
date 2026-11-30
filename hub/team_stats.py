@@ -32,6 +32,9 @@ def publish_team_stats(data_dir, dest, *, season: int = 2026) -> dict:
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     path = dest / "team-stats.json"
+    if not payload.get("teams") and path.exists():
+        # Keep the last good file when play-by-play did not load.
+        return {"file": "team-stats.json", "kept_last_good": True, "error": payload.get("error")}
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     return {
         "file": "team-stats.json",

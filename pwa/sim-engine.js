@@ -149,10 +149,12 @@
     return poissonBig(rng, mean * gammaUnit(rng, r));
   }
 
-  function skewYards(rng, center, cv, cap) {
+  function skewYards(rng, center, cv, cap, align) {
     if (center <= 0) return 0;
     const k = 1 / (cv * cv);
-    return Math.min(cap || 260, center * gammaUnit(rng, k) / gammaQuantileUnit(k, 0.5));
+    const unit = gammaUnit(rng, k);
+    const denom = align === "mean" ? 1 : gammaQuantileUnit(k, 0.5);
+    return Math.min(cap || 260, center * unit / denom);
   }
 
   function nbSf(mean, r, threshold) {
@@ -312,7 +314,16 @@
       }
       const weights = receivers.map(function (p) { return roleMateWeight(p, kind); });
       const totalW = weights.reduce(function (a, b) { return a + b; }, 0) || 1;
-      receivers.forEach(function (player, i) { player[field] = (+player[field] || 0) + pool * weights[i] / totalW; });
+      receivers.forEach(function (player, i) {
+        const share = pool * weights[i] / totalW;
+        if (kind === "carries") {
+          const cap = depthCarryCap(player);
+          const room = cap == null ? share : Math.max(0, cap - (+player[field] || 0));
+          player[field] = (+player[field] || 0) + Math.min(share, room);
+        } else {
+          player[field] = (+player[field] || 0) + share;
+        }
+      });
     }
     capGroup(live.filter(function (p) { return p.pos === "RB"; }), "_gadget", "role_carries", "carries");
     capGroup(live.filter(function (p) { return p.pos === "RB" || p.pos === "WR" || p.pos === "TE"; }), "_weight", "role_targets", "targets");
@@ -685,8 +696,10 @@
       ypr *= clamp(passEff, 0.92, 1.08) * clamp(envMult, 0.94, 1.06);
       player._ypr = clamp(ypr, 8, 14.5);
       const rawYpc = +(player.ypc || 4.3) * clamp(runEff, 0.92, 1.08);
-      player._ypc = clamp(0.35 * rawYpc + 0.65 * 4.35, 3.7, 5.05);
-      player._ypc = clamp(player._ypc * clamp(1 + runGap * 0.004, 0.97, 1.03), 3.55, 5.25);
+      const sample = (player.role_log || []).reduce(function (sum, game) { return sum + (+game.carries || 0); }, 0);
+      const ypcWeight = sample < 15 ? 0.20 : 0.35;
+      player._ypc = clamp(ypcWeight * rawYpc + (1 - ypcWeight) * 4.35, 3.7, 5.05);
+      player._ypc = clamp(player._ypc * clamp(1 + runGap * 0.004, 0.97, 1.03), 3.55, 5.05);
       player._carry = Math.max(+player.carry || 0, 0);
       const coverBase = player.pos === "WR" ? (slotHeavy(player) ? corners.nickel : corners.outside) : (player.pos === "TE" || player.pos === "RB" ? lbMult : covMult);
       const cover = coverBase * (+player.cmp_mult || 1);
@@ -734,6 +747,7 @@
     setMarketMeans(live, activeQb);
     applyEnvMeans(live, activeQb, env);
     applyScriptMeans(live, activeQb, favored);
+    clampDepthCarries(live);
     tiltManZone(live, opp, league);
     applyQbRush(players);
     if (activeQb && activeQb._scr_add && activeQb._qbStarter) activeQb._gadget = Math.max(0, (+activeQb._gadget || 0) + clamp(activeQb._scr_add * passPlays, -0.8, 0.8));
@@ -806,7 +820,12 @@
     if (!others.length) { lead._carry += removed; return; }
     const raw = others.map(function (player) { return Math.max(+player._carry, 0.05); });
     const rawSum = raw.reduce(function (sum, value) { return sum + value; }, 0);
-    others.forEach(function (player, index) { player._carry += removed * raw[index] / rawSum; });
+    others.forEach(function (player, index) {
+      const share = removed * raw[index] / rawSum;
+      const cap = depthCarryCap(player);
+      const room = cap == null ? share : Math.max(0, cap - (+player._carry || 0));
+      player._carry += Math.min(share, room);
+    });
   }
 
   function restoreDepth(players) {
@@ -848,6 +867,48 @@
     return Math.max(0.45, Math.min(1, value));
   }
 
+  function lastNCarryMax(player) {
+    const games = player.role_log || [];
+    let mx = 0;
+    for (let i = 0; i < games.length; i++) mx = Math.max(mx, +games[i].carries || 0);
+    return mx;
+  }
+
+  function clampDepthTrial(players, trial) {
+    (players || []).forEach(function (player) {
+      if (player.pos !== "RB" || !player.box || !player.box.car) return;
+      const cap = depthCarryCap(player);
+      if (cap == null) return;
+      const car = player.box.car[trial];
+      if (car > cap && car > 0) {
+        player.box.ryd[trial] *= cap / car;
+        player.box.car[trial] = cap;
+      }
+    });
+  }
+
+  function clampDepthCarries(players) {
+    (players || []).forEach(function (player) {
+      if (player.pos !== "RB" || player.status === "out") return;
+      const cap = depthCarryCap(player);
+      if (cap == null) return;
+      if (+player._gadget > cap) player._gadget = cap;
+    });
+  }
+
+  function depthCarryCap(player) {
+    const depth = player.depth | 0;
+    const recentMax = lastNCarryMax(player);
+    const role = +(player.role_carries || 0);
+    const pg = +(player.rush_recent || player.rush_pg || 0);
+    if (depth >= 2) return recentMax > 0 ? recentMax : Math.min(3, Math.max(role, pg, 0));
+    if (depth === 1) {
+      const cap = Math.max(recentMax, role, pg);
+      return cap > 0 ? cap : null;
+    }
+    return null;
+  }
+
   function assignRbCarries(players, rushTarget, teamRushYpg, runGap) {
     const backs = players.filter(function (player) { return player.pos === "RB" && player.status !== "out"; })
       .sort(function (a, b) { return a.depth - b.depth || recentRate(b) - recentRate(a); });
@@ -856,7 +917,7 @@
       let recent = recentRate(player) * returnRamp(player);
       let ypc = +(player._ypc || player.ypc || 4.4) || 4.4;
       ypc = Math.max(3.4, Math.min(5.3, ypc));
-      let seasonYards = recent * ypc * dvpMult(player, "dvp_rush");
+      let seasonYards = recent * ypc;
       const line = player.bookRush;
       const higher = backs.some(function (other) {
         return other !== player && other.bookRush != null && line != null && +other.bookRush >= +line * 1.5;
@@ -875,6 +936,11 @@
         const own = recentRate(player);
         carries = Math.min(carries, own);
         yards = Math.min(yards, own * ypc);
+      }
+      const cap = depthCarryCap(player);
+      if (cap != null) {
+        carries = Math.min(carries, cap);
+        yards = Math.min(yards, carries * ypc);
       }
       return [player, Math.max(0, carries), Math.max(0, yards)];
     });
@@ -917,7 +983,7 @@
       player._carry = 0;
       if (plan[1] < 0.15) { player._gadget = 0; return; }
       player._gadget = Math.min(plan[1], 22);
-      player._ypc = Math.max(2.8, Math.min(6.2, plan[2] / plan[1]));
+      if (!player._ypc) player._ypc = Math.max(3.55, Math.min(5.05, plan[2] / plan[1]));
     });
   }
 
@@ -1373,7 +1439,7 @@
     for (let trial = 0; trial < trials; trial++) {
       backs.forEach(function (player) {
         player.box.car[trial] = nbDraw(rng, +player._gadget, CAR_R);
-        player.box.ryd[trial] = skewYards(rng, +player._gadget * +(player._ypc || 4.4), RUSH_CV);
+        player.box.ryd[trial] = skewYards(rng, +player._gadget * +(player._ypc || 4.4), RUSH_CV, null, "mean");
       });
       let caught = 0;
       let gained = 0;
@@ -1413,6 +1479,7 @@
         });
         scaleTrial(players, fracs, trial, expected);
       }
+      clampDepthTrial(players, trial);
       teamPass[trial] = qb.box.pyd[trial];
     }
   }

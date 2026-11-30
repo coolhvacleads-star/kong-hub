@@ -765,6 +765,8 @@
       p_td: pTd,
       p_fg: pFg,
       league_catch: leagueCatch,
+      implied: implied,
+      favored: favored,
     };
   }
 
@@ -1347,20 +1349,22 @@
     return 0;
   }
 
-  function blowoutKeep(margin, favoredBy, total, rng) {
-    if (margin == null || +margin < 21) return 1;
-    let extra = Math.min(1, (+margin - 21) / 14);
+  function blowoutKeep(margin, favoredBy, total, rng, forced) {
+    const gate = forced ? 14 : 21;
+    if (margin == null || +margin < gate) return 1;
+    let extra = Math.min(1, (+margin - gate) / 14);
     let prob = 0.25 + 0.55 * extra;
     if (favoredBy != null && +favoredBy >= 6) prob += 0.15;
     if (total != null && +total >= 51) prob += 0.05;
+    if (forced) prob += 0.20;
     if (rng() < Math.min(0.92, prob)) return 0.72 + 0.12 * rng();
     return 1;
   }
 
-  function drawFrac(player, rng, margin, favoredBy, total) {
+  function drawFrac(player, rng, margin, favoredBy, total, forced) {
     let frac = Math.max(0.88, Math.min(1, 1 + 0.05 * gauss(rng)));
     if (rng() < injuryP(player.pos)) frac *= rng();
-    frac *= blowoutKeep(margin, favoredBy, total, rng);
+    frac *= blowoutKeep(margin, favoredBy, total, rng, forced);
     return Math.max(0, Math.min(1, frac));
   }
 
@@ -1470,11 +1474,11 @@
       if (qb._cal_ptd != null) qb.box.ptd[trial] = poisson(rng, +qb._cal_ptd);
       if (snapVolume !== false) {
         const margin = (ownScore && oppScore) ? (+ownScore[trial] - +oppScore[trial]) : null;
-        applyScriptTrial(players, qb, trial, margin, favoredBy);
+        if (!side._splitLocked) applyScriptTrial(players, qb, trial, margin, favoredBy);
         const fracs = new Map();
         const expected = new Map();
         players.forEach(function (player) {
-          fracs.set(player, drawFrac(player, rng, margin, favoredBy, total));
+          fracs.set(player, drawFrac(player, rng, margin, favoredBy, total, side._blowout));
           expected.set(player, expectedFrac(player.pos, favoredBy, total));
         });
         scaleTrial(players, fracs, trial, expected);
@@ -1840,6 +1844,302 @@
     return points;
   }
 
+  function meanW(values, weights) {
+    if (!weights) return mean(values);
+    let sum = 0, weight = 0;
+    for (let i = 0; i < values.length; i++) {
+      const w = +weights[i] || 0;
+      sum += values[i] * w;
+      weight += w;
+    }
+    return weight ? sum / weight : mean(values);
+  }
+
+  function curveW(values, weights) {
+    if (!weights) return curve(values);
+    const rows = Array.from(values).map(function (value, index) { return { v: value, w: +weights[index] || 0 }; });
+    rows.sort(function (a, b) { return a.v - b.v; });
+    const total = rows.reduce(function (sum, row) { return sum + row.w; }, 0);
+    if (total <= 0) return curve(values);
+    const points = new Array(101);
+    let acc = 0, index = 0;
+    for (let step = 0; step <= 100; step++) {
+      const target = step / 100 * total;
+      while (index < rows.length - 1 && acc + rows[index].w < target) {
+        acc += rows[index].w;
+        index += 1;
+      }
+      points[step] = Math.round(rows[index].v * 100) / 100;
+    }
+    return points;
+  }
+
+  function sideVolume(side) {
+    const att = side.qb && side.qb._cal_att != null ? +side.qb._cal_att : 0;
+    const car = (side.players || []).reduce(function (sum, player) {
+      return sum + (player.pos === "RB" ? (+player._gadget || 0) : 0);
+    }, 0);
+    return { att: att, car: car, plays: att + car };
+  }
+
+  function sideSplit(side) {
+    const vol = sideVolume(side);
+    const pass = vol.plays > 0 ? vol.att / vol.plays : side.pass_rate;
+    return { passPct: pass, runPct: 1 - pass, att: vol.att, car: vol.car, plays: vol.plays };
+  }
+
+  function modelWeatherFlags(spec, env) {
+    env = env || environment(spec);
+    const indoor = !!(env && env.indoor);
+    const snow = !indoor && !!(spec.snow || /snow/i.test(String(spec.wx || spec.weather || spec.precip_type || "")));
+    return {
+      rain: !indoor && !!(spec.wet || +spec.precip >= 40 || +spec.precip_in >= 0.05),
+      wind15: !indoor && +((env && env.wind) || 0) >= 15,
+      snow: snow,
+    };
+  }
+
+  function scalePassVolume(side, scale) {
+    if (Math.abs(scale - 1) < 0.002) return;
+    const qb = side.qb;
+    if (qb) {
+      if (qb._cal_att != null) qb._cal_att = Math.max(18, Math.min(48, +qb._cal_att * scale));
+      if (qb._cal_comp != null) qb._cal_comp = +qb._cal_comp * scale;
+      if (qb._cal_pyd != null) qb._cal_pyd = +qb._cal_pyd * scale;
+      if (qb._cal_ptd != null) qb._cal_ptd = +qb._cal_ptd * (0.5 + 0.5 * scale);
+    }
+    (side.players || []).forEach(function (player) {
+      if (player.pos === "WR" || player.pos === "TE" || player.pos === "RB") {
+        if (player._cal_rec != null) player._cal_rec = +player._cal_rec * scale;
+        if (player._cal_yds != null) player._cal_yds = +player._cal_yds * scale;
+        if (player._weight) player._weight = +player._weight * scale;
+        if (player._lam_ctd) player._lam_ctd = +player._lam_ctd * (0.5 + 0.5 * scale);
+      }
+    });
+  }
+
+  function scaleRushVolume(side, scale) {
+    if (Math.abs(scale - 1) < 0.002) return;
+    (side.players || []).forEach(function (player) {
+      if (player.pos === "RB") {
+        if (player._gadget) player._gadget = +player._gadget * scale;
+        if (player._carry) player._carry = +player._carry * scale;
+        if (player._lam_rtd) player._lam_rtd = +player._lam_rtd * (0.5 + 0.5 * scale);
+      }
+    });
+    clampDepthCarries(side.players || []);
+  }
+
+  function applySplitOverride(side, userRunPct) {
+    const raw = +userRunPct;
+    const userRun = clamp(raw > 1 ? raw / 100 : raw, 0.30, 0.75);
+    const userPass = 1 - userRun;
+    const vol = sideVolume(side);
+    if (vol.plays <= 0) {
+      side.pass_rate = userPass;
+      side._splitLocked = true;
+      return;
+    }
+    scalePassVolume(side, (userPass * vol.plays) / Math.max(0.5, vol.att));
+    scaleRushVolume(side, (userRun * vol.plays) / Math.max(0.5, vol.car));
+    side.pass_rate = userPass;
+    side._splitLocked = true;
+  }
+
+  function applyScriptToMeans(side, fromFavored, toFavored) {
+    const oldM = scriptMults(fromFavored, null, false);
+    const newM = scriptMults(toFavored, null, false);
+    scalePassVolume(side, newM[0] / Math.max(0.5, oldM[0]));
+    scaleRushVolume(side, newM[1] / Math.max(0.5, oldM[1]));
+    const tgtScale = newM[2] / Math.max(0.5, oldM[2]);
+    if (Math.abs(tgtScale - 1) >= 0.002) {
+      (side.players || []).forEach(function (player) {
+        if (player.pos !== "RB") return;
+        if (player._cal_rec != null) player._cal_rec = +player._cal_rec * tgtScale;
+        if (player._cal_yds != null) player._cal_yds = +player._cal_yds * tgtScale;
+        if (player._weight) player._weight = +player._weight * tgtScale;
+      });
+    }
+    const vol = sideVolume(side);
+    if (vol.plays) side.pass_rate = vol.att / vol.plays;
+  }
+
+  function retargetScore(side, target) {
+    const wanted = clamp(+target, 3, 55);
+    const oldExp = 11 * (7 * side.p_td + 3 * side.p_fg);
+    const pFg = side.p_fg;
+    side.p_td = clamp((wanted / 11 - 3 * pFg) / Math.max(0.5, 7 - 3 * pFg), 0.04, 0.45);
+    const scale = wanted / Math.max(6, oldExp);
+    const tdScale = clamp(0.5 + 0.5 * scale, 0.55, 1.7);
+    (side.players || []).forEach(function (player) {
+      if (player._cal_ptd != null) player._cal_ptd = +player._cal_ptd * tdScale;
+      if (player._lam_rtd) player._lam_rtd = +player._lam_rtd * tdScale;
+      if (player._lam_ctd) player._lam_ctd = +player._lam_ctd * tdScale;
+    });
+    side.implied = wanted;
+  }
+
+  function applyPace(side, playsMult) {
+    const mult = clamp(+playsMult, 0.85, 1.18);
+    if (Math.abs(mult - 1) < 0.002) return;
+    side.plays = +side.plays * mult;
+    scalePassVolume(side, mult);
+    scaleRushVolume(side, mult);
+    const scoreScale = 1 + 0.35 * (mult - 1);
+    side.p_td = clamp(side.p_td * scoreScale, 0.04, 0.45);
+    (side.players || []).forEach(function (player) {
+      if (player._cal_ptd != null) player._cal_ptd = +player._cal_ptd * scoreScale;
+      if (player._lam_rtd) player._lam_rtd *= scoreScale;
+      if (player._lam_ctd) player._lam_ctd *= scoreScale;
+    });
+  }
+
+  function envFromToggles(spec, toggles) {
+    const wind0 = +(spec.wind_game != null ? spec.wind_game : spec.wind) || 0;
+    const fake = Object.assign({}, spec, {
+      precip: toggles.rain || toggles.snow ? 80 : 0,
+      precip_in: toggles.rain || toggles.snow ? 0.12 : 0,
+      wet: !!(toggles.rain || toggles.snow),
+      wind: toggles.wind15 ? Math.max(wind0, 18) : Math.min(wind0, 10),
+      wind_game: toggles.wind15 ? Math.max(wind0, 18) : Math.min(wind0, 10),
+      gust: toggles.wind15 ? Math.max(+spec.gust || 0, 24) : 0,
+    });
+    const env = environment(fake);
+    if (toggles.snow && !env.indoor) {
+      env.pass_boost *= 0.96;
+      env.comp_pen += 0.02;
+      env.run_nudge += 0.03;
+      env.fg_pen = Math.min(0.28, (+env.fg_pen || 0) + 0.06);
+      env.fumble_mult = Math.max(+env.fumble_mult || 1, 1.3);
+    }
+    return env;
+  }
+
+  function applyEnvRatio(side, oldEnv, newEnv) {
+    const boost = (+newEnv.pass_boost || 1) / Math.max(0.5, +oldEnv.pass_boost || 1);
+    const compShift = (+newEnv.comp_pen || 0) - (+oldEnv.comp_pen || 0);
+    const runShift = (+newEnv.run_nudge || 0) - (+oldEnv.run_nudge || 0);
+    const recM = 1 - Math.min(0.05, Math.max(-0.05, compShift * 0.6));
+    const attM = 1 - Math.min(0.06, Math.max(-0.06, runShift));
+    const deep = 1 - Math.min(0.08, Math.max(0, (1 - boost) * 0.5 + Math.max(0, compShift) * 0.4));
+    const qb = side.qb;
+    if (qb) {
+      if (qb._cal_att != null) qb._cal_att = Math.max(18, Math.min(48, +qb._cal_att * attM));
+      if (qb._cal_comp != null) qb._cal_comp = +qb._cal_comp * recM;
+      if (qb._cal_pyd != null) qb._cal_pyd = +qb._cal_pyd * boost * deep;
+      if (qb._cal_ptd != null) qb._cal_ptd = +qb._cal_ptd * boost;
+      if (qb._ypa_abs != null) qb._ypa_abs = +qb._ypa_abs * boost * deep;
+      if (qb._comp != null) qb._comp = clamp(+qb._comp - compShift, 0.52, 0.70);
+    }
+    (side.players || []).forEach(function (player) {
+      const adot = player.adot == null ? 10 : +player.adot;
+      const extra = 1 - Math.min(0.08, Math.max(0, (adot - 8) / 20) * Math.max(0, 1 - deep) * 2);
+      if (player._cal_yds != null) player._cal_yds = +player._cal_yds * boost * extra;
+      if (player._cal_rec != null) player._cal_rec = +player._cal_rec * recM;
+      if (player._gadget && player.pos === "RB") player._gadget = +player._gadget * (1 + Math.min(0.06, Math.max(-0.06, runShift)));
+    });
+    side.p_fg = clamp(0.18 * (1 - (+newEnv.fg_pen || 0)), 0.08, 0.24);
+    clampDepthCarries(side.players || []);
+  }
+
+  function shiftBlowoutVolume(side, share) {
+    const cut = clamp(share, 0.04, 0.16);
+    function move(group, field) {
+      const ordered = group.slice().sort(function (a, b) { return (a.depth == null ? 99 : a.depth) - (b.depth == null ? 99 : b.depth); });
+      const star = ordered[0];
+      const depth = ordered.slice(1);
+      if (!star || !depth.length || !(+star[field] > 0)) return;
+      const pool = +star[field] * cut;
+      star[field] = +star[field] - pool;
+      const weights = depth.map(function (player) { return Math.max(+player[field] || 0.01, 0.01); });
+      const total = weights.reduce(function (a, b) { return a + b; }, 0) || 1;
+      depth.forEach(function (player, i) { player[field] = (+player[field] || 0) + pool * weights[i] / total; });
+    }
+    const rbs = (side.players || []).filter(function (player) { return player.pos === "RB"; });
+    const skill = (side.players || []).filter(function (player) { return player.pos === "WR" || player.pos === "TE"; });
+    move(rbs, "_gadget");
+    move(rbs, "_carry");
+    move(skill, "_weight");
+    move(skill, "_cal_rec");
+    move(skill, "_cal_yds");
+    clampDepthCarries(side.players || []);
+  }
+
+  function finiteNum(value) {
+    if (value == null || value === "") return null;
+    const n = +value;
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function applyUserScenario(scenario, away, home, env, spec) {
+    if (!scenario || typeof scenario !== "object") return false;
+    let used = false;
+    const wx = scenario.weather;
+    if (wx && (wx.rain != null || wx.wind15 != null || wx.snow != null)) {
+      const next = envFromToggles(spec, { rain: !!wx.rain, wind15: !!wx.wind15, snow: !!wx.snow });
+      applyEnvRatio(away, env, next);
+      applyEnvRatio(home, env, next);
+      env.pass_boost = next.pass_boost;
+      env.comp_pen = next.comp_pen;
+      env.run_nudge = next.run_nudge;
+      env.fg_pen = next.fg_pen;
+      env.fumble_mult = next.fumble_mult;
+      env.wind = next.wind;
+      used = true;
+    }
+    let playsMult = 1;
+    if (scenario.playsMult != null) playsMult = +scenario.playsMult;
+    else if (scenario.pace === "slow") playsMult = 0.92;
+    else if (scenario.pace === "fast") playsMult = 1.10;
+    if (Math.abs(playsMult - 1) >= 0.002) {
+      applyPace(away, playsMult);
+      applyPace(home, playsMult);
+      used = true;
+    }
+    const awayScore = finiteNum(scenario.awayScore);
+    const homeScore = finiteNum(scenario.homeScore);
+    if (awayScore != null) { retargetScore(away, awayScore); used = true; }
+    if (homeScore != null) { retargetScore(home, homeScore); used = true; }
+    const awayRun = finiteNum(scenario.awayRunPct);
+    const homeRun = finiteNum(scenario.homeRunPct);
+    if (awayRun != null) { applySplitOverride(away, awayRun); used = true; }
+    else if (awayScore != null && homeScore != null) {
+      applyScriptToMeans(away, away.favored, awayScore - homeScore);
+      used = true;
+    }
+    if (homeRun != null) { applySplitOverride(home, homeRun); used = true; }
+    else if (awayScore != null && homeScore != null) {
+      applyScriptToMeans(home, home.favored, homeScore - awayScore);
+      used = true;
+    }
+    if (scenario.blowout) {
+      shiftBlowoutVolume(away, 0.10);
+      shiftBlowoutVolume(home, 0.10);
+      away._blowout = true;
+      home._blowout = true;
+      used = true;
+    }
+    return used;
+  }
+
+  function inspectMatchup(spec) {
+    const env = environment(spec);
+    const away = prepareSide(spec.away || {}, spec.home || {}, spec, env, false);
+    const home = prepareSide(spec.home || {}, spec.away || {}, spec, env, true);
+    function pack(side) {
+      const split = sideSplit(side);
+      return {
+        runPct: split.runPct,
+        passPct: split.passPct,
+        plays: split.plays,
+        score: +side.implied,
+        att: split.att,
+        car: split.car,
+      };
+    }
+    return { away: pack(away), home: pack(home), weather: modelWeatherFlags(spec, env), indoor: !!env.indoor };
+  }
+
   function simulateMatchup(spec, n, seed) {
     const started = typeof performance !== "undefined" ? performance.now() : Date.now();
     const trials = Math.max(1, n | 0);
@@ -1847,6 +2147,8 @@
     const env = environment(spec);
     const away = prepareSide(spec.away || {}, spec.home || {}, spec, env, false);
     const home = prepareSide(spec.home || {}, spec.away || {}, spec, env, true);
+    const scenario = spec.scenario || null;
+    applyUserScenario(scenario, away, home, env, spec);
     const sides = [away, home];
     const score = [new Float64Array(trials), new Float64Array(trials)];
     const teamPass = [new Float64Array(trials), new Float64Array(trials)];
@@ -1943,13 +2245,37 @@
     shrinkTouchdowns(home.players, rng);
     const hs = spec.homeSpread != null ? +spec.homeSpread : (spec.home_spread != null ? +spec.home_spread : null);
     const gameTotal = spec.total != null ? +spec.total : null;
-    redrawMarkets(away, rng, trials, teamPass[0], score[0], score[1], hs, gameTotal, spec.snapVolume !== false);
-    redrawMarkets(home, rng, trials, teamPass[1], score[1], score[0], hs == null ? null : -hs, gameTotal, spec.snapVolume !== false);
+    const awayScore = scenario ? finiteNum(scenario.awayScore) : null;
+    const homeScore = scenario ? finiteNum(scenario.homeScore) : null;
+    let awayFav = hs;
+    let homeFav = hs == null ? null : -hs;
+    if (awayScore != null && homeScore != null) {
+      awayFav = awayScore - homeScore;
+      homeFav = homeScore - awayScore;
+    }
+    redrawMarkets(away, rng, trials, teamPass[0], score[0], score[1], awayFav, gameTotal, spec.snapVolume !== false);
+    redrawMarkets(home, rng, trials, teamPass[1], score[1], score[0], homeFav, gameTotal, spec.snapVolume !== false);
+    let weights = null;
+    let ess = trials;
+    if (awayScore != null || homeScore != null) {
+      weights = new Float64Array(trials);
+      let wSum = 0, wSq = 0;
+      const sig = 6;
+      for (let i = 0; i < trials; i++) {
+        const da = awayScore == null ? 0 : (score[0][i] - awayScore);
+        const dh = homeScore == null ? 0 : (score[1][i] - homeScore);
+        const w = Math.exp(-(da * da + dh * dh) / (2 * sig * sig));
+        weights[i] = w;
+        wSum += w;
+        wSq += w * w;
+      }
+      ess = wSq > 0 ? (wSum * wSum) / wSq : trials;
+    }
     function pack(side, sideScore, pass, rush) {
       return {
-        score: mean(sideScore),
-        passYds: mean(pass),
-        rushYds: side.players.reduce(function (sum, player) { return sum + mean(player.box.ryd); }, 0),
+        score: meanW(sideScore, weights),
+        passYds: meanW(pass, weights),
+        rushYds: side.players.reduce(function (sum, player) { return sum + meanW(player.box.ryd, weights); }, 0),
         players: side.players.map(function (player) {
           const anytime = new Float64Array(trials);
           for (let i = 0; i < trials; i++) anytime[i] = player.box.rtd[i] + player.box.ctd[i] >= 1 ? 1 : 0;
@@ -1958,33 +2284,33 @@
             pos: player.pos,
             depth: player.depth,
             espn_id: player.espn_id || "",
-            comp: mean(player.box.comp),
-            att: mean(player.box.att),
-            passYds: mean(player.box.pyd),
-            passTd: mean(player.box.ptd),
-            int: mean(player.box.int),
-            carries: mean(player.box.car),
-            rushYds: mean(player.box.ryd),
-            rushTd: mean(player.box.rtd),
-            targets: mean(player.box.tgt),
-            rec: mean(player.box.rec),
-            recYds: mean(player.box.cyd),
-            recTd: mean(player.box.ctd),
-            anytime: mean(anytime),
+            comp: meanW(player.box.comp, weights),
+            att: meanW(player.box.att, weights),
+            passYds: meanW(player.box.pyd, weights),
+            passTd: meanW(player.box.ptd, weights),
+            int: meanW(player.box.int, weights),
+            carries: meanW(player.box.car, weights),
+            rushYds: meanW(player.box.ryd, weights),
+            rushTd: meanW(player.box.rtd, weights),
+            targets: meanW(player.box.tgt, weights),
+            rec: meanW(player.box.rec, weights),
+            recYds: meanW(player.box.cyd, weights),
+            recTd: meanW(player.box.ctd, weights),
+            anytime: meanW(anytime, weights),
             q: {
-              pass_yds: curve(player.box.pyd),
-              pass_td: curve(player.box.ptd),
-              completions: curve(player.box.comp),
-              pass_att: curve(player.box.att),
-              interceptions: curve(player.box.int),
-              rush_yds: curve(player.box.ryd),
-              rush_att: curve(player.box.car),
-              rush_td: curve(player.box.rtd),
-              rec_yds: curve(player.box.cyd),
-              rec_td: curve(player.box.ctd),
-              receptions: curve(player.box.rec),
-              rush_rec_yds: curve(Array.from(player.box.ryd).map(function (value, index) { return value + player.box.cyd[index]; })),
-              anytime_td: curve(anytime),
+              pass_yds: curveW(player.box.pyd, weights),
+              pass_td: curveW(player.box.ptd, weights),
+              completions: curveW(player.box.comp, weights),
+              pass_att: curveW(player.box.att, weights),
+              interceptions: curveW(player.box.int, weights),
+              rush_yds: curveW(player.box.ryd, weights),
+              rush_td: curveW(player.box.rtd, weights),
+              rush_att: curveW(player.box.car, weights),
+              rec_yds: curveW(player.box.cyd, weights),
+              rec_td: curveW(player.box.ctd, weights),
+              receptions: curveW(player.box.rec, weights),
+              rush_rec_yds: curveW(Array.from(player.box.ryd).map(function (value, index) { return value + player.box.cyd[index]; }), weights),
+              anytime_td: curveW(anytime, weights),
             },
             splits: player.splits,
             role: player.role || null,
@@ -2003,15 +2329,28 @@
     let wins = 0;
     for (let i = 0; i < trials; i++) if (score[1][i] > score[0][i]) wins += 1;
     const elapsed = (typeof performance !== "undefined" ? performance.now() : Date.now()) - started;
+    let homeWins = 0;
+    if (weights) {
+      let wSum = 0;
+      for (let i = 0; i < trials; i++) {
+        wSum += weights[i];
+        if (score[1][i] > score[0][i]) homeWins += weights[i];
+      }
+      wins = wSum ? homeWins : wins;
+      if (wSum) homeWins = homeWins / wSum;
+      else homeWins = wins / trials;
+    } else homeWins = wins / trials;
     return {
       n: trials,
       ms: Math.round(elapsed),
       away: pack(away, score[0], teamPass[0], teamRush[0]),
       home: pack(home, score[1], teamPass[1], teamRush[1]),
-      homeWin: wins / trials,
-      total: mean(Array.from(score[0]).map(function (value, index) { return value + score[1][index]; })),
+      homeWin: homeWins,
+      total: meanW(Array.from(score[0]).map(function (value, index) { return value + score[1][index]; }), weights),
+      ess: Math.round(ess),
+      scenario: scenario || null,
     };
   }
 
-  return { simulateMatchup: simulateMatchup, mulberry32: mulberry32 };
+  return { simulateMatchup: simulateMatchup, inspectMatchup: inspectMatchup, mulberry32: mulberry32 };
 });

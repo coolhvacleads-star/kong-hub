@@ -94,7 +94,7 @@ function paintTeam(node, abbr) {
   node.style.setProperty("--team", style.primary);
   node.style.setProperty("--team2", style.secondary);
 }
-const state = { tab: "board", data: null, meta: null, player: null, stat: "rush_yds", line: 59, odds: "", side: "over", gameId: null, sim: null, outs: {}, sort: { key: "name", dir: 1 }, filters: { q: "", game: "", team: "", pos: "", stat: "", min: 0, day: "sunday" }, refs: null, refsLoading: false, refName: "" };
+const state = { tab: "board", data: null, meta: null, player: null, stat: "rush_yds", line: 59, odds: "", side: "over", gameId: null, sim: null, simModel: null, modelSplits: null, scenario: null, scenarioActive: false, outs: {}, sort: { key: "name", dir: 1 }, filters: { q: "", game: "", team: "", pos: "", stat: "", min: 0, day: "sunday" }, refs: null, refsLoading: false, refName: "" };
 
 function fmtLine(n) {
   const x = Number(n);
@@ -3023,7 +3023,13 @@ function openMatch(id) {
   const same = state.sim && state.sim.gameId === id;
   state.gameId = id;
   state.tab = "match";
-  if (!same) state.sim = null;
+  if (!same) {
+    state.sim = null;
+    state.simModel = null;
+    state.modelSplits = null;
+    state.scenario = null;
+    state.scenarioActive = false;
+  }
   render();
 }
 
@@ -3205,7 +3211,9 @@ function renderMatch(app) {
     });
   });
   app.append(lineupToggles(game));
+  app.append(scenarioPanel(game));
   if (state.sim && state.sim.gameId === game.id) {
+    if (state.scenarioActive && state.simModel) app.append(scenarioCompare(game));
     ["away", "home"].forEach(key => renderBox(app, game, key));
   }
 }
@@ -3304,6 +3312,8 @@ function lineupToggles(game) {
       input.onchange = () => {
         state.outs[player.name] = !input.checked;
         state.sim = null;
+        state.simModel = null;
+        state.modelSplits = null;
         render();
       };
       const person = { name: player.name, team: side.team, espn_id: player.espn_id };
@@ -3314,8 +3324,11 @@ function lineupToggles(game) {
   return wrap;
 }
 
-function runSim(game, n) {
-  const spec = JSON.parse(JSON.stringify(game.engine));
+function outsKey() {
+  return Object.keys(state.outs || {}).filter(name => state.outs[name]).sort().join(",");
+}
+
+function applyOuts(spec) {
   ["away", "home"].forEach(key => {
     (spec[key].players || []).forEach(player => {
       if (state.outs[player.name]) { player.status = "out"; player.forcedOut = true; }
@@ -3324,8 +3337,360 @@ function runSim(game, n) {
       (spec[key][group] || []).forEach(player => { if (state.outs[player.name]) player.status = "out"; });
     });
   });
+  return spec;
+}
+
+function loadScenarios() {
+  try { return JSON.parse(localStorage.getItem("kong-scenario-v1") || "{}"); } catch (err) { return {}; }
+}
+
+function saveScenario(gameId, row) {
+  const all = loadScenarios();
+  all[gameId] = row;
+  localStorage.setItem("kong-scenario-v1", JSON.stringify(all));
+}
+
+function ensureInspect(game) {
+  const key = game.id + "|" + outsKey();
+  if (state.modelSplits && state.modelSplits._key === key) return state.modelSplits;
+  const spec = applyOuts(JSON.parse(JSON.stringify(game.engine)));
+  const split = (KongSim.inspectMatchup && KongSim.inspectMatchup(spec)) || {
+    away: { runPct: 0.5, passPct: 0.5, score: 22 },
+    home: { runPct: 0.5, passPct: 0.5, score: 22 },
+    weather: { rain: false, wind15: false, snow: false },
+  };
+  split._key = key;
+  split.gameId = game.id;
+  state.modelSplits = split;
+  return split;
+}
+
+function defaultScenario(game) {
+  const model = ensureInspect(game);
+  const wx = model.weather || {};
+  return {
+    awayRunPct: Math.round((model.away.runPct || 0.5) * 100),
+    homeRunPct: Math.round((model.home.runPct || 0.5) * 100),
+    awayScore: "",
+    homeScore: "",
+    pace: "normal",
+    weather: { rain: !!wx.rain, wind15: !!wx.wind15, snow: !!wx.snow },
+    blowout: false,
+  };
+}
+
+function ensureScenario(game) {
+  if (state.scenario && state.scenario.gameId === game.id) return state.scenario;
+  const saved = loadScenarios()[game.id];
+  const base = defaultScenario(game);
+  const row = saved ? Object.assign(base, saved, { weather: Object.assign({}, base.weather, saved.weather || {}) }) : base;
+  row.gameId = game.id;
+  state.scenario = row;
+  return row;
+}
+
+function scenarioDirty(game, sc, model) {
+  if (!sc || !model) return false;
+  if (Math.abs(+sc.awayRunPct - Math.round((model.away.runPct || 0.5) * 100)) >= 1) return true;
+  if (Math.abs(+sc.homeRunPct - Math.round((model.home.runPct || 0.5) * 100)) >= 1) return true;
+  if (sc.awayScore !== "" && sc.awayScore != null) return true;
+  if (sc.homeScore !== "" && sc.homeScore != null) return true;
+  if (sc.pace && sc.pace !== "normal") return true;
+  const wx = model.weather || {};
+  if (!!sc.weather.rain !== !!wx.rain) return true;
+  if (!!sc.weather.wind15 !== !!wx.wind15) return true;
+  if (!!sc.weather.snow !== !!wx.snow) return true;
+  if (sc.blowout) return true;
+  return false;
+}
+
+function scenarioPayload(game, sc, model) {
+  if (!scenarioDirty(game, sc, model)) return null;
+  const payload = {};
+  if (Math.abs(+sc.awayRunPct - Math.round((model.away.runPct || 0.5) * 100)) >= 1) payload.awayRunPct = +sc.awayRunPct;
+  if (Math.abs(+sc.homeRunPct - Math.round((model.home.runPct || 0.5) * 100)) >= 1) payload.homeRunPct = +sc.homeRunPct;
+  if (sc.awayScore !== "" && sc.awayScore != null && Number.isFinite(+sc.awayScore)) payload.awayScore = +sc.awayScore;
+  if (sc.homeScore !== "" && sc.homeScore != null && Number.isFinite(+sc.homeScore)) payload.homeScore = +sc.homeScore;
+  if (sc.pace && sc.pace !== "normal") payload.pace = sc.pace;
+  const wx = model.weather || {};
+  if (!!sc.weather.rain !== !!wx.rain || !!sc.weather.wind15 !== !!wx.wind15 || !!sc.weather.snow !== !!wx.snow) {
+    payload.weather = { rain: !!sc.weather.rain, wind15: !!sc.weather.wind15, snow: !!sc.weather.snow };
+  }
+  if (sc.blowout) payload.blowout = true;
+  return payload;
+}
+
+function splitLabel(runPct) {
+  const run = Math.round(runPct);
+  return run + "% run / " + (100 - run) + "% pass";
+}
+
+function scenarioPanel(game) {
+  const model = ensureInspect(game);
+  const sc = ensureScenario(game);
+  const dirty = scenarioDirty(game, sc, model);
+  const card = document.createElement("article");
+  card.className = "slip scenario";
+  const head = document.createElement("h2");
+  const title = document.createElement("span");
+  title.textContent = "Scenario";
+  head.append(title);
+  const tools = document.createElement("span");
+  tools.style.display = "inline-flex";
+  tools.style.gap = "8px";
+  tools.style.alignItems = "center";
+  if (dirty) {
+    const badge = document.createElement("span");
+    badge.className = "script-on";
+    badge.textContent = "Your script is on";
+    tools.append(badge);
+  }
+  const reset = document.createElement("button");
+  reset.className = "reset";
+  reset.type = "button";
+  reset.textContent = "Reset to model";
+  reset.onclick = () => {
+    state.scenario = Object.assign(defaultScenario(game), { gameId: game.id });
+    saveScenario(game.id, state.scenario);
+    render();
+  };
+  tools.append(reset);
+  head.append(tools);
+  card.append(head);
+  const hint = document.createElement("p");
+  hint.className = "meta";
+  hint.textContent = "Set the run/pass split and a final score, then sim. The slider is the last word on play calls. A score without a slider move still tilts the script toward the leader running and the trailer passing.";
+  card.append(hint);
+  ["away", "home"].forEach(key => {
+    const team = game[key];
+    const wrap = document.createElement("div");
+    wrap.className = "sc-team";
+    paintTeam(wrap, team);
+    const lab = document.createElement("div");
+    lab.className = "lab";
+    const strong = document.createElement("strong");
+    const field = key + "RunPct";
+    strong.textContent = team + "  " + splitLabel(sc[field]);
+    const modelHint = document.createElement("span");
+    modelHint.className = "hint";
+    modelHint.textContent = "Model " + splitLabel(Math.round((model[key].runPct || 0.5) * 100));
+    lab.append(strong, modelHint);
+    const range = document.createElement("input");
+    range.type = "range";
+    range.min = "30";
+    range.max = "75";
+    range.step = "1";
+    range.value = String(sc[field]);
+    range.setAttribute("aria-label", team + " run percentage");
+    range.oninput = () => {
+      sc[field] = +range.value;
+      strong.textContent = team + "  " + splitLabel(sc[field]);
+      saveScenario(game.id, sc);
+    };
+    wrap.append(lab, range);
+    card.append(wrap);
+  });
+  const scores = document.createElement("div");
+  scores.className = "sc-score";
+  function scoreBox(key, side) {
+    const box = document.createElement("div");
+    box.className = "club-in" + (side === "home" ? " right" : "");
+    const lab = document.createElement("label");
+    lab.append(logoEl(game[side], "sm"), document.createTextNode(game[side] + " score"));
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "0";
+    input.max = "55";
+    input.inputMode = "numeric";
+    input.placeholder = model[side].score != null ? String(Math.round(model[side].score)) : "—";
+    input.value = sc[key] === "" || sc[key] == null ? "" : sc[key];
+    input.setAttribute("aria-label", game[side] + " predicted score");
+    input.oninput = () => {
+      sc[key] = input.value === "" ? "" : +input.value;
+      saveScenario(game.id, sc);
+    };
+    box.append(lab, input);
+    return box;
+  }
+  const dash = document.createElement("div");
+  dash.className = "dash";
+  dash.textContent = "–";
+  scores.append(scoreBox("awayScore", "away"), dash, scoreBox("homeScore", "home"));
+  card.append(scores);
+  const paceRow = document.createElement("div");
+  paceRow.className = "sc-row";
+  [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].forEach(([value, label]) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = label + " pace";
+    if (sc.pace === value) btn.className = "on";
+    btn.onclick = () => { sc.pace = value; saveScenario(game.id, sc); render(); };
+    paceRow.append(btn);
+  });
+  card.append(paceRow);
+  const wxRow = document.createElement("div");
+  wxRow.className = "sc-row";
+  [["rain", "Rain"], ["wind15", "Wind 15+"], ["snow", "Snow"]].forEach(([key, label]) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip wx" + (sc.weather[key] ? " on" : "");
+    btn.textContent = label;
+    btn.onclick = () => { sc.weather[key] = !sc.weather[key]; saveScenario(game.id, sc); render(); };
+    wxRow.append(btn);
+  });
+  const blow = document.createElement("button");
+  blow.type = "button";
+  blow.className = "chip" + (sc.blowout ? " on" : "");
+  blow.textContent = "Blowout / garbage time";
+  blow.onclick = () => { sc.blowout = !sc.blowout; saveScenario(game.id, sc); render(); };
+  wxRow.append(blow);
+  card.append(wxRow);
+  const foot = document.createElement("p");
+  foot.className = "meta";
+  foot.textContent = "Last script is saved on this device for this matchup. Hit Sim 1,000× or 10,000× to run it.";
+  card.append(foot);
+  return card;
+}
+
+function boardOffer(name, stat) {
+  const board = (state.data.players || []).find(item => item.name === name);
+  const block = board && board.stats && board.stats[stat];
+  if (!block || block.line == null) return null;
+  if (block.line_source !== "live" && !block.books) return null;
+  const books = block.books || {};
+  const book = books.dk ? "DK" : books.fd ? "FD" : "line";
+  return { line: block.line, book, odds: (books.dk || books.fd || {}).over };
+}
+
+function lineChips(player) {
+  const map = player.pos === "QB"
+    ? [["pass_yds", "passYds", "Pass yds"], ["completions", "comp", "Comp"], ["pass_td", "passTd", "Pass TD"], ["pass_att", "att", "Att"]]
+    : [["rush_yds", "rushYds", "Rush yds"], ["rush_att", "carries", "Car"], ["receptions", "rec", "Rec"], ["rec_yds", "recYds", "Rec yds"], ["anytime_td", "anytime", "ATD"]];
+  const chips = [];
+  map.forEach(([stat, key, label]) => {
+    const offer = boardOffer(player.name, stat);
+    if (!offer || !player.q || !player.q[stat]) return;
+    const over = probs(player.q[stat], offer.line).over;
+    chips.push(label + " O " + fmtLine(offer.line) + " " + offer.book + " " + Math.round(over * 1000) / 10 + "%");
+  });
+  return chips;
+}
+
+function cmpDelta(next, prev) {
+  const d = next - prev;
+  const span = document.createElement("div");
+  span.className = "delta " + (Math.abs(d) < 0.05 ? "" : d > 0 ? "up" : "down");
+  const shown = (value) => Math.abs(value) >= 10 ? value.toFixed(1) : value.toFixed(2);
+  span.textContent = shown(next) + (Math.abs(d) < 0.05 ? "" : (d > 0 ? " ▲" : " ▼") + Math.abs(d).toFixed(1));
+  return span;
+}
+
+function scenarioCompare(game) {
+  const card = document.createElement("article");
+  card.className = "slip scenario-compare";
+  const title = document.createElement("h2");
+  title.textContent = "Model vs Your Scenario";
+  card.append(title);
+  const scoreline = document.createElement("div");
+  scoreline.className = "scoreline";
+  const model = state.simModel;
+  const scen = state.sim;
+  scoreline.innerHTML = "<span>Model " + game.away + " " + model.away.score.toFixed(1) + " – " + model.home.score.toFixed(1) + " " + game.home + "</span>"
+    + "<span>Scenario " + game.away + " " + scen.away.score.toFixed(1) + " – " + scen.home.score.toFixed(1) + " " + game.home + "</span>";
+  card.append(scoreline);
+  const table = document.createElement("table");
+  const head = document.createElement("tr");
+  ["Player", "Car", "Rush yds", "Tgt", "Rec", "Rec yds", "Pass yds", "TDs", "Over vs posted"].forEach(label => {
+    const th = document.createElement("th");
+    th.textContent = label;
+    head.append(th);
+  });
+  table.append(head);
+  function index(side) {
+    const map = {};
+    side.players.forEach(player => { map[player.name] = player; });
+    return map;
+  }
+  const modelMap = Object.assign(index(model.away), index(model.home));
+  const rows = [];
+  ["away", "home"].forEach(key => {
+    scen[key].players.forEach(player => {
+      const prior = modelMap[player.name];
+      if (!prior) return;
+      const notable = player.pos === "QB" ? player.att >= 1 || prior.att >= 1
+        : player.carries >= 0.8 || prior.carries >= 0.8 || player.targets >= 1 || prior.targets >= 1;
+      if (!notable) return;
+      rows.push({ player, prior, team: game[key] });
+    });
+  });
+  rows.sort((a, b) => {
+    const ra = a.player.pos === "QB" ? 0 : a.player.pos === "RB" ? 1 : 2;
+    const rb = b.player.pos === "QB" ? 0 : b.player.pos === "RB" ? 1 : 2;
+    if (a.team !== b.team) return a.team === game.away ? -1 : 1;
+    return ra - rb || (b.player.att + b.player.carries + b.player.targets) - (a.player.att + a.player.carries + a.player.targets);
+  });
+  rows.forEach(row => {
+    const tr = document.createElement("tr");
+    const name = document.createElement("td");
+    const cell = document.createElement("div");
+    cell.className = "player-cell";
+    cell.append(avatarEl({ name: row.player.name, team: row.team, espn_id: row.player.espn_id }, "sm"));
+    cell.append(document.createTextNode(row.player.name));
+    name.append(cell);
+    tr.append(name);
+    const tds = row.player.pos === "QB" ? row.player.passTd : (row.player.rushTd + row.player.recTd);
+    const priorTds = row.prior.pos === "QB" ? row.prior.passTd : (row.prior.rushTd + row.prior.recTd);
+    [["carries", "carries"], ["rushYds", "rushYds"], ["targets", "targets"], ["rec", "rec"], ["recYds", "recYds"], ["passYds", "passYds"]].forEach(([key]) => {
+      const td = document.createElement("td");
+      td.append(cmpDelta(row.player[key] || 0, row.prior[key] || 0));
+      tr.append(td);
+    });
+    const tdCell = document.createElement("td");
+    tdCell.append(cmpDelta(tds, priorTds));
+    tr.append(tdCell);
+    const lineCell = document.createElement("td");
+    const wrap = document.createElement("div");
+    wrap.className = "lines";
+    lineChips(row.player).forEach(text => {
+      const chip = document.createElement("span");
+      chip.className = "line-chip";
+      chip.textContent = text;
+      wrap.append(chip);
+    });
+    if (!wrap.childNodes.length) wrap.textContent = "—";
+    lineCell.append(wrap);
+    tr.append(lineCell);
+    table.append(tr);
+  });
+  card.append(table);
+  const note = document.createElement("p");
+  note.className = "hint";
+  note.textContent = "Scenario column is the one in the box scores below. Over % uses your scenario draws against the posted live line.";
+  card.append(note);
+  return card;
+}
+
+function runSim(game, n) {
+  const spec = applyOuts(JSON.parse(JSON.stringify(game.engine)));
+  const modelSplit = ensureInspect(game);
+  const sc = ensureScenario(game);
+  const payload = scenarioPayload(game, sc, modelSplit);
   const started = performance.now();
-  const result = KongSim.simulateMatchup(spec, n, 20261108);
+  const key = game.id + "|" + n + "|" + outsKey();
+  if (!state.simModel || state.simModel._key !== key) {
+    const base = KongSim.simulateMatchup(JSON.parse(JSON.stringify(spec)), n, 20261108);
+    base._key = key;
+    state.simModel = base;
+  }
+  let result;
+  if (payload) {
+    spec.scenario = payload;
+    result = KongSim.simulateMatchup(spec, n, 20261108);
+    state.scenarioActive = true;
+  } else {
+    result = state.simModel;
+    state.scenarioActive = false;
+  }
   result.ms = Math.round(performance.now() - started);
   result.gameId = game.id;
   state.sim = result;

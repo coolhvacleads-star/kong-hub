@@ -1,0 +1,970 @@
+{
+  "season": 2026,
+  "source": "nflverse play-by-play, 2026 regular season",
+  "as_of": "2026-11-29",
+  "through_week": 12,
+  "generated_at": "2026-11-30T18:23:40Z",
+  "games": 178,
+  "teams": {
+    "ARI": {
+      "team": "ARI",
+      "games": 12,
+      "off": {
+        "ypg": 292.1,
+        "pass_ypg": 193.4,
+        "rush_ypg": 98.7,
+        "ppg": 17.3,
+        "giveaways": 17,
+        "giveaways_pg": 1.42,
+        "third_down_pct": 0.373,
+        "yds_rank": 26,
+        "pts_rank": 30
+      },
+      "def": {
+        "ypg": 345.1,
+        "pass_ypg": 220.3,
+        "rush_ypg": 124.8,
+        "ppg": 29.2,
+        "sacks": 23,
+        "ints": 5,
+        "forced_fumbles": 8,
+        "takeaways": 9,
+        "takeaways_pg": 0.75,
+        "third_down_pct": 0.436,
+        "yds_rank": 23,
+        "pts_rank": 30
+      },
+      "to_diff": -8
+    },
+    "ATL": {
+      "team": "ATL",
+      "games": 11,
+      "off": {
+        "ypg": 329.6,
+        "pass_ypg": 190.4,
+        "rush_ypg": 139.3,
+        "ppg": 19.5,
+        "giveaways": 22,
+        "giveaways_pg": 2.0,
+        "third_down_pct": 0.348,
+        "yds_rank": 15,
+        "pts_rank": 26
+      },
+      "def": {
+        "ypg": 352.1,
+        "pass_ypg": 234.1,
+        "rush_ypg": 118.0,
+        "ppg": 26.0,
+        "sacks": 22,
+        "ints": 4,
+        "forced_fumbles": 10,
+        "takeaways": 12,
+        "takeaways_pg": 1.09,
+        "third_down_pct": 0.403,
+        "yds_rank": 28,
+        "pts_rank": 24
+      },
+      "to_diff": -10
+    },
+    "BAL": {
+      "team": "BAL",
+      "games": 12,
+      "off": {
+        "ypg": 340.2,
+        "pass_ypg": 211.8,
+        "rush_ypg": 128.4,
+        "ppg": 22.1,
+        "giveaways": 16,
+        "giveaways_pg": 1.33,
+        "third_down_pct": 0.366,
+        "yds_rank": 13,
+        "pts_rank": 17
+      },
+      "def": {
+        "ypg": 334.8,
+        "pass_ypg": 228.0,
+        "rush_ypg": 106.8,
+        "ppg": 26.7,
+        "sacks": 30,
+        "ints": 5,
+        "forced_fumbles": 11,
+        "takeaways": 11,
+        "takeaways_pg": 0.92,
+        "third_down_pct": 0.377,
+        "yds_rank": 17,
+        "pts_rank": 25
+      },
+      "to_diff": -5
+    },
+    "BUF": {
+      "team": "BUF",
+      "games": 11,
+      "off": {
+        "ypg": 374.1,
+        "pass_ypg": 225.5,
+        "rush_ypg": 148.6,
+        "ppg": 29.6,
+        "giveaways": 17,
+        "giveaways_pg": 1.55,
+        "third_down_pct": 0.442,
+        "yds_rank": 7,
+        "pts_rank": 3
+      },
+      "def": {
+        "ypg": 313.2,
+        "pass_ypg": 220.9,
+        "rush_ypg": 92.3,
+        "ppg": 19.8,
+        "sacks": 24,
+        "ints": 8,
+        "forced_fumbles": 8,
+        "takeaways": 16,
+        "takeaways_pg": 1.45,
+        "third_down_pct": 0.331,
+        "yds_rank": 8,
+        "pts_rank": 7
+      },
+      "to_diff": -1
+    },
+    "CAR": {
+      "team": "CAR",
+      "games": 10,
+      "off": {
+        "ypg": 356.0,
+        "pass_ypg": 250.6,
+        "rush_ypg": 105.4,
+        "ppg": 25.4,
+        "giveaways": 12,
+        "giveaways_pg": 1.2,
+        "third_down_pct": 0.368,
+        "yds_rank": 10,
+        "pts_rank": 10
+      },
+      "def": {
+        "ypg": 340.2,
+        "pass_ypg": 212.9,
+        "rush_ypg": 127.3,
+        "ppg": 26.9,
+        "sacks": 17,
+        "ints": 7,
+        "forced_fumbles": 8,
+        "takeaways": 18,
+        "takeaways_pg": 1.8,
+        "third_down_pct": 0.462,
+        "yds_rank": 19,
+        "pts_rank": 26
+      },
+      "to_diff": 6
+    },
+    "CHI": {
+      "team": "CHI",
+      "games": 11,
+      "off": {
+        "ypg": 383.3,
+        "pass_ypg": 240.5,
+        "rush_ypg": 142.7,
+        "ppg": 27.4,
+        "giveaways": 22,
+        "giveaways_pg": 2.0,
+        "third_down_pct": 0.455,
+        "yds_rank": 4,
+        "pts_rank": 7
+      },
+      "def": {
+        "ypg": 332.2,
+        "pass_ypg": 224.4,
+        "rush_ypg": 107.8,
+        "ppg": 21.1,
+        "sacks": 33,
+        "ints": 9,
+        "forced_fumbles": 8,
+        "takeaways": 14,
+        "takeaways_pg": 1.27,
+        "third_down_pct": 0.273,
+        "yds_rank": 16,
+        "pts_rank": 11
+      },
+      "to_diff": -8
+    },
+    "CIN": {
+      "team": "CIN",
+      "games": 11,
+      "off": {
+        "ypg": 366.0,
+        "pass_ypg": 282.4,
+        "rush_ypg": 83.6,
+        "ppg": 28.8,
+        "giveaways": 9,
+        "giveaways_pg": 0.82,
+        "third_down_pct": 0.5,
+        "yds_rank": 8,
+        "pts_rank": 6
+      },
+      "def": {
+        "ypg": 345.6,
+        "pass_ypg": 222.7,
+        "rush_ypg": 122.9,
+        "ppg": 20.4,
+        "sacks": 31,
+        "ints": 6,
+        "forced_fumbles": 11,
+        "takeaways": 14,
+        "takeaways_pg": 1.27,
+        "third_down_pct": 0.435,
+        "yds_rank": 24,
+        "pts_rank": 9
+      },
+      "to_diff": 5
+    },
+    "CLE": {
+      "team": "CLE",
+      "games": 11,
+      "off": {
+        "ypg": 315.8,
+        "pass_ypg": 220.2,
+        "rush_ypg": 95.6,
+        "ppg": 18.3,
+        "giveaways": 14,
+        "giveaways_pg": 1.27,
+        "third_down_pct": 0.351,
+        "yds_rank": 20,
+        "pts_rank": 29
+      },
+      "def": {
+        "ypg": 317.9,
+        "pass_ypg": 196.5,
+        "rush_ypg": 121.5,
+        "ppg": 21.5,
+        "sacks": 33,
+        "ints": 7,
+        "forced_fumbles": 11,
+        "takeaways": 12,
+        "takeaways_pg": 1.09,
+        "third_down_pct": 0.373,
+        "yds_rank": 11,
+        "pts_rank": 12
+      },
+      "to_diff": -2
+    },
+    "DAL": {
+      "team": "DAL",
+      "games": 12,
+      "off": {
+        "ypg": 381.6,
+        "pass_ypg": 270.4,
+        "rush_ypg": 111.2,
+        "ppg": 31.2,
+        "giveaways": 12,
+        "giveaways_pg": 1.0,
+        "third_down_pct": 0.464,
+        "yds_rank": 6,
+        "pts_rank": 1
+      },
+      "def": {
+        "ypg": 387.8,
+        "pass_ypg": 243.2,
+        "rush_ypg": 144.6,
+        "ppg": 29.2,
+        "sacks": 32,
+        "ints": 5,
+        "forced_fumbles": 13,
+        "takeaways": 10,
+        "takeaways_pg": 0.83,
+        "third_down_pct": 0.463,
+        "yds_rank": 31,
+        "pts_rank": 31
+      },
+      "to_diff": -2
+    },
+    "DEN": {
+      "team": "DEN",
+      "games": 11,
+      "off": {
+        "ypg": 277.5,
+        "pass_ypg": 183.9,
+        "rush_ypg": 93.5,
+        "ppg": 21.9,
+        "giveaways": 10,
+        "giveaways_pg": 0.91,
+        "third_down_pct": 0.331,
+        "yds_rank": 30,
+        "pts_rank": 18
+      },
+      "def": {
+        "ypg": 346.5,
+        "pass_ypg": 221.2,
+        "rush_ypg": 125.4,
+        "ppg": 21.5,
+        "sacks": 32,
+        "ints": 9,
+        "forced_fumbles": 12,
+        "takeaways": 15,
+        "takeaways_pg": 1.36,
+        "third_down_pct": 0.42,
+        "yds_rank": 25,
+        "pts_rank": 13
+      },
+      "to_diff": 5
+    },
+    "DET": {
+      "team": "DET",
+      "games": 11,
+      "off": {
+        "ypg": 406.1,
+        "pass_ypg": 263.5,
+        "rush_ypg": 142.5,
+        "ppg": 29.4,
+        "giveaways": 8,
+        "giveaways_pg": 0.73,
+        "third_down_pct": 0.409,
+        "yds_rank": 1,
+        "pts_rank": 5
+      },
+      "def": {
+        "ypg": 338.5,
+        "pass_ypg": 240.3,
+        "rush_ypg": 98.2,
+        "ppg": 23.5,
+        "sacks": 40,
+        "ints": 7,
+        "forced_fumbles": 9,
+        "takeaways": 10,
+        "takeaways_pg": 0.91,
+        "third_down_pct": 0.45,
+        "yds_rank": 18,
+        "pts_rank": 18
+      },
+      "to_diff": 2
+    },
+    "GB": {
+      "team": "GB",
+      "games": 11,
+      "off": {
+        "ypg": 326.8,
+        "pass_ypg": 260.9,
+        "rush_ypg": 65.9,
+        "ppg": 21.7,
+        "giveaways": 18,
+        "giveaways_pg": 1.64,
+        "third_down_pct": 0.365,
+        "yds_rank": 17,
+        "pts_rank": 21
+      },
+      "def": {
+        "ypg": 326.5,
+        "pass_ypg": 203.6,
+        "rush_ypg": 122.8,
+        "ppg": 22.5,
+        "sacks": 30,
+        "ints": 15,
+        "forced_fumbles": 6,
+        "takeaways": 21,
+        "takeaways_pg": 1.91,
+        "third_down_pct": 0.437,
+        "yds_rank": 13,
+        "pts_rank": 16
+      },
+      "to_diff": 3
+    },
+    "HOU": {
+      "team": "HOU",
+      "games": 11,
+      "off": {
+        "ypg": 352.8,
+        "pass_ypg": 259.5,
+        "rush_ypg": 93.4,
+        "ppg": 25.9,
+        "giveaways": 6,
+        "giveaways_pg": 0.55,
+        "third_down_pct": 0.408,
+        "yds_rank": 11,
+        "pts_rank": 8
+      },
+      "def": {
+        "ypg": 330.4,
+        "pass_ypg": 231.4,
+        "rush_ypg": 99.0,
+        "ppg": 22.3,
+        "sacks": 35,
+        "ints": 6,
+        "forced_fumbles": 7,
+        "takeaways": 10,
+        "takeaways_pg": 0.91,
+        "third_down_pct": 0.354,
+        "yds_rank": 15,
+        "pts_rank": 15
+      },
+      "to_diff": 4
+    },
+    "IND": {
+      "team": "IND",
+      "games": 12,
+      "off": {
+        "ypg": 285.8,
+        "pass_ypg": 166.2,
+        "rush_ypg": 119.6,
+        "ppg": 20.1,
+        "giveaways": 21,
+        "giveaways_pg": 1.75,
+        "third_down_pct": 0.338,
+        "yds_rank": 28,
+        "pts_rank": 24
+      },
+      "def": {
+        "ypg": 357.0,
+        "pass_ypg": 222.5,
+        "rush_ypg": 134.5,
+        "ppg": 27.6,
+        "sacks": 27,
+        "ints": 4,
+        "forced_fumbles": 8,
+        "takeaways": 9,
+        "takeaways_pg": 0.75,
+        "third_down_pct": 0.331,
+        "yds_rank": 29,
+        "pts_rank": 28
+      },
+      "to_diff": -12
+    },
+    "JAX": {
+      "team": "JAX",
+      "games": 11,
+      "off": {
+        "ypg": 357.1,
+        "pass_ypg": 245.4,
+        "rush_ypg": 111.7,
+        "ppg": 29.5,
+        "giveaways": 9,
+        "giveaways_pg": 0.82,
+        "third_down_pct": 0.437,
+        "yds_rank": 9,
+        "pts_rank": 4
+      },
+      "def": {
+        "ypg": 315.9,
+        "pass_ypg": 223.3,
+        "rush_ypg": 92.6,
+        "ppg": 17.0,
+        "sacks": 21,
+        "ints": 12,
+        "forced_fumbles": 6,
+        "takeaways": 17,
+        "takeaways_pg": 1.55,
+        "third_down_pct": 0.326,
+        "yds_rank": 9,
+        "pts_rank": 3
+      },
+      "to_diff": 8
+    },
+    "KC": {
+      "team": "KC",
+      "games": 11,
+      "off": {
+        "ypg": 382.7,
+        "pass_ypg": 254.0,
+        "rush_ypg": 128.7,
+        "ppg": 25.5,
+        "giveaways": 6,
+        "giveaways_pg": 0.55,
+        "third_down_pct": 0.398,
+        "yds_rank": 5,
+        "pts_rank": 9
+      },
+      "def": {
+        "ypg": 297.1,
+        "pass_ypg": 195.2,
+        "rush_ypg": 101.9,
+        "ppg": 16.0,
+        "sacks": 22,
+        "ints": 9,
+        "forced_fumbles": 9,
+        "takeaways": 16,
+        "takeaways_pg": 1.45,
+        "third_down_pct": 0.383,
+        "yds_rank": 4,
+        "pts_rank": 2
+      },
+      "to_diff": 10
+    },
+    "LAC": {
+      "team": "LAC",
+      "games": 11,
+      "off": {
+        "ypg": 290.3,
+        "pass_ypg": 165.3,
+        "rush_ypg": 125.0,
+        "ppg": 16.2,
+        "giveaways": 22,
+        "giveaways_pg": 2.0,
+        "third_down_pct": 0.342,
+        "yds_rank": 27,
+        "pts_rank": 31
+      },
+      "def": {
+        "ypg": 341.8,
+        "pass_ypg": 222.8,
+        "rush_ypg": 119.0,
+        "ppg": 27.4,
+        "sacks": 18,
+        "ints": 9,
+        "forced_fumbles": 10,
+        "takeaways": 15,
+        "takeaways_pg": 1.36,
+        "third_down_pct": 0.394,
+        "yds_rank": 20,
+        "pts_rank": 27
+      },
+      "to_diff": -7
+    },
+    "LAR": {
+      "team": "LAR",
+      "games": 11,
+      "off": {
+        "ypg": 384.3,
+        "pass_ypg": 241.5,
+        "rush_ypg": 142.8,
+        "ppg": 24.9,
+        "giveaways": 16,
+        "giveaways_pg": 1.45,
+        "third_down_pct": 0.431,
+        "yds_rank": 3,
+        "pts_rank": 11
+      },
+      "def": {
+        "ypg": 280.8,
+        "pass_ypg": 187.8,
+        "rush_ypg": 93.0,
+        "ppg": 18.2,
+        "sacks": 22,
+        "ints": 11,
+        "forced_fumbles": 12,
+        "takeaways": 15,
+        "takeaways_pg": 1.36,
+        "third_down_pct": 0.297,
+        "yds_rank": 2,
+        "pts_rank": 5
+      },
+      "to_diff": -1
+    },
+    "LV": {
+      "team": "LV",
+      "games": 12,
+      "off": {
+        "ypg": 311.2,
+        "pass_ypg": 234.3,
+        "rush_ypg": 76.9,
+        "ppg": 24.2,
+        "giveaways": 14,
+        "giveaways_pg": 1.17,
+        "third_down_pct": 0.422,
+        "yds_rank": 22,
+        "pts_rank": 12
+      },
+      "def": {
+        "ypg": 377.2,
+        "pass_ypg": 233.8,
+        "rush_ypg": 143.4,
+        "ppg": 28.3,
+        "sacks": 26,
+        "ints": 8,
+        "forced_fumbles": 16,
+        "takeaways": 18,
+        "takeaways_pg": 1.5,
+        "third_down_pct": 0.442,
+        "yds_rank": 30,
+        "pts_rank": 29
+      },
+      "to_diff": 4
+    },
+    "MIA": {
+      "team": "MIA",
+      "games": 11,
+      "off": {
+        "ypg": 272.5,
+        "pass_ypg": 164.0,
+        "rush_ypg": 108.5,
+        "ppg": 15.4,
+        "giveaways": 14,
+        "giveaways_pg": 1.27,
+        "third_down_pct": 0.345,
+        "yds_rank": 31,
+        "pts_rank": 32
+      },
+      "def": {
+        "ypg": 326.7,
+        "pass_ypg": 214.5,
+        "rush_ypg": 112.3,
+        "ppg": 24.8,
+        "sacks": 18,
+        "ints": 9,
+        "forced_fumbles": 7,
+        "takeaways": 12,
+        "takeaways_pg": 1.09,
+        "third_down_pct": 0.439,
+        "yds_rank": 14,
+        "pts_rank": 21
+      },
+      "to_diff": -2
+    },
+    "MIN": {
+      "team": "MIN",
+      "games": 11,
+      "off": {
+        "ypg": 278.3,
+        "pass_ypg": 173.5,
+        "rush_ypg": 104.8,
+        "ppg": 19.5,
+        "giveaways": 12,
+        "giveaways_pg": 1.09,
+        "third_down_pct": 0.361,
+        "yds_rank": 29,
+        "pts_rank": 27
+      },
+      "def": {
+        "ypg": 286.8,
+        "pass_ypg": 169.2,
+        "rush_ypg": 117.6,
+        "ppg": 15.9,
+        "sacks": 41,
+        "ints": 13,
+        "forced_fumbles": 8,
+        "takeaways": 21,
+        "takeaways_pg": 1.91,
+        "third_down_pct": 0.326,
+        "yds_rank": 3,
+        "pts_rank": 1
+      },
+      "to_diff": 9
+    },
+    "NE": {
+      "team": "NE",
+      "games": 11,
+      "off": {
+        "ypg": 345.5,
+        "pass_ypg": 228.2,
+        "rush_ypg": 117.4,
+        "ppg": 23.3,
+        "giveaways": 21,
+        "giveaways_pg": 1.91,
+        "third_down_pct": 0.394,
+        "yds_rank": 12,
+        "pts_rank": 14
+      },
+      "def": {
+        "ypg": 342.1,
+        "pass_ypg": 232.8,
+        "rush_ypg": 109.3,
+        "ppg": 22.9,
+        "sacks": 29,
+        "ints": 8,
+        "forced_fumbles": 8,
+        "takeaways": 13,
+        "takeaways_pg": 1.18,
+        "third_down_pct": 0.382,
+        "yds_rank": 21,
+        "pts_rank": 17
+      },
+      "to_diff": -8
+    },
+    "NO": {
+      "team": "NO",
+      "games": 11,
+      "off": {
+        "ypg": 313.5,
+        "pass_ypg": 220.9,
+        "rush_ypg": 92.5,
+        "ppg": 20.4,
+        "giveaways": 19,
+        "giveaways_pg": 1.73,
+        "third_down_pct": 0.428,
+        "yds_rank": 21,
+        "pts_rank": 22
+      },
+      "def": {
+        "ypg": 347.2,
+        "pass_ypg": 216.3,
+        "rush_ypg": 130.9,
+        "ppg": 25.1,
+        "sacks": 30,
+        "ints": 5,
+        "forced_fumbles": 9,
+        "takeaways": 12,
+        "takeaways_pg": 1.09,
+        "third_down_pct": 0.452,
+        "yds_rank": 26,
+        "pts_rank": 23
+      },
+      "to_diff": -7
+    },
+    "NYG": {
+      "team": "NYG",
+      "games": 11,
+      "off": {
+        "ypg": 334.8,
+        "pass_ypg": 223.4,
+        "rush_ypg": 111.5,
+        "ppg": 23.6,
+        "giveaways": 15,
+        "giveaways_pg": 1.36,
+        "third_down_pct": 0.367,
+        "yds_rank": 14,
+        "pts_rank": 13
+      },
+      "def": {
+        "ypg": 317.4,
+        "pass_ypg": 193.8,
+        "rush_ypg": 123.5,
+        "ppg": 22.2,
+        "sacks": 20,
+        "ints": 11,
+        "forced_fumbles": 6,
+        "takeaways": 16,
+        "takeaways_pg": 1.45,
+        "third_down_pct": 0.376,
+        "yds_rank": 10,
+        "pts_rank": 14
+      },
+      "to_diff": 1
+    },
+    "NYJ": {
+      "team": "NYJ",
+      "games": 12,
+      "off": {
+        "ypg": 317.6,
+        "pass_ypg": 209.6,
+        "rush_ypg": 108.0,
+        "ppg": 20.3,
+        "giveaways": 11,
+        "giveaways_pg": 0.92,
+        "third_down_pct": 0.364,
+        "yds_rank": 19,
+        "pts_rank": 23
+      },
+      "def": {
+        "ypg": 320.3,
+        "pass_ypg": 188.0,
+        "rush_ypg": 132.3,
+        "ppg": 24.2,
+        "sacks": 34,
+        "ints": 4,
+        "forced_fumbles": 15,
+        "takeaways": 13,
+        "takeaways_pg": 1.08,
+        "third_down_pct": 0.397,
+        "yds_rank": 12,
+        "pts_rank": 20
+      },
+      "to_diff": 2
+    },
+    "PHI": {
+      "team": "PHI",
+      "games": 11,
+      "off": {
+        "ypg": 265.9,
+        "pass_ypg": 179.0,
+        "rush_ypg": 86.9,
+        "ppg": 18.7,
+        "giveaways": 12,
+        "giveaways_pg": 1.09,
+        "third_down_pct": 0.351,
+        "yds_rank": 32,
+        "pts_rank": 28
+      },
+      "def": {
+        "ypg": 350.2,
+        "pass_ypg": 226.6,
+        "rush_ypg": 123.5,
+        "ppg": 25.0,
+        "sacks": 24,
+        "ints": 4,
+        "forced_fumbles": 9,
+        "takeaways": 5,
+        "takeaways_pg": 0.45,
+        "third_down_pct": 0.402,
+        "yds_rank": 27,
+        "pts_rank": 22
+      },
+      "to_diff": -7
+    },
+    "PIT": {
+      "team": "PIT",
+      "games": 11,
+      "off": {
+        "ypg": 304.6,
+        "pass_ypg": 192.4,
+        "rush_ypg": 112.3,
+        "ppg": 21.9,
+        "giveaways": 10,
+        "giveaways_pg": 0.91,
+        "third_down_pct": 0.377,
+        "yds_rank": 23,
+        "pts_rank": 18
+      },
+      "def": {
+        "ypg": 304.4,
+        "pass_ypg": 221.4,
+        "rush_ypg": 83.0,
+        "ppg": 18.7,
+        "sacks": 33,
+        "ints": 9,
+        "forced_fumbles": 13,
+        "takeaways": 16,
+        "takeaways_pg": 1.45,
+        "third_down_pct": 0.329,
+        "yds_rank": 6,
+        "pts_rank": 6
+      },
+      "to_diff": 6
+    },
+    "SEA": {
+      "team": "SEA",
+      "games": 11,
+      "off": {
+        "ypg": 326.2,
+        "pass_ypg": 211.8,
+        "rush_ypg": 114.4,
+        "ppg": 21.8,
+        "giveaways": 20,
+        "giveaways_pg": 1.82,
+        "third_down_pct": 0.397,
+        "yds_rank": 18,
+        "pts_rank": 20
+      },
+      "def": {
+        "ypg": 243.5,
+        "pass_ypg": 155.5,
+        "rush_ypg": 88.0,
+        "ppg": 17.7,
+        "sacks": 28,
+        "ints": 9,
+        "forced_fumbles": 6,
+        "takeaways": 12,
+        "takeaways_pg": 1.09,
+        "third_down_pct": 0.329,
+        "yds_rank": 1,
+        "pts_rank": 4
+      },
+      "to_diff": -8
+    },
+    "SF": {
+      "team": "SF",
+      "games": 11,
+      "off": {
+        "ypg": 387.2,
+        "pass_ypg": 252.0,
+        "rush_ypg": 135.2,
+        "ppg": 30.5,
+        "giveaways": 11,
+        "giveaways_pg": 1.0,
+        "third_down_pct": 0.504,
+        "yds_rank": 2,
+        "pts_rank": 2
+      },
+      "def": {
+        "ypg": 304.9,
+        "pass_ypg": 221.0,
+        "rush_ypg": 83.9,
+        "ppg": 20.3,
+        "sacks": 26,
+        "ints": 10,
+        "forced_fumbles": 11,
+        "takeaways": 19,
+        "takeaways_pg": 1.73,
+        "third_down_pct": 0.419,
+        "yds_rank": 7,
+        "pts_rank": 8
+      },
+      "to_diff": 8
+    },
+    "TB": {
+      "team": "TB",
+      "games": 10,
+      "off": {
+        "ypg": 302.6,
+        "pass_ypg": 143.1,
+        "rush_ypg": 159.5,
+        "ppg": 22.3,
+        "giveaways": 15,
+        "giveaways_pg": 1.5,
+        "third_down_pct": 0.384,
+        "yds_rank": 24,
+        "pts_rank": 15
+      },
+      "def": {
+        "ypg": 302.2,
+        "pass_ypg": 220.1,
+        "rush_ypg": 82.1,
+        "ppg": 20.9,
+        "sacks": 18,
+        "ints": 16,
+        "forced_fumbles": 5,
+        "takeaways": 20,
+        "takeaways_pg": 2.0,
+        "third_down_pct": 0.371,
+        "yds_rank": 5,
+        "pts_rank": 10
+      },
+      "to_diff": 5
+    },
+    "TEN": {
+      "team": "TEN",
+      "games": 11,
+      "off": {
+        "ypg": 292.5,
+        "pass_ypg": 187.9,
+        "rush_ypg": 104.5,
+        "ppg": 19.7,
+        "giveaways": 14,
+        "giveaways_pg": 1.27,
+        "third_down_pct": 0.346,
+        "yds_rank": 25,
+        "pts_rank": 25
+      },
+      "def": {
+        "ypg": 394.7,
+        "pass_ypg": 270.8,
+        "rush_ypg": 123.9,
+        "ppg": 29.7,
+        "sacks": 22,
+        "ints": 9,
+        "forced_fumbles": 5,
+        "takeaways": 12,
+        "takeaways_pg": 1.09,
+        "third_down_pct": 0.438,
+        "yds_rank": 32,
+        "pts_rank": 32
+      },
+      "to_diff": -2
+    },
+    "WSH": {
+      "team": "WSH",
+      "games": 11,
+      "off": {
+        "ypg": 327.7,
+        "pass_ypg": 211.3,
+        "rush_ypg": 116.5,
+        "ppg": 22.3,
+        "giveaways": 8,
+        "giveaways_pg": 0.73,
+        "third_down_pct": 0.336,
+        "yds_rank": 16,
+        "pts_rank": 16
+      },
+      "def": {
+        "ypg": 342.2,
+        "pass_ypg": 240.7,
+        "rush_ypg": 101.5,
+        "ppg": 23.6,
+        "sacks": 22,
+        "ints": 10,
+        "forced_fumbles": 12,
+        "takeaways": 20,
+        "takeaways_pg": 1.82,
+        "third_down_pct": 0.395,
+        "yds_rank": 22,
+        "pts_rank": 19
+      },
+      "to_diff": 12
+    }
+  }
+}

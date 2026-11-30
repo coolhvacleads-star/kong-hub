@@ -332,6 +332,12 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
     }
     (folder / "latest.json").write_text(json.dumps(latest, indent=2), encoding="utf-8")
     try:
+        from hub.team_stats import publish_team_stats
+        latest["team_stats"] = publish_team_stats(data_dir, folder, season=season)
+        print("team stats:", latest["team_stats"])
+    except Exception as exc:
+        print(f"team-stats.json skipped: {type(exc).__name__}: {exc}")
+    try:
         from hub.model_v48 import stamp_qb1
         print("model v48 qb1 stamp:", stamp_qb1(PWA_DIR.parent, payload))
     except Exception as exc:

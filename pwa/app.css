@@ -733,3 +733,5 @@ nav button span { font-size: 8px; }
 .scenario input[type="range"].sr { height: 28px; }
 .scenario .blowout .sc-row { margin: 6px 0 8px; }
 .ts-card .ranks { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.use-row .actual-use { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); font-weight: 700; }

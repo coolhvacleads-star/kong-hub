@@ -3830,6 +3830,44 @@ function blowoutPanel(game, sc, model) {
   return wrap;
 }
 
+
+function actualUsageText(player, teammates, kind) {
+  if (!player || player.pos === "QB") return "";
+  const stamped = player.usage_actual;
+  if (stamped) {
+    if (player.pos === "RB") {
+      return "Actual: " + (stamped.car_share ?? 0) + "% car / " + (stamped.tgt_share ?? 0) + "% tgt, L3 " + (stamped.l3_car_share ?? 0) + "%";
+    }
+    return "Actual: " + (stamped.tgt_share ?? 0) + "% tgt, L3 " + (stamped.l3_tgt_share ?? 0) + "%";
+  }
+  const logs = teammates || [];
+  const weekTot = {};
+  logs.forEach(row => {
+    (row.role_log || []).forEach(game => {
+      const wk = game.week;
+      if (wk == null) return;
+      weekTot[wk] = weekTot[wk] || { car: 0, tgt: 0 };
+      weekTot[wk].car += +game.carries || 0;
+      weekTot[wk].tgt += +game.targets || 0;
+    });
+  });
+  const own = {};
+  (player.role_log || []).forEach(game => {
+    if (game.week == null) return;
+    own[game.week] = { car: +game.carries || 0, tgt: +game.targets || 0 };
+  });
+  const weeks = Object.keys(weekTot).map(Number).sort((a, b) => a - b);
+  if (!weeks.length || !Object.keys(own).length) return "";
+  const last3 = weeks.slice(-3);
+  const pct = (part, whole) => whole ? Math.round(part / whole * 1000) / 10 : 0;
+  const l3car = last3.reduce((s, w) => s + ((weekTot[w] && weekTot[w].car) || 0), 0);
+  const l3tgt = last3.reduce((s, w) => s + ((weekTot[w] && weekTot[w].tgt) || 0), 0);
+  const pcar = last3.reduce((s, w) => s + ((own[w] && own[w].car) || 0), 0);
+  const ptgt = last3.reduce((s, w) => s + ((own[w] && own[w].tgt) || 0), 0);
+  if (player.pos === "RB") return "Actual L3: " + pct(pcar, l3car) + "% car / " + pct(ptgt, l3tgt) + "% tgt";
+  return "Actual L3: " + pct(ptgt, l3tgt) + "% tgt";
+}
+
 function usagePanel(game, sc, model) {
   const box = document.createElement("div");
   box.style.display = "grid";
@@ -3896,6 +3934,13 @@ function usagePanel(game, sc, model) {
           saveScenario(game.id, sc);
         };
         hint.classList.add("usage-hint");
+        const actualLine = actualUsageText(player, players, kind);
+        if (actualLine) {
+          const act = document.createElement("div");
+          act.className = "hint actual-use";
+          act.textContent = actualLine;
+          lab.append(act);
+        }
         row.append(lab, range);
         if (kind !== "targets" || player.pos !== "RB") {
           const srBox = document.createElement("div");
@@ -3905,13 +3950,25 @@ function usagePanel(game, sc, model) {
           const rates = (sc.playerSuccess && sc.playerSuccess[key]) || {};
           const modelSr = player.sr != null ? +player.sr : 45;
           if (rates[player.name] == null) rates[player.name] = modelSr;
-          const srText = () => "Success " + Math.round(+rates[player.name] || 0) + "%  (model " + Math.round(modelSr) + "%)";
+          const modelY = kind === "carries" || player.pos === "RB" ? player.ypc : player.ypt;
+          const unit = kind === "carries" || player.pos === "RB" ? "YPC" : "YPT";
+          const srText = () => {
+            const user = +rates[player.name] || 0;
+            let line = "Success " + Math.round(user) + "%  (model " + Math.round(modelSr) + "%)";
+            if (modelY != null && modelSr > 0) {
+              const user01 = Math.max(0, Math.min(100, user)) / 100;
+              const base01 = modelSr > 1 ? modelSr / 100 : modelSr;
+              const m = Math.max(0.30, Math.min(1.80, Math.pow(Math.max(0.04, user01) / Math.max(0.08, base01), 1.7)));
+              line += "  → " + (modelY * m).toFixed(2) + " " + unit;
+            }
+            return line;
+          };
           srLab.textContent = srText();
           const sr = document.createElement("input");
           sr.type = "range";
           sr.className = "usage sr";
-          sr.min = "25";
-          sr.max = "75";
+          sr.min = "0";
+          sr.max = "100";
           sr.step = "1";
           sr.value = String(Math.round(+rates[player.name] || modelSr));
           sr.setAttribute("aria-label", player.name + " success rate");

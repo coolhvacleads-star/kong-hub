@@ -532,6 +532,7 @@
       untargeted_rate: player.untargeted_rate == null ? null : +player.untargeted_rate,
       qb_rush_pg: player.qb_rush_pg == null ? null : +player.qb_rush_pg,
       qb_rush_ypc: player.qb_rush_ypc == null ? null : +player.qb_rush_ypc,
+      usage_actual: player.usage_actual || null,
       rush_recent: player.rush_recent == null ? null : +player.rush_recent,
       role_log: player.role_log || [],
       role_carries: player.role_carries == null ? null : +player.role_carries,
@@ -757,7 +758,7 @@
       players: live,
       qb: activeQb,
       catchers: aimed,
-      rushers: live.filter(function (player) { return player._carry > 0; }),
+      rushers: live.filter(function (player) { return player.pos !== "QB" && player._carry > 0; }),
       pass_rate: passPlays / totalPlays,
       plays: totalPlays / 11,
       sack: clamp(sack, 0.035, 0.085),
@@ -1802,11 +1803,19 @@
         return;
       }
       let carries = Math.max(0, +player.qb_rush_pg);
-      let ypc = player.qb_rush_ypc == null ? 4.3 : +player.qb_rush_ypc;
+      let ypc = player.qb_rush_ypc == null ? 4.0 : +player.qb_rush_ypc;
+      const recent = (player.role_log || []).map(function (game) { return +game.carries || 0; }).filter(function (val) { return val > 0; });
+      if (recent.length) {
+        const rec = recent.reduce(function (sum, val) { return sum + val; }, 0) / recent.length;
+        if (carries > rec + 0.75) carries = 0.35 * carries + 0.65 * rec;
+      }
+      carries = Math.max(0, Math.min(8, carries));
+      ypc = Math.max(1.5, Math.min(6.2, ypc));
       if (player.bookRush != null && ypc > 0) {
         let yards = carries * ypc;
-        carries = 0.45 * carries + 0.55 * (+player.bookRush / ypc);
-        yards = 0.45 * yards + 0.55 * +player.bookRush;
+        const bookCar = Math.min(carries + 1, +player.bookRush / ypc);
+        carries = 0.60 * carries + 0.40 * bookCar;
+        yards = 0.60 * yards + 0.40 * Math.min(+player.bookRush, 40);
         ypc = carries ? yards / carries : ypc;
       }
       player._gadget = carries;
@@ -2100,7 +2109,10 @@
     }
     function meta(list) {
       return list.map(function (player) {
-        return { name: player.name, pos: player.pos, depth: player.depth, espn_id: player.espn_id || "", sr: Math.round(playerBaselineSr(player) * 1000) / 10 };
+        const ypc = player._ypc != null ? Math.round(+player._ypc * 100) / 100 : null;
+        const tgt = Math.max(+player._weight || 0, +player._cal_rec || 0);
+        const ypt = tgt > 0 && player._cal_yds != null ? Math.round((+player._cal_yds / tgt) * 100) / 100 : (player._ypr != null ? Math.round(+player._ypr * 100) / 100 : null);
+        return { name: player.name, pos: player.pos, depth: player.depth, espn_id: player.espn_id || "", sr: Math.round(playerBaselineSr(player) * 1000) / 10, ypc: ypc, ypt: ypt, usage_actual: player.usage_actual || null };
       });
     }
     const qbAtt = {};
@@ -2195,14 +2207,30 @@
   }
 
   function successFactor(userPct, baseline) {
-    const user = clamp(+userPct, 25, 75) / 100;
-    const base = clamp(+baseline || 0.45, 0.15, 0.75);
-    return clamp(1 + 0.65 * (user / base - 1), 0.70, 1.35);
+    // Slider is 0-100. Never treat 1 as "100%".
+    const user = clamp(+userPct, 0, 100) / 100;
+    const baseRaw = +baseline || 0.45;
+    const base = clamp(baseRaw > 1 ? baseRaw / 100 : baseRaw, 0.08, 0.85);
+    return clamp(Math.pow(Math.max(0.04, user) / base, 1.7), 0.30, 1.80);
+  }
+
+  function successYardsMonotonic() {
+    const base = 0.42;
+    let prev = -1;
+    let rose = 0;
+    for (let s = 0; s <= 100; s += 1) {
+      const y = 100 * successFactor(s, base);
+      if (y < prev - 1e-9) return false;
+      if (y > prev + 1e-9) rose++;
+      prev = y;
+    }
+    // Floor/ceiling clamps can flatten the tails; the mid range must still climb.
+    return rose >= 30 && successFactor(60, base) > successFactor(39, base);
   }
 
   function scalePlayerEfficiency(player, m, scoreLocked) {
-    if (player._ypc) player._ypc = clamp(+player._ypc * m, 2.6, 6.6);
-    if (player._ypr) player._ypr = clamp(+player._ypr * m, 5, 18);
+    if (player._ypc) player._ypc = clamp(+player._ypc * m, 1.0, 7.5);
+    if (player._ypr) player._ypr = clamp(+player._ypr * m, 3, 20);
     if (player._ypa_abs != null) player._ypa_abs = +player._ypa_abs * m;
     if (player._cal_pyd != null) player._cal_pyd = +player._cal_pyd * m;
     if (player._cal_yds != null) player._cal_yds = +player._cal_yds * m;
@@ -2286,7 +2314,7 @@
   }
 
   function refreshSidePools(side) {
-    side.rushers = (side.players || []).filter(function (player) { return (+player._carry || 0) > 0 || (+player._gadget || 0) > 0; });
+    side.rushers = (side.players || []).filter(function (player) { return player.pos !== "QB" && ((+player._carry || 0) > 0 || (+player._gadget || 0) > 0); });
     side.catchers = (side.players || []).filter(function (player) { return player.pos !== "QB" && (+player._weight || 0) > 0; });
   }
 
@@ -2603,5 +2631,5 @@
     };
   }
 
-  return { simulateMatchup: simulateMatchup, inspectMatchup: inspectMatchup, mulberry32: mulberry32 };
+  return { simulateMatchup: simulateMatchup, inspectMatchup: inspectMatchup, mulberry32: mulberry32, successFactor: successFactor, successYardsMonotonic: successYardsMonotonic };
 });

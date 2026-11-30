@@ -24,14 +24,21 @@ COLUMNS = (
     "passing_yards", "rushing_yards", "yards_gained",
     "sack", "interception", "fumble_lost", "fumble_forced",
     "third_down_converted", "third_down_failed",
+    "qtr", "score_differential",
+    "game_seconds_remaining", "drive", "drive_time_of_possession",
 )
 
 
 def publish_team_stats(data_dir, dest, *, season: int = 2026) -> dict:
-    payload = build(data_dir, season=season)
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     path = dest / "team-stats.json"
+    try:
+        payload = build(data_dir, season=season)
+    except Exception as exc:
+        if path.exists():
+            return {"file": "team-stats.json", "kept_last_good": True, "error": type(exc).__name__ + ": " + str(exc)}
+        raise
     if not payload.get("teams") and path.exists():
         # Keep the last good file when play-by-play did not load.
         return {"file": "team-stats.json", "kept_last_good": True, "error": payload.get("error")}
@@ -184,11 +191,20 @@ def build(data_dir, *, season: int = 2026) -> dict:
     pts_off = _ranks(off_ppg, True)
     yds_def = _ranks(def_ypg, False)
     pts_def = _ranks(def_ppg, False)
+    pass_off = _ranks({team: off[team]["pass_yds"] / max(1, points[team]["games"]) for team in rows}, True)
+    rush_off = _ranks({team: off[team]["rush_yds"] / max(1, points[team]["games"]) for team in rows}, True)
+    pass_def = _ranks({team: deff[team]["pass_yds"] / max(1, points[team]["games"]) for team in rows}, False)
+    rush_def = _ranks({team: deff[team]["rush_yds"] / max(1, points[team]["games"]) for team in rows}, False)
     for team, row in rows.items():
         row["off"]["yds_rank"] = yds_off[team]
         row["off"]["pts_rank"] = pts_off[team]
+        row["off"]["pass_ypg_rank"] = pass_off[team]
+        row["off"]["rush_ypg_rank"] = rush_off[team]
         row["def"]["yds_rank"] = yds_def[team]
         row["def"]["pts_rank"] = pts_def[team]
+        row["def"]["pass_ypg_rank"] = pass_def[team]
+        row["def"]["rush_ypg_rank"] = rush_def[team]
+    _attach_pace(frame, points, rows)
 
     as_of = None
     if "game_date" in games.columns and games["game_date"].notna().any():
@@ -223,7 +239,7 @@ def _load_pbp(data_dir, season: int) -> pd.DataFrame | None:
                 break
     if frame is None:
         return None
-    keep = [name for name in COLUMNS if name in frame.columns]
+    keep = list(dict.fromkeys(name for name in COLUMNS if name in frame.columns))
     return frame[keep]
 
 
@@ -242,3 +258,101 @@ def _ranks(values: dict, higher_is_better: bool) -> dict:
             out[team] = i
         prev = team
     return out
+
+
+def _attach_pace(frame: pd.DataFrame, points: dict, rows: dict) -> None:
+    """Plays/g, seconds per play, neutral pace, and time of possession."""
+    top_sec = defaultdict(float)
+    if "drive_time_of_possession" in frame.columns and "drive" in frame.columns:
+        drives = frame.dropna(subset=["posteam", "game_id", "drive"]).drop_duplicates(["game_id", "drive", "posteam"])
+        for rec in drives.itertuples(index=False):
+            team = rec.posteam
+            sec = _top_seconds(getattr(rec, "drive_time_of_possession", None))
+            if team and sec:
+                top_sec[team] += sec
+    scrimmage = frame
+    if "play_type" in frame.columns:
+        scrimmage = frame[frame["play_type"].isin(["pass", "run"])]
+    plays = scrimmage.groupby("posteam").size().to_dict() if "posteam" in scrimmage.columns and not scrimmage.empty else {}
+    neutral = scrimmage
+    if "qtr" in scrimmage.columns:
+        qtr = pd.to_numeric(scrimmage["qtr"], errors="coerce")
+        neutral = scrimmage[qtr <= 3]
+    if "score_differential" in neutral.columns and not neutral.empty:
+        sd = pd.to_numeric(neutral["score_differential"], errors="coerce").abs()
+        neutral = neutral[sd <= 8]
+    n_plays = neutral.groupby("posteam").size().to_dict() if "posteam" in neutral.columns and not neutral.empty else {}
+    n_sec = _neutral_seconds(neutral)
+    plays_pg, sec_play, n_pg, n_spp, top = {}, {}, {}, {}, {}
+    for team, row in rows.items():
+        g = max(1, points[team]["games"] or row.get("games") or 1)
+        pcount = float(plays.get(team) or 0)
+        t = float(top_sec.get(team) or 0)
+        np_ = float(n_plays.get(team) or 0)
+        plays_pg[team] = pcount / g
+        top[team] = t / g
+        sec_play[team] = (t / pcount) if pcount else 0.0
+        n_pg[team] = np_ / g
+        if team in n_sec and n_sec[team][1] >= 8:
+            n_spp[team] = n_sec[team][0] / n_sec[team][1]
+        else:
+            n_spp[team] = sec_play[team]
+    r_plays = _ranks(plays_pg, True)
+    r_sec = _ranks({k: v for k, v in sec_play.items() if v}, False)
+    r_nplays = _ranks(n_pg, True)
+    r_nsec = _ranks({k: v for k, v in n_spp.items() if v}, False)
+    r_top = _ranks(top, True)
+    for team, row in rows.items():
+        row["pace"] = {
+            "plays_pg": _r(plays_pg[team], 1),
+            "plays_pg_rank": r_plays.get(team),
+            "sec_per_play": _r(sec_play[team], 1) if sec_play[team] else None,
+            "sec_per_play_rank": r_sec.get(team),
+            "neutral_plays_pg": _r(n_pg[team], 1),
+            "neutral_plays_pg_rank": r_nplays.get(team),
+            "neutral_sec_per_play": _r(n_spp[team], 1) if n_spp[team] else None,
+            "neutral_sec_per_play_rank": r_nsec.get(team),
+            "top_sec": _r(top[team], 0) if top[team] else None,
+            "top": _fmt_clock(top[team]) if top[team] else None,
+            "top_rank": r_top.get(team),
+        }
+
+
+def _neutral_seconds(plays: pd.DataFrame) -> dict:
+    """Average elapsed clock between consecutive scrimmage plays, per posteam."""
+    if plays.empty or "game_seconds_remaining" not in plays.columns or "game_id" not in plays.columns:
+        return {}
+    block = plays.dropna(subset=["posteam", "game_id"]).copy()
+    if block.empty:
+        return {}
+    block["_gs"] = pd.to_numeric(block["game_seconds_remaining"], errors="coerce")
+    block = block.dropna(subset=["_gs"]).sort_values(["game_id", "_gs"], ascending=[True, False])
+    prev = block.groupby("game_id")["_gs"].shift(1)
+    dur = (prev - block["_gs"]).clip(lower=0, upper=50)
+    out = {}
+    grouped = pd.DataFrame({"team": block["posteam"], "dur": dur}).dropna().groupby("team")
+    for team, part in grouped:
+        out[team] = (float(part["dur"].sum()), int(len(part)))
+    return out
+
+
+def _top_seconds(value) -> float | None:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    text = str(value).strip().replace(";", ":")
+    if not text or text.lower() in {"nan", "none"}:
+        return None
+    parts = text.split(":")
+    try:
+        if len(parts) == 2:
+            return int(parts[0]) * 60 + float(parts[1])
+        if len(parts) == 3:
+            return int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2])
+        return float(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def _fmt_clock(seconds: float) -> str:
+    total = int(round(seconds))
+    return f"{total // 60}:{total % 60:02d}"

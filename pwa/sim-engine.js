@@ -2071,6 +2071,159 @@
     return Number.isFinite(n) ? n : null;
   }
 
+  function pctMap(shares) {
+    const out = {};
+    Object.keys(shares || {}).forEach(function (name) {
+      const n = +shares[name];
+      if (!Number.isFinite(n)) return;
+      out[name] = n > 1 ? n / 100 : n;
+    });
+    return out;
+  }
+
+  function usagePack(side) {
+    const players = (side.players || []).filter(function (player) { return player.status !== "out"; });
+    const rbs = players.filter(function (player) { return player.pos === "RB"; });
+    const catchers = players.filter(function (player) {
+      return (player.pos === "WR" || player.pos === "TE" || player.pos === "RB") && ((+player._weight || 0) > 0 || (+player._cal_rec || 0) > 0 || player.pos !== "RB");
+    });
+    const qbs = players.filter(function (player) { return player.pos === "QB"; });
+    const carTot = rbs.reduce(function (sum, player) { return sum + (+player._gadget || 0); }, 0);
+    const tgtTot = catchers.reduce(function (sum, player) { return sum + Math.max(+player._weight || 0, +player._cal_rec || 0); }, 0);
+    const attTot = qbs.reduce(function (sum, player) { return sum + (player === side.qb ? (+player._cal_att || 0) : 0); }, 0);
+    function shares(list, total, get) {
+      const map = {};
+      list.forEach(function (player) {
+        map[player.name] = total > 0 ? Math.round(get(player) / total * 1000) / 10 : 0;
+      });
+      return map;
+    }
+    function meta(list) {
+      return list.map(function (player) {
+        return { name: player.name, pos: player.pos, depth: player.depth, espn_id: player.espn_id || "" };
+      });
+    }
+    const qbAtt = {};
+    qbs.forEach(function (player) {
+      qbAtt[player.name] = player === side.qb && (attTot > 0 || qbs.length === 1) ? 100 : 0;
+    });
+    return {
+      carries: shares(rbs, carTot, function (player) { return +player._gadget || 0; }),
+      targets: shares(catchers, tgtTot, function (player) { return Math.max(+player._weight || 0, +player._cal_rec || 0); }),
+      qbAtt: qbAtt,
+      players: meta(players),
+    };
+  }
+
+  function applyCarryShares(side, shares) {
+    const map = pctMap(shares);
+    if (!Object.keys(map).length) return false;
+    const rbs = (side.players || []).filter(function (player) { return player.pos === "RB"; });
+    const total = rbs.reduce(function (sum, player) { return sum + (+player._gadget || 0); }, 0);
+    if (total <= 0) return false;
+    rbs.forEach(function (player) {
+      if (map[player.name] == null) return;
+      const target = total * map[player.name];
+      const cur = +player._gadget || 0;
+      const scale = cur > 0.01 ? target / cur : 0;
+      player._gadget = target;
+      if (cur > 0.01) {
+        if (player._carry) player._carry = +player._carry * scale;
+        if (player._lam_rtd) player._lam_rtd = +player._lam_rtd * (0.5 + 0.5 * scale);
+      } else if (target > 0) {
+        player._carry = target;
+      }
+    });
+    clampDepthCarries(side.players || []);
+    return true;
+  }
+
+  function applyTargetShares(side, shares) {
+    const map = pctMap(shares);
+    if (!Object.keys(map).length) return false;
+    const catchers = (side.players || []).filter(function (player) {
+      return player.pos === "WR" || player.pos === "TE" || player.pos === "RB";
+    });
+    const weightTot = catchers.reduce(function (sum, player) { return sum + (+player._weight || 0); }, 0);
+    const recTot = catchers.reduce(function (sum, player) { return sum + (+player._cal_rec || 0); }, 0);
+    const ydsTot = catchers.reduce(function (sum, player) { return sum + (+player._cal_yds || 0); }, 0);
+    catchers.forEach(function (player) {
+      if (map[player.name] == null) return;
+      const sh = map[player.name];
+      const curW = +player._weight || 0;
+      const scaleW = curW > 0.01 ? (weightTot * sh) / curW : 0;
+      player._weight = weightTot * sh;
+      if (player._cal_rec != null) player._cal_rec = recTot * sh;
+      if (player._cal_yds != null) player._cal_yds = ydsTot * sh;
+      if (player._lam_ctd && scaleW) player._lam_ctd = +player._lam_ctd * (0.5 + 0.5 * scaleW);
+      else if (player._lam_ctd && sh === 0) player._lam_ctd = 0;
+    });
+    return true;
+  }
+
+  function applyQbShares(side, shares) {
+    const map = pctMap(shares);
+    if (!Object.keys(map).length || !side.qb) return false;
+    const qbs = (side.players || []).filter(function (player) { return player.pos === "QB"; });
+    const total = +side.qb._cal_att || 0;
+    if (total <= 0 || qbs.length <= 1) return false;
+    const starterShare = map[side.qb.name];
+    if (starterShare == null) return false;
+    const scale = starterShare / Math.max(0.01, 1);
+    // We only scale the starter's means down and do not invent a full backup passing line
+    // unless a second QB already has calibrated attempts. Team attempts stay constant
+    // by leaving leftover with the starter when no backup volume exists.
+    const backup = qbs.find(function (player) { return player !== side.qb; });
+    if (!backup || starterShare >= 0.995) return false;
+    const keep = total * starterShare;
+    const move = total - keep;
+    const ratio = keep / total;
+    side.qb._cal_att = keep;
+    if (side.qb._cal_comp != null) side.qb._cal_comp *= ratio;
+    if (side.qb._cal_pyd != null) side.qb._cal_pyd *= ratio;
+    if (side.qb._cal_ptd != null) side.qb._cal_ptd *= (0.5 + 0.5 * ratio);
+    backup._cal_att = (backup._cal_att || 0) + move;
+    backup._cal_comp = (backup._cal_comp || 0) + move * Math.min(Math.max(+(backup.comp || 0.60), 0.50), 0.70);
+    backup._cal_pyd = (backup._cal_pyd || 0) + move * Math.min(+(backup.ypa || 6.4), 6.4);
+    return true;
+  }
+
+  function applySuccessMult(side, pct, scoreLocked) {
+    const m = 1 + clamp(+pct, -25, 25) / 100;
+    if (Math.abs(m - 1) < 0.002) return false;
+    if (side.qb) {
+      if (side.qb._ypa_abs != null) side.qb._ypa_abs = +side.qb._ypa_abs * m;
+      if (side.qb._cal_pyd != null) side.qb._cal_pyd = +side.qb._cal_pyd * m;
+      if (!scoreLocked && side.qb._cal_ptd != null) side.qb._cal_ptd = +side.qb._cal_ptd * m;
+    }
+    (side.players || []).forEach(function (player) {
+      if (player._ypc) player._ypc = +player._ypc * m;
+      if (player._ypr) player._ypr = +player._ypr * m;
+      if (player._cal_yds != null) player._cal_yds = +player._cal_yds * m;
+      if (!scoreLocked) {
+        if (player._lam_rtd) player._lam_rtd = +player._lam_rtd * m;
+        if (player._lam_ctd) player._lam_ctd = +player._lam_ctd * m;
+      }
+    });
+    if (!scoreLocked) side.p_td = clamp(side.p_td * m, 0.04, 0.45);
+    return true;
+  }
+
+  function refreshSidePools(side) {
+    side.rushers = (side.players || []).filter(function (player) { return (+player._carry || 0) > 0 || (+player._gadget || 0) > 0; });
+    side.catchers = (side.players || []).filter(function (player) { return player.pos !== "QB" && (+player._weight || 0) > 0; });
+  }
+
+  function applyUsage(side, usage) {
+    if (!usage) return false;
+    let used = false;
+    if (usage.carries) used = applyCarryShares(side, usage.carries) || used;
+    if (usage.targets) used = applyTargetShares(side, usage.targets) || used;
+    if (usage.qbAtt) used = applyQbShares(side, usage.qbAtt) || used;
+    if (used) refreshSidePools(side);
+    return used;
+  }
+
   function applyUserScenario(scenario, away, home, env, spec) {
     if (!scenario || typeof scenario !== "object") return false;
     let used = false;
@@ -2098,6 +2251,10 @@
     }
     const awayScore = finiteNum(scenario.awayScore);
     const homeScore = finiteNum(scenario.homeScore);
+    const awaySucc = finiteNum(scenario.awaySuccess);
+    const homeSucc = finiteNum(scenario.homeSuccess);
+    if (awaySucc) { if (applySuccessMult(away, awaySucc, awayScore != null)) used = true; }
+    if (homeSucc) { if (applySuccessMult(home, homeSucc, homeScore != null)) used = true; }
     if (awayScore != null) { retargetScore(away, awayScore); used = true; }
     if (homeScore != null) { retargetScore(home, homeScore); used = true; }
     const awayRun = finiteNum(scenario.awayRunPct);
@@ -2119,6 +2276,10 @@
       home._blowout = true;
       used = true;
     }
+    if (scenario.usage) {
+      if (applyUsage(away, scenario.usage.away)) used = true;
+      if (applyUsage(home, scenario.usage.home)) used = true;
+    }
     return used;
   }
 
@@ -2135,6 +2296,7 @@
         score: +side.implied,
         att: split.att,
         car: split.car,
+        usage: usagePack(side),
       };
     }
     return { away: pack(away), home: pack(home), weather: modelWeatherFlags(spec, env), indoor: !!env.indoor };

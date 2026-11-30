@@ -664,3 +664,66 @@ nav button span { font-size: 8px; }
   background: rgba(6, 182, 212, 0.14); color: #67E8F9; font-size: 11px; font-weight: 800;
 }
 .scenario-compare .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+
+
+.team-stats { margin: 0 0 14px; padding: 16px; }
+.team-stats h2 { margin: 0 0 6px; font-family: "Space Grotesk", sans-serif; font-size: 18px; }
+.team-stats .asof { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+.team-stats .grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 800px) { .team-stats .grid { grid-template-columns: 1fr 1fr; } }
+.ts-card {
+  border-radius: 16px;
+  padding: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--team, #334155) 24%, transparent), rgba(7, 11, 20, 0.45));
+  border: 1px solid color-mix(in srgb, var(--team, #64748B) 40%, transparent);
+}
+.ts-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.ts-card header strong { font-family: "Space Grotesk", sans-serif; font-size: 18px; }
+.ts-card .ranks { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.ts-card .rank {
+  border-radius: 999px; padding: 4px 8px; font-size: 11px; font-weight: 800;
+  background: rgba(15, 23, 42, 0.7); color: #E2E8F0;
+}
+.ts-card .rank.good { background: rgba(16, 185, 129, 0.2); color: #6EE7B7; }
+.ts-card .rank.mid { background: rgba(251, 191, 36, 0.16); color: #FBBF24; }
+.ts-card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin: 0; }
+.ts-card dt { color: var(--muted); font-size: 11px; font-weight: 700; }
+.ts-card dd { margin: 0; font-weight: 800; font-family: "JetBrains Mono", monospace; font-size: 14px; }
+.ts-card h3 { margin: 10px 0 6px; font-size: 12px; letter-spacing: 0.08em; color: var(--muted); }
+
+.scenario details.usage {
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(7, 11, 20, 0.4);
+  padding: 0 12px 10px;
+}
+.scenario details.usage > summary {
+  cursor: pointer;
+  font-weight: 800;
+  font-family: "Space Grotesk", sans-serif;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  list-style: none;
+}
+.scenario details.usage > summary::-webkit-details-marker { display: none; }
+.scenario details.pos { margin: 6px 0; border: 0; background: transparent; padding: 0; }
+.scenario details.pos > summary {
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--muted);
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  list-style: none;
+}
+.scenario details.pos > summary::-webkit-details-marker { display: none; }
+.use-row { display: grid; gap: 4px; padding: 8px 0; }
+.use-row .lab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 800; }
+.use-row .lab .hint { color: var(--muted); font-size: 12px; font-weight: 700; }
+.scenario input[type="range"].usage { height: 28px; }

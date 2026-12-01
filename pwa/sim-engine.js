@@ -754,6 +754,8 @@
     if (activeQb && activeQb._scr_add && activeQb._qbStarter) activeQb._gadget = Math.max(0, (+activeQb._gadget || 0) + clamp(activeQb._scr_add * passPlays, -0.8, 0.8));
     setTouchdowns(live, implied);
     const aimed = live.filter(function (player) { return player.pos !== "QB" && player._weight > 0; });
+    const inj = injuryImpact(side, opp);
+    sack = applyInjuryImpact(live, activeQb, inj, sack);
     return {
       players: live,
       qb: activeQb,
@@ -768,6 +770,7 @@
       league_catch: leagueCatch,
       implied: implied,
       favored: favored,
+      injury_impact: inj,
     };
   }
 
@@ -1526,12 +1529,183 @@
   }
 
   function safetyBump(opp) {
-    const safeties = (opp.lb || []).concat(opp.s || []).filter(function (player) {
-      const pos = String(player.pos || "").toUpperCase();
-      return pos === "S" || pos === "SS" || pos === "FS";
-    }).sort(function (a, b) { return (a.depth == null ? 99 : a.depth) - (b.depth == null ? 99 : b.depth); });
-    const gone = safeties.slice(0, 2).filter(isOut).length;
-    return Math.min(1.04, 1 + 0.015 * gone);
+    // Replaced by injuryImpact, which uses roster pos and a starter/star weight.
+    return 1;
+  }
+
+  function injuryNameKey(name) {
+    return String(name || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\b(jr|sr|ii|iii|iv|v)\b/g, "").replace(/\s+/g, " ").trim();
+  }
+
+  function injuryRosterPos(player, side) {
+    let pos = String(player.pos || player.group || player.group_name || "").toUpperCase();
+    if (pos) return pos;
+    const want = injuryNameKey(player.name);
+    const roster = (side && side.roster) || [];
+    for (let i = 0; i < roster.length; i++) {
+      if (injuryNameKey(roster[i].name) === want) {
+        return String(roster[i].pos || roster[i].group || "").toUpperCase();
+      }
+    }
+    return "";
+  }
+
+  function injuryRole(player, side, source) {
+    const pos = injuryRosterPos(player, side);
+    if (["S", "SS", "FS", "SAF"].indexOf(pos) >= 0 || pos === "S") return "S";
+    if (["CB", "DB", "NB", "NCB"].indexOf(pos) >= 0) return "CB";
+    if (["LT", "LG", "C", "RG", "RT", "OT", "OG", "G", "T", "OL", "IOL"].indexOf(pos) >= 0) return "OL";
+    if (["DE", "DT", "NT", "EDGE", "DL", "IDL", "LE", "RE"].indexOf(pos) >= 0) return "DL";
+    if (["LB", "ILB", "OLB", "MLB"].indexOf(pos) >= 0) return "LB";
+    if (source === "cb") return "CB";
+    if (source === "dl") return "DL";
+    if (source === "ol") return "OL";
+    if (source === "s") return "S";
+    if (source === "lb") return "LB";
+    return null;
+  }
+
+  function injuryStatusWeight(player) {
+    const status = String((player && player.status) || "").toLowerCase();
+    if (player && (player.out || status === "out" || status === "ir" || status === "doubtful" || status === "inactive" || status === "suspended" || status.indexOf("reserve") >= 0)) return 1;
+    if (status === "q" || status === "questionable" || status === "gtd" || status.indexOf("game time") >= 0 || status === "day-to-day") return 0.45;
+    return 0;
+  }
+
+  function injuryStarterWeight(player) {
+    const snap = player.snap_share != null ? +player.snap_share : (player.snap != null ? +player.snap : null);
+    if (snap != null && snap > 0) return clamp(snap > 1 ? snap / 100 : snap, 0.1, 1);
+    const ovr = +player.overall || 0;
+    if (ovr >= 88) return 1;
+    if (ovr >= 80) return 0.75;
+    if (ovr >= 75) return 0.45;
+    const depth = player.depth == null ? 9 : +player.depth;
+    if (depth <= 1) return 0.7;
+    if (depth === 2) return 0.4;
+    return 0.2;
+  }
+
+  function injuryStarBoost(player, role) {
+    const ovr = +player.overall || 0;
+    if (ovr >= 92) return 1.4;
+    if (ovr >= 86) return 1.2;
+    if (role === "S" && ovr >= 88) return 1.35;
+    return 1;
+  }
+
+  function collectInjuryUnit(side) {
+    const rows = [];
+    const seen = {};
+    function add(player, source) {
+      if (!player || !player.name) return;
+      const key = injuryNameKey(player.name);
+      if (seen[key]) {
+        if (!seen[key].pos && player.pos) seen[key].pos = player.pos;
+        if (!seen[key].overall && player.overall) seen[key].overall = player.overall;
+        return;
+      }
+      const row = {
+        name: player.name,
+        pos: player.pos,
+        group: player.group || player.group_name,
+        status: player.status,
+        depth: player.depth,
+        overall: player.overall || 0,
+        snap: player.snap,
+        snap_share: player.snap_share,
+        source: source,
+        out: player.out
+      };
+      row.role = injuryRole(row, side, source);
+      if (!row.role) return;
+      seen[key] = row;
+      rows.push(row);
+    }
+    ["ol", "dl", "cb", "lb", "s"].forEach(function (key) {
+      (side[key] || []).forEach(function (player) { add(player, key); });
+    });
+    (side.roster || []).forEach(function (player) { add(player, player.group || "roster"); });
+    return rows;
+  }
+
+  function injuryImpact(side, opp) {
+    const empty = { passEff: 1, passComp: 1, passSuccess: 1, passExpl: 1, rushYpc: 1, sack: 1, lines: [], absences: [] };
+    try {
+      const SCALE = { CB: 0.025, S: 0.035, LB: 0.02, DL: 0.03, OL: 0.03 };
+      function weigh(unitSide, role) {
+        const rows = collectInjuryUnit(unitSide).filter(function (row) { return row.role === role; });
+        const hits = [];
+        let raw = 0;
+        rows.forEach(function (row) {
+          const gone = injuryStatusWeight(row);
+          if (gone <= 0) return;
+          const w = gone * injuryStarterWeight(row) * injuryStarBoost(row, role);
+          if (w < 0.12) return;
+          raw += w;
+          hits.push({ name: row.name, role: role, weight: w, status: row.status, overall: +row.overall || 0 });
+        });
+        hits.sort(function (a, b) { return b.weight - a.weight; });
+        return { raw: raw, hits: hits, pts: raw * (SCALE[role] || 0.025) };
+      }
+      const cb = weigh(opp, "CB");
+      const saf = weigh(opp, "S");
+      const lb = weigh(opp, "LB");
+      const dl = weigh(opp, "DL");
+      const ol = weigh(side, "OL");
+      const passPts = clamp(cb.pts + saf.pts, -0.12, 0.12);
+      const rushPts = clamp(dl.pts + lb.pts - 0.6 * ol.pts, -0.12, 0.12);
+      const sackPts = clamp(ol.pts - dl.pts, -0.12, 0.12);
+      function lineFor(team, label, hits, text) {
+        const names = hits.filter(function (row) { return row.weight >= 0.25 || row.overall >= 75; }).slice(0, 4);
+        if (!names.length) return null;
+        const who = names.map(function (row) { return row.role + " " + row.name.replace(/\s+Jr\.?$/i, " Jr"); }).join(", ");
+        const verb = names.every(function (row) { return String(row.status || "").toLowerCase().indexOf("q") === 0; }) ? "Q" : "out";
+        return team + " " + label + ": " + who + " " + verb + ", " + text;
+      }
+      const team = (opp && opp.team) || "Opp";
+      const own = (side && side.team) || "Offense";
+      const lines = [];
+      const secHits = saf.hits.concat(cb.hits).sort(function (a, b) { return b.weight - a.weight; });
+      const passLine = lineFor(team, "secondary", secHits, "opp pass eff " + (passPts >= 0 ? "+" : "") + Math.round(passPts * 100) + "%");
+      if (passLine && Math.abs(passPts) >= 0.015) lines.push(passLine);
+      const frontHits = dl.hits.concat(lb.hits).sort(function (a, b) { return b.weight - a.weight; });
+      const rushLine = lineFor(team, "front seven", frontHits, "opp rush YPC " + (rushPts >= 0 ? "+" : "") + Math.round(rushPts * 100) + "%");
+      if (rushLine && Math.abs(rushPts) >= 0.015 && (dl.raw + lb.raw) >= 0.4) lines.push(rushLine);
+      const olLine = lineFor(own, "OL", ol.hits, "sack rate " + (sackPts >= 0 ? "+" : "") + Math.round(sackPts * 100) + "%");
+      if (olLine && Math.abs(sackPts) >= 0.015 && ol.raw >= 0.4) lines.push(olLine);
+      return {
+        passEff: 1 + passPts,
+        passComp: 1 + 0.4 * passPts,
+        passSuccess: 1 + 0.7 * passPts,
+        passExpl: 1 + 0.6 * passPts,
+        rushYpc: 1 + rushPts,
+        sack: 1 + sackPts,
+        lines: lines,
+        absences: secHits.concat(frontHits, ol.hits)
+      };
+    } catch (err) {
+      return empty;
+    }
+  }
+
+  function applyInjuryImpact(live, qb, inj, sack) {
+    if (!inj) return sack;
+    if (qb) {
+      if (qb._ypa_abs) qb._ypa_abs = clamp(+qb._ypa_abs * inj.passEff, 5.2, 8.0);
+      if (qb._comp) qb._comp = clamp(+qb._comp * inj.passComp, 0.54, 0.72);
+      if (qb._cal_pyd != null) qb._cal_pyd = +qb._cal_pyd * inj.passEff;
+    }
+    (live || []).forEach(function (player) {
+      if (player._ypc) player._ypc = clamp(+player._ypc * inj.rushYpc, 2.4, 6.8);
+      if (player._open) player._open = clamp(+player._open * inj.passSuccess, 0.8, 1.28);
+      if (player._ypr && (player.pos === "WR" || player.pos === "TE")) {
+        player._ypr = clamp(+player._ypr * inj.passExpl, 7.5, 16);
+      }
+      if (player._cal_yds != null && (player.pos === "WR" || player.pos === "TE")) {
+        player._cal_yds = +player._cal_yds * inj.passEff;
+      }
+    });
+    return sack * (inj.sack || 1);
   }
 
   function qbCoverage(qb, opp, league) {
@@ -2496,6 +2670,7 @@
         att: split.att,
         car: split.car,
         usage: usagePack(side),
+        injury_impact: side.injury_impact || null,
       };
     }
     return { away: pack(away), home: pack(home), weather: modelWeatherFlags(spec, env), indoor: !!env.indoor };
@@ -2990,5 +3165,5 @@
     return board;
   }
 
-  return { simulateMatchup: simulateMatchup, inspectMatchup: inspectMatchup, mulberry32: mulberry32, successFactor: successFactor, successYardsMonotonic: successYardsMonotonic, buildParlayBoard: buildParlayBoard, jointParlayRate: jointParlayRate, legsContradict: legsContradict, autoParlays: autoParlays, attachModelHits: attachModelHits, rebuildAutos: rebuildAutos, parlayLabel: parlayLabel, parlayAmerican: parlayAmerican, parlayEv: parlayEv };
+  return { simulateMatchup: simulateMatchup, inspectMatchup: inspectMatchup, mulberry32: mulberry32, successFactor: successFactor, successYardsMonotonic: successYardsMonotonic, injuryImpact: injuryImpact, buildParlayBoard: buildParlayBoard, jointParlayRate: jointParlayRate, legsContradict: legsContradict, autoParlays: autoParlays, attachModelHits: attachModelHits, rebuildAutos: rebuildAutos, parlayLabel: parlayLabel, parlayAmerican: parlayAmerican, parlayEv: parlayEv };
 });

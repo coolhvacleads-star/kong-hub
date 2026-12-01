@@ -3224,6 +3224,8 @@ function renderMatch(app) {
     });
   });
   app.append(lineupToggles(game));
+  const injEl = injuryImpactPanel(game);
+  if (injEl) app.append(injEl);
   app.append(scenarioPanel(game));
   if (state.sim && state.sim.gameId === game.id) {
     if (state.scenarioActive && state.simModel) app.append(scenarioCompare(game));
@@ -3231,6 +3233,32 @@ function renderMatch(app) {
     if (parlayEl) app.append(parlayEl);
     ["away", "home"].forEach(key => renderBox(app, game, key));
   }
+}
+
+function injuryImpactPanel(game) {
+  if (typeof KongSim === "undefined" || typeof KongSim.injuryImpact !== "function" || !game || !game.engine) return null;
+  let lines = [];
+  try {
+    const away = KongSim.injuryImpact(game.engine.away, game.engine.home) || {};
+    const home = KongSim.injuryImpact(game.engine.home, game.engine.away) || {};
+    lines = (away.lines || []).concat(home.lines || []);
+  } catch (err) {
+    return null;
+  }
+  if (!lines.length) return null;
+  const card = document.createElement("article");
+  card.className = "injury-impact";
+  const title = document.createElement("h3");
+  title.textContent = "Injury impact";
+  card.append(title);
+  const list = document.createElement("ul");
+  lines.forEach(function (line) {
+    const li = document.createElement("li");
+    li.textContent = line;
+    list.append(li);
+  });
+  card.append(list);
+  return card;
 }
 
 function weightStrip(game) {

@@ -298,6 +298,20 @@ button.primary, .seg button.on, .pills button.on {
 .out-chip { background: rgba(244, 63, 94, 0.18); color: #FDA4AF; border-radius: 999px; padding: 4px 8px; font-weight: 700; font-size: 12px; }
 .in-chip { background: rgba(16, 185, 129, 0.18); color: #6EE7B7; border-radius: 999px; padding: 4px 8px; font-weight: 700; font-size: 12px; }
 
+.injury-impact {
+  margin: 0 0 14px; padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.08);
+}
+.injury-impact h3 {
+  margin: 0 0 6px; font-family: "Space Grotesk", sans-serif;
+  font-size: 14px; letter-spacing: 0.04em; color: #FBBF24;
+}
+.injury-impact ul { margin: 0; padding: 0; list-style: none; }
+.injury-impact li { font-size: 13px; line-height: 1.45; color: #E2E8F0; padding: 2px 0; }
+
 .toggle {
   display: inline-flex; align-items: center; gap: 6px;
   border-radius: 999px; padding: 4px 10px 4px 4px; min-height: 40px;

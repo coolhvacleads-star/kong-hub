@@ -3227,6 +3227,8 @@ function renderMatch(app) {
   app.append(scenarioPanel(game));
   if (state.sim && state.sim.gameId === game.id) {
     if (state.scenarioActive && state.simModel) app.append(scenarioCompare(game));
+    const parlayEl = scenarioParlayPanel(game);
+    if (parlayEl) app.append(parlayEl);
     ["away", "home"].forEach(key => renderBox(app, game, key));
   }
 }
@@ -4270,25 +4272,294 @@ function scenarioCompare(game) {
   return card;
 }
 
+
+const ALT_OVERS = { receptions: [2, 3, 4], rec_yds: [40, 60], rush_yds: [40, 60] };
+const STAT_MARKET_LABEL = {
+  pass_yds: "pass yds", pass_td: "pass TDs", completions: "completions", pass_att: "pass att",
+  rush_yds: "rush yds", rush_att: "carries", rush_td: "rush TDs",
+  receptions: "rec", rec_yds: "rec yds", rec_td: "rec TDs",
+  anytime_td: "anytime TD", rush_rec_yds: "rush+rec yds"
+};
+
+function betterAmerican(a, b) {
+  if (a == null) return b;
+  if (b == null) return a;
+  const da = a > 0 ? 1 + a / 100 : 1 + 100 / Math.abs(a);
+  const db = b > 0 ? 1 + b / 100 : 1 + 100 / Math.abs(b);
+  return da >= db ? a : b;
+}
+
+function bookPriceFor(block, stat, side) {
+  const books = (block && block.books) || {};
+  let best = null, book = null, line = block && block.line != null ? +block.line : null;
+  ["dk", "fd"].forEach(key => {
+    const row = books[key];
+    if (!row) return;
+    let price = null;
+    if (stat === "anytime_td") price = row.yes != null ? row.yes : row.over;
+    else price = side === "under" ? row.under : row.over;
+    if (price == null) return;
+    if (best == null || betterAmerican(price, best) === price) {
+      best = price;
+      book = key.toUpperCase();
+      if (row.line != null) line = +row.line;
+    }
+  });
+  if (best == null) {
+    if (stat === "anytime_td" && block && block.over != null) { best = +block.over; book = block.best_book || "DK"; }
+    else if (side === "under" && block && block.under != null) { best = +block.under; book = block.best_book || "DK"; }
+    else if (side !== "under" && block && block.over != null && stat !== "anytime_td") { best = +block.over; book = block.best_book || "DK"; }
+  }
+  return best == null ? null : { price: best, book, line };
+}
+
+function collectGameMarkets(game) {
+  const out = [];
+  const seen = new Set();
+  function add(row) {
+    const id = [row.name, row.stat, row.side, row.line].join("|");
+    if (seen.has(id)) return;
+    seen.add(id);
+    row.id = id;
+    out.push(row);
+  }
+  (state.data.players || []).forEach(player => {
+    if (player.game !== game.id) return;
+    Object.keys(player.stats || {}).forEach(stat => {
+      const block = player.stats[stat];
+      if (!block || !STAT_MARKET_LABEL[stat]) return;
+      if (block.line_source && block.line_source !== "live") return;
+      const sides = stat === "anytime_td" ? ["over"] : ["over", "under"];
+      sides.forEach(side => {
+        const offer = bookPriceFor(block, stat, side);
+        if (!offer || offer.line == null) return;
+        add({
+          name: player.name,
+          team: player.team,
+          pos: player.pos,
+          stat,
+          side,
+          line: offer.line,
+          book: offer.book,
+          price: offer.price,
+          alt: false
+        });
+      });
+      (ALT_OVERS[stat] || []).forEach(rung => {
+        const line = rung - 0.5;
+        if (block.line != null && Math.abs(+block.line - line) < 1e-6) return;
+        add({
+          name: player.name,
+          team: player.team,
+          pos: player.pos,
+          stat,
+          side: "over",
+          line,
+          book: null,
+          price: null,
+          alt: true
+        });
+      });
+    });
+  });
+  return out;
+}
+
+function ensureParlaySel(game) {
+  if (!state.parlaySel || state.parlaySel.gameId !== game.id) {
+    state.parlaySel = { gameId: game.id, ids: [] };
+  }
+  return state.parlaySel;
+}
+
+function toggleParlayLeg(game, id) {
+  const sel = ensureParlaySel(game);
+  const at = sel.ids.indexOf(id);
+  if (at >= 0) sel.ids.splice(at, 1);
+  else {
+    const board = state.sim && state.sim.parlay;
+    const leg = ((board && board.legs) || []).find(row => row.id === id);
+    const picked = (sel.ids.map(pid => ((board && board.legs) || []).find(row => row.id === pid)).filter(Boolean));
+    if (leg && picked.some(row => KongSim.legsContradict(row, leg))) return;
+    sel.ids.push(id);
+  }
+  render();
+}
+
+function pct(value) {
+  if (value == null || !isFinite(value)) return "—";
+  return (Math.round(value * 1000) / 10).toFixed(1) + "%";
+}
+
+function evText(ev) {
+  if (ev == null || !isFinite(ev)) return "—";
+  const sign = ev > 0 ? "+" : "";
+  return sign + (ev * 100).toFixed(1) + "%";
+}
+
+function scenarioParlayPanel(game) {
+  const board = state.sim && state.sim.parlay;
+  const card = document.createElement("article");
+  card.className = "slip scenario-parlay";
+  const title = document.createElement("h2");
+  title.textContent = "Scenario Parlay";
+  card.append(title);
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent = "Hit % is the share of your script's sim draws that clear the number. Joint % uses the same draws, so correlation is real, not multiplied. Unders only show when they carry a real edge. Anytime TDs at +150 or longer are small stakes.";
+  card.append(hint);
+  if (!board || !(board.legs || []).length) {
+    const empty = document.createElement("p");
+    empty.className = "meta";
+    empty.textContent = state.sim ? "No posted DK/FD props for this matchup." : "Run a sim to build parlays from this script.";
+    card.append(empty);
+    return card;
+  }
+  const sel = ensureParlaySel(game);
+  const byId = {};
+  board.legs.forEach(leg => { byId[leg.id] = leg; });
+  const picked = sel.ids.map(id => byId[id]).filter(Boolean);
+  sel.ids = picked.map(leg => leg.id);
+
+  if (picked.length) {
+    const slip = document.createElement("div");
+    slip.className = "parlay-custom";
+    const head = document.createElement("strong");
+    head.textContent = "Your parlay · " + picked.length + " legs";
+    slip.append(head);
+    const list = document.createElement("div");
+    list.className = "parlay-legs";
+    picked.forEach(leg => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "parlay-chip on";
+      chip.textContent = KongSim.parlayLabel(leg) + (leg.price != null ? " " + (leg.book ? leg.book + " " : "") + priceText(leg.price) : "");
+      chip.onclick = () => toggleParlayLeg(game, leg.id);
+      list.append(chip);
+    });
+    slip.append(list);
+    const hit = KongSim.jointParlayRate(picked, board.weights, board.n);
+    const booked = picked.every(leg => leg.price != null) ? picked.reduce((d, leg) => d * (leg.price > 0 ? 1 + leg.price / 100 : 1 + 100 / Math.abs(leg.price)), 1) : null;
+    const price = booked != null ? KongSim.parlayAmerican(booked) : null;
+    const ev = price != null ? KongSim.parlayEv(hit, price, 0) : null;
+    const fair = KongSim.parlayAmerican(hit > 0 ? 1 / hit : null);
+    const meta = document.createElement("p");
+    meta.className = "parlay-joint";
+    meta.innerHTML = "Joint hit <strong>" + pct(hit) + "</strong> · Fair " + priceText(fair)
+      + (price != null ? " · Est. price " + priceText(price) + " · EV " + evText(ev) : " · No combined book price")
+      + (picked.some(leg => leg.smallStake) ? " · <span class='stake-tag'>small stake</span>" : "");
+    slip.append(meta);
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "parlay-clear";
+    clear.textContent = "Clear slip";
+    clear.onclick = () => { state.parlaySel = { gameId: game.id, ids: [] }; render(); };
+    slip.append(clear);
+    card.append(slip);
+  } else {
+    const tip = document.createElement("p");
+    tip.className = "meta";
+    tip.textContent = "Tap legs to build a custom parlay and see the joint hit % live.";
+    card.append(tip);
+  }
+
+  const autos = board.autos || {};
+  [2, 3, 4].forEach(k => {
+    const rows = autos[k] || [];
+    if (!rows.length) return;
+    const block = document.createElement("div");
+    block.className = "parlay-auto";
+    const lab = document.createElement("strong");
+    lab.textContent = k + "-leg auto";
+    block.append(lab);
+    rows.forEach(row => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "parlay-auto-row";
+      const evCls = (row.ev || 0) > 0 ? "up" : "down";
+      item.innerHTML = "<span class='legs'>" + (row.labels || []).join(" + ") + "</span>"
+        + "<span class='odds'>Joint " + pct(row.hit) + " · Fair " + priceText(row.fair)
+        + " · " + (row.priceSource === "sgp" ? "SGP " : "Est. ") + priceText(row.price)
+        + " · <em class='" + evCls + "'>EV " + evText(row.ev) + "</em>"
+        + (row.smallStake ? " · <span class='stake-tag'>small stake</span>" : "") + "</span>";
+      item.onclick = () => { state.parlaySel = { gameId: game.id, ids: row.ids.slice() }; render(); };
+      block.append(item);
+    });
+    card.append(block);
+  });
+
+  const overs = board.legs.filter(leg => !leg.missing && leg.side !== "under");
+  const unders = board.legs.filter(leg => !leg.missing && leg.side === "under" && leg.ev != null && leg.ev >= 0.03);
+  overs.sort((a, b) => (b.ev == null ? -9 : b.ev) - (a.ev == null ? -9 : a.ev) || b.hit - a.hit);
+  unders.sort((a, b) => (b.ev || 0) - (a.ev || 0));
+  const rows = overs.concat(unders);
+
+  const wrap = document.createElement("div");
+  wrap.className = "parlay-table-wrap";
+  const table = document.createElement("table");
+  table.className = "parlay-table";
+  table.innerHTML = "<thead><tr><th></th><th>Player</th><th>Bet</th><th>Price</th><th>Scenario</th><th>Model</th><th>Fair</th><th>EV</th></tr></thead>";
+  const body = document.createElement("tbody");
+  rows.forEach(leg => {
+    const tr = document.createElement("tr");
+    if (sel.ids.indexOf(leg.id) >= 0) tr.classList.add("picked");
+    if (leg.side === "under") tr.classList.add("under");
+    const bet = leg.stat === "anytime_td" ? "Anytime TD"
+      : (leg.alt ? (Math.round(+leg.line + 0.5) + "+ " + (leg.market || "")) : ((leg.side === "under" ? "U" : "O") + leg.line + " " + (leg.market || "")));
+    const tags = [];
+    if (leg.side === "under") tags.push("<span class='under-tag'>UNDER</span>");
+    if (leg.smallStake) tags.push("<span class='stake-tag'>small stake</span>");
+    if (leg.alt && leg.price == null) tags.push("<span class='alt-tag'>alt</span>");
+    tr.innerHTML = "<td class='check'>" + (sel.ids.indexOf(leg.id) >= 0 ? "✓" : "") + "</td>"
+      + "<td>" + leg.name + "</td>"
+      + "<td>" + bet + " " + tags.join(" ") + "</td>"
+      + "<td>" + (leg.price != null ? (leg.book ? leg.book + " " : "") + priceText(leg.price) : "—") + "</td>"
+      + "<td>" + pct(leg.hit) + "</td>"
+      + "<td>" + pct(leg.modelHit) + "</td>"
+      + "<td>" + priceText(leg.fair) + "</td>"
+      + "<td class='" + (leg.ev != null && leg.ev > 0 ? "up" : (leg.ev != null && leg.ev < 0 ? "down" : "")) + "'>" + evText(leg.ev) + "</td>";
+    tr.onclick = () => toggleParlayLeg(game, leg.id);
+    body.append(tr);
+  });
+  table.append(body);
+  wrap.append(table);
+  card.append(wrap);
+  const foot = document.createElement("p");
+  foot.className = "hint";
+  foot.textContent = "Est. parlay prices are the multiplied DK/FD prices, not a booked SGP. " + board.n.toLocaleString() + " draws.";
+  card.append(foot);
+  return card;
+}
+
 function runSim(game, n) {
   const spec = applyOuts(JSON.parse(JSON.stringify(game.engine)));
   const modelSplit = ensureInspect(game);
   const sc = ensureScenario(game);
   const payload = scenarioPayload(game, sc, modelSplit);
+  const markets = collectGameMarkets(game);
   const started = performance.now();
-  const key = game.id + "|" + n + "|" + outsKey();
+  const key = game.id + "|" + n + "|" + outsKey() + "|p" + markets.length;
   if (!state.simModel || state.simModel._key !== key) {
-    const base = KongSim.simulateMatchup(JSON.parse(JSON.stringify(spec)), n, 20261108);
+    const baseSpec = JSON.parse(JSON.stringify(spec));
+    baseSpec.parlayMarkets = markets;
+    const base = KongSim.simulateMatchup(baseSpec, n, 20261108);
     base._key = key;
     state.simModel = base;
   }
   let result;
   if (payload) {
     spec.scenario = payload;
+    spec.parlayMarkets = markets;
     result = KongSim.simulateMatchup(spec, n, 20261108);
+    if (result.parlay && state.simModel && state.simModel.parlay) {
+      KongSim.attachModelHits(result.parlay, state.simModel.parlay);
+    }
     state.scenarioActive = true;
   } else {
     result = state.simModel;
+    if (result.parlay) {
+      (result.parlay.legs || []).forEach(leg => { if (leg.modelHit == null) leg.modelHit = leg.hit; });
+    }
     state.scenarioActive = false;
   }
   result.ms = Math.round(performance.now() - started);

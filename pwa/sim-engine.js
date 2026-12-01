@@ -2629,7 +2629,7 @@
       if (wSum) homeWins = homeWins / wSum;
       else homeWins = wins / trials;
     } else homeWins = wins / trials;
-    return {
+    const packed = {
       n: trials,
       ms: Math.round(elapsed),
       away: pack(away, score[0], teamPass[0], teamRush[0]),
@@ -2639,7 +2639,284 @@
       ess: Math.round(ess),
       scenario: scenario || null,
     };
+    if (spec.parlayMarkets && spec.parlayMarkets.length) {
+      packed.parlay = buildParlayBoard(sides, trials, weights, spec.parlayMarkets);
+    }
+    return packed;
   }
 
-  return { simulateMatchup: simulateMatchup, inspectMatchup: inspectMatchup, mulberry32: mulberry32, successFactor: successFactor, successYardsMonotonic: successYardsMonotonic };
+  const BOX_STAT = {
+    pass_yds: "pyd", pass_td: "ptd", completions: "comp", pass_att: "att",
+    rush_yds: "ryd", rush_att: "car", rush_td: "rtd",
+    receptions: "rec", rec_yds: "cyd", rec_td: "ctd",
+    anytime_td: "atd", rush_rec_yds: "rr"
+  };
+
+  function parlayPlayerKey(name) {
+    return String(name || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\b(jr|sr|ii|iii|iv|v)\b/g, "").replace(/\s+/g, " ").trim();
+  }
+
+  function findBoxedPlayer(sides, market) {
+    const want = parlayPlayerKey(market.name);
+    const team = (market.team || "").toUpperCase();
+    let loose = null;
+    for (let s = 0; s < sides.length; s++) {
+      const roster = sides[s].players || [];
+      for (let i = 0; i < roster.length; i++) {
+        const row = roster[i];
+        if (parlayPlayerKey(row.name) !== want) continue;
+        if (team && row.team && row.team !== team) continue;
+        return row;
+      }
+      if (!loose) {
+        for (let i = 0; i < roster.length; i++) {
+          if (parlayPlayerKey(roster[i].name) === want) { loose = roster[i]; break; }
+        }
+      }
+    }
+    return loose;
+  }
+
+  function drawValue(player, stat, i) {
+    const box = player && player.box;
+    if (!box) return 0;
+    if (stat === "anytime_td") return (box.rtd[i] || 0) + (box.ctd[i] || 0);
+    if (stat === "rush_rec_yds") return (box.ryd[i] || 0) + (box.cyd[i] || 0);
+    const key = BOX_STAT[stat];
+    if (!key || !box[key]) return 0;
+    return box[key][i] || 0;
+  }
+
+  function parlayDecimal(odds) {
+    if (odds == null || !isFinite(odds) || odds === 0) return null;
+    return odds > 0 ? 1 + odds / 100 : 1 + 100 / Math.abs(odds);
+  }
+
+  function parlayAmerican(decimal) {
+    if (decimal == null || decimal <= 1) return null;
+    if (Math.abs(decimal - 2) < 1e-9) return 100;
+    if (decimal > 2) {
+      const price = Math.round((decimal - 1) * 100);
+      return price < 100 ? 100 : price;
+    }
+    const price = Math.round(-100 / (decimal - 1));
+    return price > -100 ? -100 : price;
+  }
+
+  function parlayEv(win, odds, push) {
+    if (odds == null || win == null) return null;
+    const decimal = parlayDecimal(odds);
+    if (!decimal) return null;
+    const loss = Math.max(0, 1 - win - (push || 0));
+    return win * (decimal - 1) - loss;
+  }
+
+  function rateFromHits(hits, weights, n, want) {
+    let win = 0, wsum = 0, push = 0;
+    for (let i = 0; i < n; i++) {
+      const w = weights ? weights[i] : 1;
+      wsum += w;
+      if (hits[i] === 1) win += w;
+      else if (hits[i] === 0) push += w;
+    }
+    if (!wsum) return { hit: 0, push: 0 };
+    return { hit: win / wsum, push: push / wsum };
+  }
+
+  function scoreLegHits(player, market, n) {
+    const hits = new Int8Array(n);
+    if (!player || !player.box) return hits;
+    const line = +market.line;
+    const under = market.side === "under";
+    for (let i = 0; i < n; i++) {
+      const value = drawValue(player, market.stat, i);
+      if (value === line) hits[i] = 0;
+      else if (under) hits[i] = value < line ? 1 : -1;
+      else hits[i] = value > line ? 1 : -1;
+    }
+    return hits;
+  }
+
+  function legsContradict(a, b) {
+    if (parlayPlayerKey(a.name) !== parlayPlayerKey(b.name)) return false;
+    if (a.stat !== b.stat) return false;
+    if (a.side === b.side) return false;
+    const overLine = a.side === "over" ? +a.line : +b.line;
+    const underLine = a.side === "under" ? +a.line : +b.line;
+    return overLine >= underLine;
+  }
+
+  function jointParlayRate(legs, weights, n) {
+    if (!legs || !legs.length) return 0;
+    const trials = n || (legs[0].hits && legs[0].hits.length) || 0;
+    let win = 0, wsum = 0;
+    for (let i = 0; i < trials; i++) {
+      const w = weights ? weights[i] : 1;
+      wsum += w;
+      let ok = true;
+      for (let j = 0; j < legs.length; j++) {
+        if (!legs[j].hits || legs[j].hits[i] !== 1) { ok = false; break; }
+      }
+      if (ok) win += w;
+    }
+    return wsum ? win / wsum : 0;
+  }
+
+  function combinedParlayPrice(legs) {
+    let decimal = 1;
+    for (let i = 0; i < legs.length; i++) {
+      const d = parlayDecimal(legs[i].sgpPrice != null ? legs[i].sgpPrice : null);
+      // per-leg SGP is rare; use posted price
+      const use = parlayDecimal(legs[i].price);
+      if (!use) return { price: null, estimate: true, decimal: null, source: "none" };
+      decimal *= use;
+    }
+    return { price: parlayAmerican(decimal), estimate: true, decimal: decimal, source: "estimate" };
+  }
+
+  function comboIllegal(legs) {
+    let longshots = 0;
+    for (let i = 0; i < legs.length; i++) {
+      if (legs[i].smallStake) longshots += 1;
+      for (let j = i + 1; j < legs.length; j++) {
+        if (legsContradict(legs[i], legs[j])) return true;
+      }
+    }
+    return longshots > 1;
+  }
+
+  function combinations(arr, k) {
+    const out = [];
+    const n = arr.length;
+    const idx = [];
+    for (let i = 0; i < k; i++) idx.push(i);
+    function take() { out.push(idx.map(function (i) { return arr[i]; })); }
+    if (k <= 0 || k > n) return out;
+    while (true) {
+      take();
+      let i = k - 1;
+      while (i >= 0 && idx[i] === n - k + i) i -= 1;
+      if (i < 0) break;
+      idx[i] += 1;
+      for (let j = i + 1; j < k; j++) idx[j] = idx[j - 1] + 1;
+    }
+    return out;
+  }
+
+  function autoParlays(legs, weights, n) {
+    const pool = (legs || []).filter(function (leg) {
+      return leg.price != null && leg.side !== "under" && !leg.smallStake && leg.hit >= 0.08 && leg.hit <= 0.92 && leg.hits;
+    });
+    pool.sort(function (a, b) {
+      const evA = a.ev == null ? -9 : a.ev;
+      const evB = b.ev == null ? -9 : b.ev;
+      return evB - evA || b.hit - a.hit;
+    });
+    const counts = {};
+    const picks = [];
+    for (let i = 0; i < pool.length && picks.length < 12; i++) {
+      const key = parlayPlayerKey(pool[i].name);
+      counts[key] = (counts[key] || 0) + 1;
+      if (counts[key] <= 2) picks.push(pool[i]);
+    }
+    const autos = { 2: [], 3: [], 4: [] };
+    [2, 3, 4].forEach(function (k) {
+      if (picks.length < k) return;
+      const ranked = [];
+      combinations(picks, k).forEach(function (combo) {
+        if (comboIllegal(combo)) return;
+        const hit = jointParlayRate(combo, weights, n);
+        if (hit <= 0) return;
+        const booked = combinedParlayPrice(combo);
+        if (booked.price == null) return;
+        const ev = parlayEv(hit, booked.price, 0);
+        ranked.push({
+          ids: combo.map(function (leg) { return leg.id; }),
+          labels: combo.map(function (leg) { return parlayLabel(leg); }),
+          names: combo.map(function (leg) { return leg.name; }),
+          hit: hit,
+          fair: parlayAmerican(hit > 0 ? 1 / hit : null),
+          price: booked.price,
+          priceSource: booked.source,
+          ev: ev,
+          smallStake: combo.some(function (leg) { return leg.smallStake; })
+        });
+      });
+      ranked.sort(function (a, b) { return (b.ev || -9) - (a.ev || -9) || b.hit - a.hit; });
+      autos[k] = ranked.slice(0, 3);
+    });
+    return autos;
+  }
+
+  function parlayLabel(leg) {
+    const market = STAT_MARKET[leg.stat] || leg.stat;
+    if (leg.stat === "anytime_td") return leg.name + " anytime TD";
+    if (leg.alt) return leg.name + " " + Math.round(+leg.line + 0.5) + "+ " + market;
+    const side = leg.side === "under" ? "U" : "O";
+    return leg.name + " " + side + leg.line + " " + market;
+  }
+
+  const STAT_MARKET = {
+    pass_yds: "pass yds", pass_td: "pass TDs", completions: "completions", pass_att: "pass att",
+    rush_yds: "rush yds", rush_att: "carries", rush_td: "rush TDs",
+    receptions: "rec", rec_yds: "rec yds", rec_td: "rec TDs",
+    anytime_td: "anytime TD", rush_rec_yds: "rush+rec yds"
+  };
+
+  function buildParlayBoard(sides, trials, weights, markets) {
+    const legs = [];
+    (markets || []).forEach(function (market) {
+      const player = findBoxedPlayer(sides, market);
+      const hits = scoreLegHits(player, market, trials);
+      const rates = rateFromHits(hits, weights, trials);
+      const ev = market.price != null ? parlayEv(rates.hit, market.price, rates.push) : null;
+      const fair = parlayAmerican(rates.hit > 0 ? (1 - rates.push) / rates.hit : null);
+      const smallStake = market.stat === "anytime_td" && market.price != null && market.price >= 150;
+      legs.push({
+        id: market.id,
+        name: market.name,
+        team: market.team || (player && player.team) || "",
+        pos: market.pos || (player && player.pos) || "",
+        stat: market.stat,
+        market: STAT_MARKET[market.stat] || market.stat,
+        line: market.line,
+        side: market.side,
+        book: market.book || null,
+        price: market.price != null ? market.price : null,
+        alt: !!market.alt,
+        smallStake: smallStake,
+        hit: rates.hit,
+        push: rates.push,
+        modelHit: null,
+        fair: fair,
+        ev: ev,
+        hits: hits,
+        missing: !player
+      });
+    });
+    return {
+      n: trials,
+      weights: weights || null,
+      legs: legs,
+      autos: autoParlays(legs, weights, trials)
+    };
+  }
+
+  function attachModelHits(scenarioBoard, modelBoard) {
+    if (!scenarioBoard || !modelBoard) return scenarioBoard;
+    const map = {};
+    (modelBoard.legs || []).forEach(function (leg) { map[leg.id] = leg.hit; });
+    (scenarioBoard.legs || []).forEach(function (leg) {
+      if (map[leg.id] != null) leg.modelHit = map[leg.id];
+    });
+    return scenarioBoard;
+  }
+
+  function rebuildAutos(board) {
+    if (!board) return board;
+    board.autos = autoParlays(board.legs || [], board.weights, board.n);
+    return board;
+  }
+
+  return { simulateMatchup: simulateMatchup, inspectMatchup: inspectMatchup, mulberry32: mulberry32, successFactor: successFactor, successYardsMonotonic: successYardsMonotonic, buildParlayBoard: buildParlayBoard, jointParlayRate: jointParlayRate, legsContradict: legsContradict, autoParlays: autoParlays, attachModelHits: attachModelHits, rebuildAutos: rebuildAutos, parlayLabel: parlayLabel, parlayAmerican: parlayAmerican, parlayEv: parlayEv };
 });

@@ -758,3 +758,49 @@ nav button span { font-size: 8px; }
 .ts-card .game-log td:nth-child(2), .ts-card .game-log th:nth-child(2) { text-align: left; }
 .ts-card .game-log tr.win td:nth-child(4) { color: #6EE7B7; font-weight: 800; }
 .ts-card .game-log tr.loss td:nth-child(4) { color: #FCA5A5; font-weight: 800; }
+
+.scenario-parlay { margin: 0 0 16px; padding: 14px; }
+.scenario-parlay h2 { margin: 0 0 6px; font-family: "Space Grotesk", sans-serif; font-size: 18px; }
+.scenario-parlay .hint { color: var(--muted); font-size: 12px; margin: 6px 0 10px; }
+.scenario-parlay .parlay-custom {
+  margin: 0 0 14px; padding: 10px 12px; border-radius: 12px;
+  background: rgba(0,0,0,0.22); border: 1px solid rgba(110,231,183,0.25);
+}
+.scenario-parlay .parlay-legs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.scenario-parlay .parlay-chip, .scenario-parlay .parlay-clear {
+  border: 0; border-radius: 999px; padding: 6px 10px; cursor: pointer;
+  font-size: 12px; font-weight: 700; background: rgba(255,255,255,0.08); color: inherit;
+}
+.scenario-parlay .parlay-chip.on { background: rgba(52,211,153,0.22); color: #6EE7B7; }
+.scenario-parlay .parlay-joint { margin: 4px 0 8px; font-size: 13px; }
+.scenario-parlay .parlay-auto { margin: 0 0 12px; }
+.scenario-parlay .parlay-auto strong { display: block; margin: 0 0 6px; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.scenario-parlay .parlay-auto-row {
+  display: block; width: 100%; text-align: left; margin: 0 0 6px; padding: 8px 10px;
+  border: 0; border-radius: 10px; cursor: pointer; color: inherit;
+  background: rgba(0,0,0,0.22);
+}
+.scenario-parlay .parlay-auto-row .legs { display: block; font-weight: 700; font-size: 13px; }
+.scenario-parlay .parlay-auto-row .odds { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
+.scenario-parlay .parlay-auto-row em.up { color: #34D399; font-style: normal; font-weight: 800; }
+.scenario-parlay .parlay-auto-row em.down { color: #FB7185; font-style: normal; font-weight: 800; }
+.scenario-parlay .parlay-table-wrap { overflow: auto; -webkit-overflow-scrolling: touch; margin-top: 8px; border-radius: 10px; background: rgba(0,0,0,0.22); }
+.scenario-parlay .parlay-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 640px; font-family: "JetBrains Mono", monospace; }
+.scenario-parlay .parlay-table th, .scenario-parlay .parlay-table td { padding: 6px 8px; text-align: right; white-space: nowrap; }
+.scenario-parlay .parlay-table th { color: var(--muted); font-size: 10px; letter-spacing: 0.04em; position: sticky; top: 0; background: rgba(8,10,18,0.94); }
+.scenario-parlay .parlay-table th:nth-child(2), .scenario-parlay .parlay-table td:nth-child(2),
+.scenario-parlay .parlay-table th:nth-child(3), .scenario-parlay .parlay-table td:nth-child(3) { text-align: left; }
+.scenario-parlay .parlay-table tr { cursor: pointer; }
+.scenario-parlay .parlay-table tr.picked td { background: rgba(52,211,153,0.12); }
+.scenario-parlay .parlay-table tr.under td:nth-child(3) { color: #FCD34D; }
+.scenario-parlay .parlay-table td.up { color: #34D399; font-weight: 800; }
+.scenario-parlay .parlay-table td.down { color: #FB7185; }
+.scenario-parlay .parlay-table td.check { text-align: center; color: #6EE7B7; font-weight: 800; width: 22px; }
+.under-tag, .stake-tag, .alt-tag {
+  display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px;
+  font-size: 9px; letter-spacing: 0.06em; font-weight: 800; text-transform: uppercase;
+  vertical-align: middle;
+}
+.under-tag { background: rgba(252,211,77,0.18); color: #FCD34D; }
+.stake-tag { background: rgba(251,113,133,0.18); color: #FDA4AF; }
+.alt-tag { background: rgba(147,197,253,0.16); color: #93C5FD; }

@@ -3236,20 +3236,29 @@ function renderMatch(app) {
 }
 
 function injuryImpactPanel(game) {
-  if (typeof KongSim === "undefined" || typeof KongSim.injuryImpact !== "function" || !game || !game.engine) return null;
+  if (typeof KongSim === "undefined" || !game || !game.engine) return null;
   let lines = [];
+  let unitLines = [];
   try {
-    const away = KongSim.injuryImpact(game.engine.away, game.engine.home) || {};
-    const home = KongSim.injuryImpact(game.engine.home, game.engine.away) || {};
-    lines = (away.lines || []).concat(home.lines || []);
+    if (typeof KongSim.injuryImpact === "function") {
+      const away = KongSim.injuryImpact(game.engine.away, game.engine.home) || {};
+      const home = KongSim.injuryImpact(game.engine.home, game.engine.away) || {};
+      lines = (away.lines || []).concat(home.lines || []);
+    }
+    if (typeof KongSim.unitImpact === "function") {
+      const league = game.engine.league || {};
+      const awayU = KongSim.unitImpact(game.engine.away, game.engine.home, league) || {};
+      const homeU = KongSim.unitImpact(game.engine.home, game.engine.away, league) || {};
+      unitLines = (awayU.lines || []).concat(homeU.lines || []);
+    }
   } catch (err) {
-    return null;
+    if (!lines.length && !unitLines.length) return null;
   }
-  if (!lines.length) return null;
+  if (!lines.length && !unitLines.length) return null;
   const card = document.createElement("article");
   card.className = "injury-impact";
   const title = document.createElement("h3");
-  title.textContent = "Injury impact";
+  title.textContent = unitLines.length ? "Injury & unit edges" : "Injury impact";
   card.append(title);
   const list = document.createElement("ul");
   lines.forEach(function (line) {
@@ -3258,6 +3267,19 @@ function injuryImpactPanel(game) {
     list.append(li);
   });
   card.append(list);
+  if (unitLines.length) {
+    const sub = document.createElement("h4");
+    sub.className = "unit-edges-label";
+    sub.textContent = "Pass rush / Coverage / WR efficiency";
+    card.append(sub);
+    const unitList = document.createElement("ul");
+    unitLines.forEach(function (line) {
+      const li = document.createElement("li");
+      li.textContent = line;
+      unitList.append(li);
+    });
+    card.append(unitList);
+  }
   return card;
 }
 

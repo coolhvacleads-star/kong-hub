@@ -818,3 +818,12 @@ nav button span { font-size: 8px; }
 .under-tag { background: rgba(252,211,77,0.18); color: #FCD34D; }
 .stake-tag { background: rgba(251,113,133,0.18); color: #FDA4AF; }
 .alt-tag { background: rgba(147,197,253,0.16); color: #93C5FD; }
+
+.injury-impact h4.unit-edges-label {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #94A3B8;
+  font-weight: 700;
+}

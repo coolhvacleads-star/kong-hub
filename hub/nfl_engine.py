@@ -748,6 +748,13 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
     rushers = [player for player in live if player["_carry"] > 0]
     inj = injury_impact(side, opp)
     sack = apply_injury_impact(live, qb, inj, sack)
+    unit = {"lines": []}
+    try:
+        from hub.nfl_unit_rates import apply_unit_impact, unit_impact
+        unit = unit_impact(side, opp, league)
+        sack = apply_unit_impact(live, qb, unit, sack, league=league)
+    except Exception:
+        unit = {"lines": []}
     return {
         "players": live,
         "qb": qb,
@@ -761,6 +768,7 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
         "p_fg": p_fg,
         "league_catch": league_catch,
         "injury_impact": inj,
+        "unit_impact": unit,
     }
 
 

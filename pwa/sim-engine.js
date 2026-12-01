@@ -756,6 +756,13 @@
     const aimed = live.filter(function (player) { return player.pos !== "QB" && player._weight > 0; });
     const inj = injuryImpact(side, opp);
     sack = applyInjuryImpact(live, activeQb, inj, sack);
+    let unit = { lines: [] };
+    try {
+      unit = unitImpact(side, opp, league);
+      sack = applyUnitImpact(live, activeQb, unit, sack, league);
+    } catch (err) {
+      unit = { lines: [] };
+    }
     return {
       players: live,
       qb: activeQb,
@@ -771,6 +778,7 @@
       implied: implied,
       favored: favored,
       injury_impact: inj,
+      unit_impact: unit,
     };
   }
 
@@ -1706,6 +1714,341 @@
       }
     });
     return sack * (inj.sack || 1);
+  }
+
+  function unitNameKey(name) {
+    return String(name || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\b(jr|sr|ii|iii|iv|v)\b/g, "").replace(/\s+/g, " ").trim();
+  }
+
+  const LEFT_EDGE = { LEDG: 1, LDE: 1, LOLB: 1, LE: 1, WLB: 1 };
+  const RIGHT_EDGE = { REDG: 1, RDE: 1, ROLB: 1, RE: 1, SLB: 1 };
+  const INT_POS = { DT: 1, NT: 1, IDL: 1, LDT: 1, RDT: 1, DI: 1, NG: 1 };
+  const LB_POS = { LB: 1, ILB: 1, OLB: 1, MLB: 1, WILL: 1, MIKE: 1, SAM: 1, WLB: 1, SLB: 1, LOLB: 1, ROLB: 1 };
+  const S_POS = { S: 1, SS: 1, FS: 1, SAF: 1, SAFETY: 1 };
+  const CB_POS = { CB: 1, DB: 1, NB: 1, NCB: 1 };
+  const UNIT_CAP = 0.12;
+  const BLITZ_CAP = 0.06;
+
+  function unitPos(row) {
+    return String((row && (row.pos || row.position)) || "").toUpperCase().replace(/[-\s]/g, "");
+  }
+
+  function unitGroup(row) {
+    return String((row && (row.group || row.group_name)) || "").toLowerCase();
+  }
+
+  function unitRole(row) {
+    const pos = unitPos(row);
+    const group = unitGroup(row);
+    if (S_POS[pos] || group === "s") return "S";
+    if (CB_POS[pos] || group === "cb") return "CB";
+    if (LEFT_EDGE[pos] || RIGHT_EDGE[pos] || group === "edge" || pos === "DE" || pos === "EDGE") return "EDGE";
+    if (INT_POS[pos] || group === "interior") return "INT";
+    if (LB_POS[pos] || group === "lb") return "LB";
+    if (pos === "LT") return "LT";
+    if (pos === "RT") return "RT";
+    if (pos === "LG") return "LG";
+    if (pos === "RG") return "RG";
+    if (pos === "C") return "C";
+    if (pos === "OT" || pos === "T") return "T";
+    if (pos === "G" || pos === "OG" || pos === "IOL") return "G";
+    if (pos === "QB") return "QB";
+    if (pos === "RB" || pos === "FB") return "RB";
+    if (pos === "WR") return "WR";
+    if (pos === "TE") return "TE";
+    return null;
+  }
+
+  function edgeSide(row) {
+    if (row && (row.edge_side === "L" || row.edge_side === "R")) return row.edge_side;
+    const pos = unitPos(row);
+    if (LEFT_EDGE[pos]) return "L";
+    if (RIGHT_EDGE[pos]) return "R";
+    return null;
+  }
+
+  function unitBlob(row) {
+    return row && row.unit && typeof row.unit === "object" ? row.unit : {};
+  }
+
+  function vsLeague(value, league, scale) {
+    if (value == null || league == null || !scale) return 0;
+    return clamp((+value - +league) / +scale, -1, 1);
+  }
+
+  function collectUnitPeople(side) {
+    const best = {};
+    ["players", "ol", "dl", "cb", "lb", "s", "roster"].forEach(function (key) {
+      (side && side[key] || []).forEach(function (row) {
+        if (!row) return;
+        const id = unitNameKey(row.name);
+        if (!id) return;
+        const role = unitRole(row);
+        const score = (unitBlob(row) && Object.keys(unitBlob(row)).length ? 2 : 0) + (role && "EDGE INT LT RT LG RG C S CB LB".indexOf(role) >= 0 ? 2 : role ? 1 : 0) + (edgeSide(row) ? 1 : 0);
+        const prev = best[id];
+        let prevScore = -1;
+        if (prev) {
+          const prevRole = unitRole(prev);
+          prevScore = (unitBlob(prev) && Object.keys(unitBlob(prev)).length ? 2 : 0) + (prevRole && "EDGE INT LT RT LG RG C S CB LB".indexOf(prevRole) >= 0 ? 2 : prevRole ? 1 : 0);
+        }
+        if (!prev || score > prevScore) {
+          const item = Object.assign({}, row);
+          item._role = role;
+          best[id] = item;
+        } else {
+          if (unitBlob(row) && Object.keys(unitBlob(row)).length && !Object.keys(unitBlob(prev)).length) prev.unit = row.unit;
+          if (edgeSide(row) && !edgeSide(prev)) prev.edge_side = row.edge_side;
+        }
+      });
+    });
+    const buckets = {};
+    Object.keys(best).forEach(function (id) {
+      const item = best[id];
+      if (!item._role) return;
+      (buckets[item._role] = buckets[item._role] || []).push(item);
+    });
+    return buckets;
+  }
+
+  function rushScore(row, league) {
+    const unit = unitBlob(row);
+    if (unit.splash_pg == null && unit.press_pg == null) return null;
+    return 0.6 * vsLeague(unit.splash_pg, league.splash_pg, 2) + 0.4 * vsLeague(unit.press_pg, league.press_pg, 1.6);
+  }
+
+  function olScore(row, teamOl, league) {
+    const unit = unitBlob(row);
+    const press = unit.press_allow != null ? unit.press_allow : (teamOl || {}).press_allow;
+    const sack = unit.sack_allow != null ? unit.sack_allow : (teamOl || {}).sack_allow;
+    const parts = [];
+    if (press != null && league.press_allow != null) parts.push(-vsLeague(press, league.press_allow, 0.08));
+    if (sack != null && league.sack_allow != null) parts.push(-vsLeague(sack, league.sack_allow, 0.03));
+    if (!parts.length) return 0;
+    return parts.reduce(function (a, b) { return a + b; }, 0) / parts.length;
+  }
+
+  function bestActive(rows) {
+    const live = (rows || []).filter(function (row) { return !isOut(row); });
+    if (!live.length) return null;
+    live.sort(function (a, b) {
+      const da = a.depth == null ? 99 : +a.depth;
+      const db = b.depth == null ? 99 : +b.depth;
+      return da - db;
+    });
+    return live[0];
+  }
+
+  function lastName(row) {
+    const parts = String((row && row.name) || "").replace(/\./g, " ").split(" ").filter(function (part) {
+      return part && !/^(jr|sr|ii|iii|iv|v)$/i.test(part);
+    });
+    return parts.length ? parts[parts.length - 1] : "";
+  }
+
+  function unitImpact(side, opp, leagueBlob) {
+    const empty = { sack: 1, comp: 1, ypa: 1, int: 1, ypt: 1, expl: 1, td: 1, hot_tgt: 1, hot_catch: 1, lines: [], blitz: [] };
+    try {
+      let league = (leagueBlob && leagueBlob.unit) || (side && side._league && side._league.unit) || leagueBlob || {};
+      if (league.unit && league.unit.press_pg != null) league = league.unit;
+      const off = collectUnitPeople(side || {});
+      const defn = collectUnitPeople(opp || {});
+      const teamOl = (side && side.unit_ol) || {};
+      const oppName = (opp && opp.team) || "Opp";
+      const ownName = (side && side.team) || "Off";
+      const lines = [];
+
+      function matchup(rushers, olRow) {
+        const scores = [];
+        const names = [];
+        (rushers || []).forEach(function (row) {
+          if (isOut(row)) return;
+          const rush = rushScore(row, league);
+          if (rush == null) return;
+          const prot = olScore(olRow, teamOl, league);
+          scores.push(clamp(rush - 0.65 * prot, -1, 1));
+          names.push(row);
+        });
+        if (!scores.length) return { score: 0, names: [] };
+        return { score: scores.slice(0, 2).reduce(function (a, b) { return a + b; }, 0) / Math.min(2, scores.length), names: names.slice(0, 2) };
+      }
+
+      const leftEdges = (defn.EDGE || []).filter(function (row) { return edgeSide(row) === "L"; });
+      const rightEdges = (defn.EDGE || []).filter(function (row) { return edgeSide(row) === "R"; });
+      const unknownEdges = (defn.EDGE || []).filter(function (row) { return edgeSide(row) !== "L" && edgeSide(row) !== "R"; });
+      const lt = bestActive((off.LT || []).concat(off.T || []));
+      let rtPool = off.RT || [];
+      if (!rtPool.length && (off.T || []).length) rtPool = (off.T || []).filter(function (row) { return row !== lt; });
+      const rt = bestActive(rtPool.length ? rtPool : (off.T || []));
+      const left = matchup(leftEdges, rt);
+      const right = matchup(rightEdges, lt);
+      let unk = { score: 0, names: [] };
+      if (unknownEdges.length) {
+        const a = matchup(unknownEdges, lt);
+        const b = matchup(unknownEdges, rt);
+        unk = { score: (a.score + b.score) / 2, names: unknownEdges.slice(0, 2) };
+      }
+      const edgeVals = [];
+      if (left.names.length) edgeVals.push(left.score);
+      if (right.names.length) edgeVals.push(right.score);
+      if (unk.names.length) edgeVals.push(unk.score);
+      const edge = edgeVals.length ? edgeVals.reduce(function (a, b) { return a + b; }, 0) / edgeVals.length : 0;
+      const guards = (off.LG || []).concat(off.RG || [], off.G || [], off.C || []).filter(function (row) { return !isOut(row); });
+      const center = bestActive(off.C || []);
+      const interior = (defn.INT || []).filter(function (row) { return !isOut(row); });
+      const inside = matchup(interior, center || guards[0] || null);
+      const trench = clamp(0.65 * edge + 0.35 * inside.score, -1, 1);
+      const sackPts = clamp(trench * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
+      const compPts = clamp(-trench * 0.7 * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
+      const ypaPts = clamp(-trench * 0.8 * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
+      const intPts = clamp(trench * 0.5 * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
+      function namesOf(rows) { return (rows || []).slice(0, 2).map(lastName).filter(Boolean).join(", "); }
+      if (left.names.length && Math.abs(left.score) >= 0.12) lines.push(oppName + " LDE/LOLB " + namesOf(left.names) + " vs " + ownName + " RT: sack " + pctSigned(left.score * UNIT_CAP));
+      if (right.names.length && Math.abs(right.score) >= 0.12) lines.push(oppName + " RDE/ROLB " + namesOf(right.names) + " vs " + ownName + " LT: sack " + pctSigned(right.score * UNIT_CAP));
+      if (unk.names.length && Math.abs(unk.score) >= 0.12 && !left.names.length && !right.names.length) lines.push(oppName + " edge " + namesOf(unk.names) + " vs " + ownName + " tackles: sack " + pctSigned(unk.score * UNIT_CAP));
+      if (inside.names.length && Math.abs(inside.score) >= 0.12) lines.push(oppName + " interior " + namesOf(inside.names) + " vs " + ownName + " G/C: sack " + pctSigned(inside.score * UNIT_CAP));
+
+      function covScore(row) {
+        const unit = unitBlob(row);
+        if (unit.cov_tgt == null || +unit.cov_tgt < 8) return null;
+        const ypt = -vsLeague(unit.cov_ypt, league.cov_ypt, 2.4);
+        const rating = -vsLeague(unit.cov_rating, league.cov_rating, 25);
+        if (unit.cov_ypt == null && unit.cov_rating == null) return null;
+        return 0.55 * (unit.cov_ypt != null ? ypt : rating) + 0.45 * (unit.cov_rating != null ? rating : ypt);
+      }
+      function covAvg(role) {
+        const scored = (defn[role] || []).filter(function (row) { return !isOut(row) && covScore(row) != null; })
+          .sort(function (a, b) { return (a.depth == null ? 99 : +a.depth) - (b.depth == null ? 99 : +b.depth); })
+          .slice(0, 2)
+          .map(function (row) { return [row, covScore(row)]; });
+        if (!scored.length) return { score: 0, names: [] };
+        return { score: scored.reduce(function (a, b) { return a + b[1]; }, 0) / scored.length, names: scored.map(function (x) { return x[0]; }) };
+      }
+      const saf = covAvg("S");
+      const cb = covAvg("CB");
+      const lbCov = covAvg("LB");
+      const cover = clamp(0.4 * saf.score + 0.4 * cb.score + 0.2 * lbCov.score, -1, 1);
+      const yptPts = clamp(-cover * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
+      const explPts = clamp(-cover * 0.8 * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
+      const tdPts = clamp(-cover * 0.9 * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
+      if (saf.names.length && Math.abs(saf.score) >= 0.12) lines.push(oppName + " S " + namesOf(saf.names) + " coverage: WR/TE YPT " + pctSigned(-saf.score * UNIT_CAP));
+      if (cb.names.length && Math.abs(cb.score) >= 0.12) lines.push(oppName + " CB " + namesOf(cb.names) + " coverage: WR/TE YPT " + pctSigned(-cb.score * UNIT_CAP));
+      if (lbCov.names.length && Math.abs(lbCov.score) >= 0.15) lines.push(oppName + " LB " + namesOf(lbCov.names) + " coverage: WR/TE YPT " + pctSigned(-lbCov.score * UNIT_CAP));
+
+      ((side && side.players) || []).forEach(function (row) {
+        if (isOut(row)) return;
+        const unit = unitBlob(row);
+        const pos = unitPos(row);
+        if ((pos === "WR" || pos === "TE") && (unit.tgt_n || 0) >= 25) {
+          const z = 0.55 * vsLeague(unit.tgt_epa, league.tgt_epa, 0.35) + 0.45 * vsLeague(unit.tgt_sr, league.tgt_sr, 0.12);
+          if (Math.abs(z) >= 0.18) {
+            const epa = unit.tgt_epa == null ? "—" : (unit.tgt_epa >= 0 ? "+" : "") + Number(unit.tgt_epa).toFixed(2);
+            const sr = unit.tgt_sr == null ? "—" : Math.round(unit.tgt_sr * 100) + "%";
+            lines.push(ownName + " " + row.name + ": " + epa + " EPA/tgt, " + sr + " success · catch " + pctSigned(z * 0.08));
+          }
+        }
+        if (pos === "QB" && (unit.qb_n || 0) >= 80) {
+          const z = 0.4 * vsLeague(unit.qb_epa, league.qb_epa, 0.16) + 0.3 * vsLeague(unit.qb_sr, league.qb_sr, 0.08) + 0.3 * vsLeague(unit.qb_cpoe, league.qb_cpoe, 3.5);
+          if (Math.abs(z) >= 0.18) lines.push(ownName + " " + row.name + ": " + (unit.qb_cpoe >= 0 ? "+" : "") + Number(unit.qb_cpoe || 0).toFixed(1) + " CPOE · pass " + pctSigned(z * UNIT_CAP));
+        }
+        if (pos === "RB" && (unit.rush_n || 0) >= 40) {
+          const z = 0.6 * vsLeague(unit.rush_epa, league.rush_epa, 0.12) + 0.4 * vsLeague(unit.rush_sr, league.rush_sr, 0.08);
+          if (Math.abs(z) >= 0.18) lines.push(ownName + " " + row.name + ": rush EPA " + (unit.rush_epa >= 0 ? "+" : "") + Number(unit.rush_epa || 0).toFixed(2) + " · YPC " + pctSigned(z * UNIT_CAP));
+        }
+      });
+
+      const blitzRows = [];
+      (defn.LB || []).forEach(function (row) {
+        if (isOut(row) || unitRole(row) === "S" || S_POS[unitPos(row)]) return;
+        const unit = unitBlob(row);
+        if (unit.blitz_rate == null) return;
+        blitzRows.push({ row: row, rate: +unit.blitz_rate, pg: unit.blitz_pg });
+      });
+      blitzRows.sort(function (a, b) { return b.rate - a.rate; });
+      const teamBlitz = blitzRows.length ? blitzRows.reduce(function (a, b) { return a + b.rate; }, 0) / blitzRows.length : null;
+      const blitzZ = teamBlitz == null ? 0 : vsLeague(teamBlitz, league.blitz_rate, 0.12);
+      const blitzPts = clamp(blitzZ * BLITZ_CAP, -BLITZ_CAP, BLITZ_CAP);
+      if (blitzRows.length && teamBlitz != null) {
+        const who = blitzRows.slice(0, 3).map(function (item) {
+          return lastName(item.row) + " " + Math.round(item.rate * 100) + "%" + (item.pg != null ? " (" + Number(item.pg).toFixed(1) + "/g)" : "");
+        }).join(", ");
+        lines.push(oppName + " LB blitz " + Math.round(teamBlitz * 100) + "% (" + who + ") · sack " + pctSigned(blitzPts) + ", RB/TE hot routes " + pctSigned(blitzPts));
+      }
+
+      return {
+        sack: 1 + sackPts + blitzPts,
+        comp: 1 + compPts,
+        ypa: 1 + ypaPts - 0.5 * blitzPts,
+        int: 1 + intPts,
+        ypt: 1 + yptPts,
+        expl: 1 + explPts,
+        td: 1 + tdPts,
+        hot_tgt: 1 + blitzPts,
+        hot_catch: 1 + blitzPts,
+        lines: lines,
+        blitz: blitzRows.map(function (item) { return { name: item.row.name, rate: item.rate, pg: item.pg }; })
+      };
+    } catch (err) {
+      return empty;
+    }
+  }
+
+  function pctSigned(value) {
+    const n = Math.round((value || 0) * 100);
+    return (n >= 0 ? "+" : "") + n + "%";
+  }
+
+  function applyUnitImpact(live, qb, impact, sack, leagueBlob) {
+    if (!impact) return sack;
+    const league = (leagueBlob && leagueBlob.unit) || leagueBlob || {};
+    if (qb) {
+      const unit = unitBlob(qb);
+      let skill = 0;
+      if ((unit.qb_n || 0) >= 80) {
+        skill = clamp((0.4 * vsLeague(unit.qb_epa, league.qb_epa, 0.16) + 0.3 * vsLeague(unit.qb_sr, league.qb_sr, 0.08) + 0.3 * vsLeague(unit.qb_cpoe, league.qb_cpoe, 3.5)) * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
+      }
+      let pts = 0;
+      if (unit.qb_press_to_sack != null && league.qb_press_to_sack != null) {
+        pts = clamp(vsLeague(unit.qb_press_to_sack, league.qb_press_to_sack, 0.15) * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
+      }
+      if (qb._ypa_abs) qb._ypa_abs = clamp(+qb._ypa_abs * impact.ypa * (1 + skill), 5.2, 8);
+      if (qb._comp) qb._comp = clamp(+qb._comp * impact.comp * (1 + 0.8 * skill), 0.54, 0.72);
+      if (qb._int) qb._int = clamp(+qb._int * impact.int, 0.012, 0.05);
+      if (qb._cal_pyd != null) qb._cal_pyd = +qb._cal_pyd * impact.ypa * (1 + skill);
+      sack = sack * impact.sack * (1 + 0.6 * pts);
+    }
+    (live || []).forEach(function (player) {
+      const pos = String(player.pos || "").toUpperCase();
+      const unit = unitBlob(player);
+      if (pos === "WR" || pos === "TE") {
+        let z = 0;
+        if ((unit.tgt_n || 0) >= 25) {
+          z = clamp((0.55 * vsLeague(unit.tgt_epa, league.tgt_epa, 0.35) + 0.45 * vsLeague(unit.tgt_sr, league.tgt_sr, 0.12)) * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
+        }
+        if (player._ypr) player._ypr = clamp(+player._ypr * impact.ypt * impact.expl * (1 + z), 7.5, 16);
+        if (player._open) player._open = clamp(+player._open * (1 + 0.6 * z), 0.8, 1.28);
+        if (player.catch) player.catch = clamp(+player.catch * (1 + 0.7 * z), 0.55, 0.82);
+        if (player._cal_yds != null) player._cal_yds = +player._cal_yds * impact.ypt * (1 + z);
+        if (player._td_boost) player._td_boost = clamp(+player._td_boost * impact.td * (1 + 0.8 * z), 0.6, 1.8);
+        if (player._weight && z) player._weight = +player._weight * (1 + 0.35 * z);
+        if (pos === "TE" && player._weight) {
+          player._weight = +player._weight * (impact.hot_tgt || 1);
+          if (player.catch) player.catch = clamp(+player.catch * (impact.hot_catch || 1), 0.55, 0.85);
+        }
+      }
+      if (pos === "RB") {
+        let z = 0;
+        if ((unit.rush_n || 0) >= 40) {
+          z = clamp((0.6 * vsLeague(unit.rush_epa, league.rush_epa, 0.12) + 0.4 * vsLeague(unit.rush_sr, league.rush_sr, 0.08)) * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
+        }
+        let rec = 0;
+        if ((unit.tgt_n || 0) >= 15) rec = clamp(vsLeague(unit.tgt_epa, league.tgt_epa, 0.3) * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
+        if (player._ypc) player._ypc = clamp(+player._ypc * (1 + z), 2.4, 6.8);
+        if (player._ypr && rec) player._ypr = clamp(+player._ypr * (1 + rec), 5, 14);
+        if (player._weight) player._weight = +player._weight * (impact.hot_tgt || 1);
+        if (player.catch) player.catch = clamp(+player.catch * (impact.hot_catch || 1), 0.55, 0.88);
+      }
+    });
+    return sack;
   }
 
   function qbCoverage(qb, opp, league) {
@@ -3202,5 +3545,5 @@
     return board;
   }
 
-  return { simulateMatchup: simulateMatchup, inspectMatchup: inspectMatchup, mulberry32: mulberry32, successFactor: successFactor, successYardsMonotonic: successYardsMonotonic, injuryImpact: injuryImpact, buildParlayBoard: buildParlayBoard, jointParlayRate: jointParlayRate, legsContradict: legsContradict, autoParlays: autoParlays, attachModelHits: attachModelHits, rebuildAutos: rebuildAutos, parlayLabel: parlayLabel, parlayAmerican: parlayAmerican, parlayEv: parlayEv };
+  return { simulateMatchup: simulateMatchup, inspectMatchup: inspectMatchup, mulberry32: mulberry32, successFactor: successFactor, successYardsMonotonic: successYardsMonotonic, injuryImpact: injuryImpact, unitImpact: unitImpact, buildParlayBoard: buildParlayBoard, jointParlayRate: jointParlayRate, legsContradict: legsContradict, autoParlays: autoParlays, attachModelHits: attachModelHits, rebuildAutos: rebuildAutos, parlayLabel: parlayLabel, parlayAmerican: parlayAmerican, parlayEv: parlayEv };
 });

@@ -237,25 +237,98 @@ def run_week(conn, data_dir, *, season: int, week: int, n_sims: int = N_SIMS) ->
 
 
 def current_week(conn, season: int = 2026) -> int | None:
-    """ESPN's regular-season calendar first. It opens the next week Tuesday morning CT."""
+    """ESPN's regular-season calendar first, then roll forward once that week is final.
+
+    ESPN's 2026 calendar windows run Wednesday 2:00 AM CT to Wednesday, so a
+    Tuesday-morning publish would still see last week if we trusted the calendar
+    alone. After every game in the live week is final (Monday Night included),
+    open the next regular-season week so matchups load on Tuesday morning.
+    """
     try:
         from hub.nfl_calendar import espn_week
         live = espn_week(season)
     except Exception:
         live = None
-    if live is not None:
-        return live
-    row = conn.execute(
-        """
-        SELECT MIN(week) FROM nfl_game_context
-         WHERE season=? AND home_score IS NULL
-        """,
-        (season,),
-    ).fetchone()
-    if row and row[0] is not None:
-        return int(row[0])
-    last = conn.execute("SELECT MAX(week) FROM nfl_game_context WHERE season=?", (season,)).fetchone()
-    return None if last[0] is None else int(last[0])
+    week = live
+    if week is None:
+        try:
+            row = conn.execute(
+                """
+                SELECT MIN(week) FROM nfl_game_context
+                 WHERE season=? AND home_score IS NULL
+                """,
+                (season,),
+            ).fetchone()
+        except Exception:
+            row = None
+        if row and row[0] is not None:
+            week = int(row[0])
+        else:
+            try:
+                last = conn.execute(
+                    "SELECT MAX(week) FROM nfl_game_context WHERE season=?",
+                    (season,),
+                ).fetchone()
+            except Exception:
+                last = None
+            week = None if not last or last[0] is None else int(last[0])
+    if week is None:
+        return None
+    try:
+        if _week_is_complete(conn, season, week):
+            nxt = week + 1
+            if nxt <= 18 and _week_has_games(conn, season, nxt):
+                return nxt
+    except Exception:
+        pass
+    return week
+
+
+def _week_is_complete(conn, season: int, week: int) -> bool:
+    """True when every game in `week` is final. ESPN first, then the local slate."""
+    try:
+        from hub.nfl_calendar import espn_week_scoreboard, events_are_final
+        payload = espn_week_scoreboard(season, week)
+        events = (payload or {}).get("events") or []
+        if events:
+            return events_are_final(events)
+    except Exception:
+        pass
+    try:
+        rows = conn.execute(
+            """
+            SELECT home_score FROM nfl_game_context
+             WHERE season=? AND week=? AND source='nflverse'
+            """,
+            (season, week),
+        ).fetchall()
+        if not rows:
+            return False
+        return all(row[0] is not None for row in rows)
+    except Exception:
+        return False
+
+
+def _week_has_games(conn, season: int, week: int) -> bool:
+    """True when the next slate is already on the ESPN board or in the schedule."""
+    try:
+        from hub.nfl_calendar import espn_week_scoreboard
+        payload = espn_week_scoreboard(season, week)
+        if payload and (payload.get("events") or []):
+            return True
+    except Exception:
+        pass
+    try:
+        row = conn.execute(
+            """
+            SELECT COUNT(*) FROM nfl_game_context
+             WHERE season=? AND week=? AND source='nflverse'
+            """,
+            (season, week),
+        ).fetchone()
+        return bool(row and int(row[0] or 0) > 0)
+    except Exception:
+        return False
 
 
 def simulate_matchup(spec: dict, n: int = N_SIMS, seed: int = 1) -> dict:

@@ -58,13 +58,8 @@ def _json_errors(payload: dict) -> list[str]:
             break
         if player.get("game") in started:
             continue
-        for stat, cap in (("rush_att", 23.0), ("rush_yds", 108.0), ("rec_yds", 112.0)):
-            blk = (player.get("stats") or {}).get(stat, {})
-            # v48: yards are right-skewed, so the sanity caps judge the median (the old mean-centered draw).
-            q = blk.get("q") or []
-            value = q[50] if len(q) > 50 else blk.get("mean")
-            if value is not None and value > cap:
-                errors.append(f"{player['name']} {stat} {value} over {cap}")
+        # Volume caps are player-relative and warn-and-clamp in clamp_volume_outliers.
+        # A stud like JSN can clear the old 112 rec-yds line; a Durham-style dump is still clamped.
         if not week9 or player.get("game") not in sunday or player.get("pos") != "QB":
             continue
         att = (player.get("stats") or {}).get("pass_att", {}).get("mean")

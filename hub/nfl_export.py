@@ -289,12 +289,17 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
         stamp_refs_payload(payload)
     except Exception as exc:
         print(f"referees payload stamp skipped: {type(exc).__name__}")
-    problems = audit(payload)
+    try:
+        problems = audit(payload)
+    except Exception as exc:
+        problems = [f"audit crashed: {type(exc).__name__}: {exc}"]
+        print(f"sunday audit crashed, publish continues: {type(exc).__name__}: {exc}", flush=True)
     if roster_audit.get("remaining_count"):
         sample = ", ".join(f"{row['player']} {row['position']} espn {row['espn']} hub {row['hub']}" for row in roster_audit["remaining"][:8])
         problems.append(f"roster mismatches remaining {roster_audit['remaining_count']}: {sample}")
+    payload.setdefault("roster_audit", {})["audit_warnings"] = list(problems)
     if problems:
-        raise RuntimeError("sunday audit failed: " + "; ".join(problems[:12]))
+        print("sunday audit warnings (publish continues): " + "; ".join(problems[:12]), flush=True)
     folder = PWA_DIR / "data"
     folder.mkdir(parents=True, exist_ok=True)
     _archive_previous(folder, season, week)

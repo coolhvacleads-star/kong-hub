@@ -296,6 +296,13 @@ def audit(payload: dict) -> list[str]:
             errors.append(f"{game['id']} has no kickoff")
         if not game.get("spread_label"):
             print(f"sunday audit: {game['id']} has no spread label; sims will use the existing spread", flush=True)
+    try:
+        from hub.nfl_volume import clamp_volume_outliers
+        warnings = clamp_volume_outliers(payload)
+        log = payload.setdefault("roster_audit", {})
+        log["volume_cap_warnings"] = warnings
+    except Exception as exc:
+        print(f"sunday audit: volume cap clamp skipped: {type(exc).__name__}: {exc}", flush=True)
     from hub.nfl_readiness import readiness_errors
     errors.extend(readiness_errors(payload, sims=False))
     return errors

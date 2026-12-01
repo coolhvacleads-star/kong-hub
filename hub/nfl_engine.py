@@ -248,11 +248,232 @@ def _rush_cut(opp: dict) -> float:
 
 
 def _safety_bump(opp: dict) -> float:
-    """A starting safety who is out softens the coverage the receivers see."""
-    safeties = [player for player in (opp.get("lb") or []) + (opp.get("s") or []) if str(player.get("pos") or "").upper() in {"S", "SS", "FS"}]
-    safeties.sort(key=lambda player: player.get("depth") if player.get("depth") is not None else 99)
-    gone = sum(1 for player in safeties[:2] if _is_out(player))
-    return min(1.04, 1.0 + 0.015 * gone)
+    """Replaced by injury_impact, which uses roster pos and a starter/star weight."""
+    return 1.0
+
+
+def _injury_name_key(name: str) -> str:
+    import re
+    import unicodedata
+    text = unicodedata.normalize("NFKD", str(name or ""))
+    text = "".join(ch for ch in text if not unicodedata.combining(ch)).lower()
+    text = re.sub(r"[^a-z0-9 ]+", " ", text)
+    text = re.sub(r"\b(jr|sr|ii|iii|iv|v)\b", "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _injury_roster_pos(player: dict, side: dict) -> str:
+    pos = str(player.get("pos") or player.get("group") or player.get("group_name") or "").upper()
+    if pos:
+        return pos
+    want = _injury_name_key(player.get("name") or "")
+    for row in side.get("roster") or []:
+        if _injury_name_key(row.get("name") or "") == want:
+            return str(row.get("pos") or row.get("group") or "").upper()
+    return ""
+
+
+def _injury_role(player: dict, side: dict, source: str) -> str:
+    pos = _injury_roster_pos(player, side)
+    if pos in {"S", "SS", "FS", "SAF"}:
+        return "S"
+    if pos in {"CB", "DB", "NB", "NCB"}:
+        return "CB"
+    if pos in {"LT", "LG", "C", "RG", "RT", "OT", "OG", "G", "T", "OL", "IOL"}:
+        return "OL"
+    if pos in {"DE", "DT", "NT", "EDGE", "DL", "IDL", "LE", "RE"}:
+        return "DL"
+    if pos in {"LB", "ILB", "OLB", "MLB"}:
+        return "LB"
+    return {"cb": "CB", "dl": "DL", "ol": "OL", "s": "S", "lb": "LB"}.get(source)
+
+
+def _injury_status_weight(player: dict) -> float:
+    status = str((player or {}).get("status") or "").lower()
+    if (player or {}).get("out") or status in {"out", "ir", "doubtful", "inactive", "suspended"} or "reserve" in status:
+        return 1.0
+    if status in {"q", "questionable", "gtd", "day-to-day"} or "game time" in status:
+        return 0.45
+    return 0.0
+
+
+def _injury_starter_weight(player: dict) -> float:
+    snap = player.get("snap_share")
+    if snap is None:
+        snap = player.get("snap")
+    try:
+        snap = None if snap is None else float(snap)
+    except (TypeError, ValueError):
+        snap = None
+    if snap is not None and snap > 0:
+        return _clamp(snap / 100.0 if snap > 1 else snap, 0.1, 1.0)
+    try:
+        ovr = float(player.get("overall") or 0)
+    except (TypeError, ValueError):
+        ovr = 0.0
+    if ovr >= 88:
+        return 1.0
+    if ovr >= 80:
+        return 0.75
+    if ovr >= 75:
+        return 0.45
+    depth = 9 if player.get("depth") is None else int(player.get("depth") or 9)
+    if depth <= 1:
+        return 0.7
+    if depth == 2:
+        return 0.4
+    return 0.2
+
+
+def _injury_star_boost(player: dict, role: str) -> float:
+    try:
+        ovr = float(player.get("overall") or 0)
+    except (TypeError, ValueError):
+        ovr = 0.0
+    if ovr >= 92:
+        return 1.4
+    if ovr >= 86:
+        return 1.2
+    if role == "S" and ovr >= 88:
+        return 1.35
+    return 1.0
+
+
+def _collect_injury_unit(side: dict) -> list[dict]:
+    rows: list[dict] = []
+    seen: dict[str, dict] = {}
+
+    def add(player: dict, source: str) -> None:
+        if not player or not player.get("name"):
+            return
+        key = _injury_name_key(player["name"])
+        if key in seen:
+            if not seen[key].get("pos") and player.get("pos"):
+                seen[key]["pos"] = player.get("pos")
+            if not seen[key].get("overall") and player.get("overall"):
+                seen[key]["overall"] = player.get("overall")
+            return
+        row = {
+            "name": player["name"],
+            "pos": player.get("pos"),
+            "group": player.get("group") or player.get("group_name"),
+            "status": player.get("status"),
+            "depth": player.get("depth"),
+            "overall": player.get("overall") or 0,
+            "snap": player.get("snap"),
+            "snap_share": player.get("snap_share"),
+            "source": source,
+            "out": player.get("out"),
+        }
+        row["role"] = _injury_role(row, side, source)
+        if not row["role"]:
+            return
+        seen[key] = row
+        rows.append(row)
+
+    for key in ("ol", "dl", "cb", "lb", "s"):
+        for player in side.get(key) or []:
+            add(player, key)
+    for player in side.get("roster") or []:
+        add(player, player.get("group") or "roster")
+    return rows
+
+
+def injury_impact(side: dict, opp: dict) -> dict:
+    empty = {"passEff": 1.0, "passComp": 1.0, "passSuccess": 1.0, "passExpl": 1.0, "rushYpc": 1.0, "sack": 1.0, "lines": [], "absences": []}
+    try:
+        scale = {"CB": 0.025, "S": 0.035, "LB": 0.02, "DL": 0.03, "OL": 0.03}
+
+        def weigh(unit_side: dict, role: str) -> dict:
+            hits = []
+            raw = 0.0
+            for row in _collect_injury_unit(unit_side):
+                if row.get("role") != role:
+                    continue
+                gone = _injury_status_weight(row)
+                if gone <= 0:
+                    continue
+                weight = gone * _injury_starter_weight(row) * _injury_star_boost(row, role)
+                if weight < 0.12:
+                    continue
+                raw += weight
+                try:
+                    ovr = float(row.get("overall") or 0)
+                except (TypeError, ValueError):
+                    ovr = 0.0
+                hits.append({"name": row["name"], "role": role, "weight": weight, "status": row.get("status"), "overall": ovr})
+            hits.sort(key=lambda row: row["weight"], reverse=True)
+            return {"raw": raw, "hits": hits, "pts": raw * scale.get(role, 0.025)}
+
+        cb = weigh(opp, "CB")
+        saf = weigh(opp, "S")
+        lb = weigh(opp, "LB")
+        dl = weigh(opp, "DL")
+        ol = weigh(side, "OL")
+        pass_pts = _clamp(cb["pts"] + saf["pts"], -0.12, 0.12)
+        rush_pts = _clamp(dl["pts"] + lb["pts"] - 0.6 * ol["pts"], -0.12, 0.12)
+        sack_pts = _clamp(ol["pts"] - dl["pts"], -0.12, 0.12)
+
+        def line_for(team: str, label: str, hits: list, text: str) -> str | None:
+            names = [row for row in hits if row["weight"] >= 0.25 or row["overall"] >= 75][:4]
+            if not names:
+                return None
+            import re
+            who = ", ".join(row["role"] + " " + re.sub(r"\s+Jr\.?$", " Jr", row["name"]) for row in names)
+            verb = "Q" if all(str(row.get("status") or "").lower().startswith("q") for row in names) else "out"
+            return f"{team} {label}: {who} {verb}, {text}"
+
+        team = (opp or {}).get("team") or "Opp"
+        own = (side or {}).get("team") or "Offense"
+        lines = []
+        sec_hits = sorted(saf["hits"] + cb["hits"], key=lambda row: row["weight"], reverse=True)
+        if abs(pass_pts) >= 0.015:
+            line = line_for(team, "secondary", sec_hits, f"opp pass eff {pass_pts:+.0%}")
+            if line:
+                lines.append(line)
+        front_hits = sorted(dl["hits"] + lb["hits"], key=lambda row: row["weight"], reverse=True)
+        if abs(rush_pts) >= 0.015 and (dl["raw"] + lb["raw"]) >= 0.4:
+            line = line_for(team, "front seven", front_hits, f"opp rush YPC {rush_pts:+.0%}")
+            if line:
+                lines.append(line)
+        if abs(sack_pts) >= 0.015 and ol["raw"] >= 0.4:
+            line = line_for(own, "OL", ol["hits"], f"sack rate {sack_pts:+.0%}")
+            if line:
+                lines.append(line)
+        return {
+            "passEff": 1.0 + pass_pts,
+            "passComp": 1.0 + 0.4 * pass_pts,
+            "passSuccess": 1.0 + 0.7 * pass_pts,
+            "passExpl": 1.0 + 0.6 * pass_pts,
+            "rushYpc": 1.0 + rush_pts,
+            "sack": 1.0 + sack_pts,
+            "lines": lines,
+            "absences": sec_hits + front_hits + ol["hits"],
+        }
+    except Exception:
+        return empty
+
+
+def apply_injury_impact(live: list, qb: dict | None, inj: dict, sack: float) -> float:
+    if not inj:
+        return sack
+    if qb is not None:
+        if qb.get("_ypa_abs"):
+            qb["_ypa_abs"] = _clamp(float(qb["_ypa_abs"]) * inj["passEff"], 5.2, 8.0)
+        if qb.get("_comp"):
+            qb["_comp"] = _clamp(float(qb["_comp"]) * inj["passComp"], 0.54, 0.72)
+        if qb.get("_cal_pyd") is not None:
+            qb["_cal_pyd"] = float(qb["_cal_pyd"]) * inj["passEff"]
+    for player in live or []:
+        if player.get("_ypc"):
+            player["_ypc"] = _clamp(float(player["_ypc"]) * inj["rushYpc"], 2.4, 6.8)
+        if player.get("_open"):
+            player["_open"] = _clamp(float(player["_open"]) * inj["passSuccess"], 0.8, 1.28)
+        if player.get("_ypr") and player.get("pos") in {"WR", "TE"}:
+            player["_ypr"] = _clamp(float(player["_ypr"]) * inj["passExpl"], 7.5, 16.0)
+        if player.get("_cal_yds") is not None and player.get("pos") in {"WR", "TE"}:
+            player["_cal_yds"] = float(player["_cal_yds"]) * inj["passEff"]
+    return sack * float(inj.get("sack") or 1.0)
 
 
 def _qb_coverage(qb: dict | None, opp: dict, league: dict) -> float:
@@ -509,6 +730,8 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
     _set_touchdowns(live, implied)
     catchers = [player for player in live if player["pos"] != "QB" and player["_weight"] > 0]
     rushers = [player for player in live if player["_carry"] > 0]
+    inj = injury_impact(side, opp)
+    sack = apply_injury_impact(live, qb, inj, sack)
     return {
         "players": live,
         "qb": qb,
@@ -521,6 +744,7 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
         "p_td": p_td,
         "p_fg": p_fg,
         "league_catch": league_catch,
+        "injury_impact": inj,
     }
 
 

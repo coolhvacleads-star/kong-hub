@@ -998,15 +998,16 @@ class Bundle:
                 pr = _mean_present(row.get("power_moves"), row.get("finesse_moves"))
                 run = _mean_present(row.get("block_shedding"), row.get("pursuit"))
                 if pr is not None:
-                    dl.append({"name": row["player_name"], "pr": pr, "run": run, "depth": row.get("depth_rank") or 50, "status": state, "overall": row.get("overall") or 0})
+                    dl.append({"name": row["player_name"], "pos": row.get("position"), "group": group, "pr": pr, "run": run, "depth": row.get("depth_rank") or 50, "status": state, "overall": row.get("overall") or 0})
             elif group == "cb":
                 cov = _mean_present(row.get("man_coverage"), row.get("zone_coverage"), row.get("press"))
                 if cov is not None:
-                    cb.append({"name": row["player_name"], "cov": cov, "depth": row.get("depth_rank") or 50, "status": state, "overall": row.get("overall") or 0})
+                    cb.append({"name": row["player_name"], "pos": row.get("position") or "CB", "group": "cb", "cov": cov, "depth": row.get("depth_rank") or 50, "status": state, "overall": row.get("overall") or 0})
             elif group in {"lb", "s"}:
                 cov = _mean_present(row.get("zone_coverage"), row.get("man_coverage"), row.get("pursuit"))
                 if cov is not None:
-                    lb.append({"name": row["player_name"], "cov": cov, "depth": row.get("depth_rank") or 50, "status": state, "overall": row.get("overall") or 0})
+                    pos = row.get("position") or ("S" if group == "s" else "LB")
+                    lb.append({"name": row["player_name"], "pos": pos, "group": group, "cov": cov, "depth": row.get("depth_rank") or 50, "status": state, "overall": row.get("overall") or 0})
         chart = {self._resolve(name, team): index for index, name in enumerate(ol_chart)}
         if chart:
             for item in ol:

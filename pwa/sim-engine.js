@@ -2091,11 +2091,22 @@
   }
 
   function pctMap(shares) {
-    const out = {};
+    const raw = {};
     Object.keys(shares || {}).forEach(function (name) {
       const n = +shares[name];
-      if (!Number.isFinite(n)) return;
-      out[name] = n > 1 ? n / 100 : n;
+      if (!Number.isFinite(n) || n < 0) return;
+      raw[name] = n;
+    });
+    const vals = Object.keys(raw).map(function (name) { return raw[name]; });
+    if (!vals.length) return {};
+    const max = Math.max.apply(null, vals);
+    const sum = vals.reduce(function (total, value) { return total + value; }, 0);
+    // usagePack and the sliders store 0-100 percents, including 0.6 and 1.0.
+    // Only treat the map as 0-1 fractions when it already looks like a full allocation.
+    const asPercent = !(max <= 1 && sum <= 1.05 && sum >= 0.5);
+    const out = {};
+    Object.keys(raw).forEach(function (name) {
+      out[name] = asPercent ? raw[name] / 100 : raw[name];
     });
     return out;
   }
@@ -2143,9 +2154,25 @@
     const rbs = (side.players || []).filter(function (player) { return player.pos === "RB"; });
     const total = rbs.reduce(function (sum, player) { return sum + (+player._gadget || 0); }, 0);
     if (total <= 0) return false;
+    const base = {};
+    rbs.forEach(function (player) { base[player.name] = +player._gadget || 0; });
+    let listed = 0;
     rbs.forEach(function (player) {
       if (map[player.name] == null) return;
-      const target = total * map[player.name];
+      listed += map[player.name];
+    });
+    const leftover = Math.max(0, 1 - listed);
+    const unlistedBase = rbs.reduce(function (sum, player) {
+      return sum + (map[player.name] == null ? (base[player.name] || 0) : 0);
+    }, 0);
+    rbs.forEach(function (player) {
+      let sh = map[player.name];
+      if (sh == null) {
+        sh = leftover > 0 && unlistedBase > 0 ? leftover * (base[player.name] || 0) / unlistedBase : 0;
+      }
+      const cap = shareCap(player, sh, (base[player.name] || 0) / total, "carries");
+      sh = cap;
+      const target = total * sh;
       const cur = +player._gadget || 0;
       const scale = cur > 0.01 ? target / cur : 0;
       player._gadget = target;
@@ -2156,8 +2183,35 @@
         player._carry = target;
       }
     });
+    renormalizeField(rbs, "_gadget", total);
     clampDepthCarries(side.players || []);
     return true;
+  }
+
+  function isBackupSkill(player) {
+    const depth = +player.depth || 0;
+    if (player.pos === "TE") return depth >= 1;
+    if (player.pos === "WR") return depth >= 3;
+    if (player.pos === "RB") return depth >= 2;
+    return false;
+  }
+
+  function shareCap(player, requested, baseShare, kind) {
+    const want = Math.max(0, Math.min(0.90, +requested || 0));
+    const base = Math.max(0, +baseShare || 0);
+    // Let the user push a backup up if they actually set the slider at/above 10%.
+    if (want >= 0.10) return want;
+    const cap = isBackupSkill(player) || base < 0.04 ? 0.10 : 0.90;
+    return Math.min(want, cap);
+  }
+
+  function renormalizeField(players, field, targetTot) {
+    const got = players.reduce(function (sum, player) { return sum + (+player[field] || 0); }, 0);
+    if (got <= 0 || targetTot <= 0 || Math.abs(got - targetTot) < 0.01) return;
+    const scale = targetTot / got;
+    players.forEach(function (player) {
+      if (player[field]) player[field] = +player[field] * scale;
+    });
   }
 
   function applyTargetShares(side, shares) {
@@ -2169,9 +2223,24 @@
     const weightTot = catchers.reduce(function (sum, player) { return sum + (+player._weight || 0); }, 0);
     const recTot = catchers.reduce(function (sum, player) { return sum + (+player._cal_rec || 0); }, 0);
     const ydsTot = catchers.reduce(function (sum, player) { return sum + (+player._cal_yds || 0); }, 0);
+    if (weightTot <= 0) return false;
+    const base = {};
+    catchers.forEach(function (player) { base[player.name] = +player._weight || 0; });
+    let listed = 0;
     catchers.forEach(function (player) {
       if (map[player.name] == null) return;
-      const sh = map[player.name];
+      listed += map[player.name];
+    });
+    const leftover = Math.max(0, 1 - listed);
+    const unlistedBase = catchers.reduce(function (sum, player) {
+      return sum + (map[player.name] == null ? (base[player.name] || 0) : 0);
+    }, 0);
+    catchers.forEach(function (player) {
+      let sh = map[player.name];
+      if (sh == null) {
+        sh = leftover > 0 && unlistedBase > 0 ? leftover * (base[player.name] || 0) / unlistedBase : 0;
+      }
+      sh = shareCap(player, sh, (base[player.name] || 0) / weightTot, "targets");
       const curW = +player._weight || 0;
       const scaleW = curW > 0.01 ? (weightTot * sh) / curW : 0;
       player._weight = weightTot * sh;
@@ -2180,6 +2249,9 @@
       if (player._lam_ctd && scaleW) player._lam_ctd = +player._lam_ctd * (0.5 + 0.5 * scaleW);
       else if (player._lam_ctd && sh === 0) player._lam_ctd = 0;
     });
+    renormalizeField(catchers, "_weight", weightTot);
+    renormalizeField(catchers, "_cal_rec", recTot);
+    renormalizeField(catchers, "_cal_yds", ydsTot);
     return true;
   }
 

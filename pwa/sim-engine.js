@@ -2676,6 +2676,43 @@
     return { away: pack(away), home: pack(home), weather: modelWeatherFlags(spec, env), indoor: !!env.indoor };
   }
 
+
+  function volumeCap(player, stat) {
+    const floor = { rec_yds: 112, rush_yds: 108, rush_att: 23, targets: 14 }[stat] || 0;
+    const ceiling = { rec_yds: 200, rush_yds: 250, rush_att: 35, targets: 22 }[stat] || floor;
+    const logs = [];
+    (player && player.role_log || []).forEach(function (row) { if (row) logs.push(row); });
+    const splits = (player && player.splits) || {};
+    ["vs_opp", "receiving", "rushing"].forEach(function (key) {
+      const block = splits[key] || {};
+      (block.log || []).forEach(function (row) { if (row) logs.push(row); });
+      ((block.vs_opp || {}).log || []).forEach(function (row) { if (row) logs.push(row); });
+    });
+    function logVal(row) {
+      if (stat === "rec_yds") return +(row.yds != null ? row.yds : (row.rec_yds != null ? row.rec_yds : row.recYds)) || 0;
+      if (stat === "rush_yds") return +(row.rush_yds != null ? row.rush_yds : row.rushYds) || 0;
+      if (stat === "rush_att") return +(row.att != null ? row.att : (row.carries != null ? row.carries : row.car)) || 0;
+      if (stat === "targets") return +(row.tgt != null ? row.tgt : row.targets) || 0;
+      return 0;
+    }
+    let high = 0;
+    logs.forEach(function (row) { high = Math.max(high, logVal(row)); });
+    let avg = 0;
+    if (stat === "rec_yds") avg = +(player && player.rec_pg) || 0;
+    else if (stat === "rush_yds") avg = +(player && player.rush_pg) || 0;
+    else if (stat === "rush_att") avg = +(player && player.role_carries) || 0;
+    else if (stat === "targets") avg = +(player && (player.tgt_pg || player.role_targets)) || 0;
+    return Math.min(ceiling, Math.max(floor, 1.35 * high, 2 * avg));
+  }
+
+  function recGameCap(player) {
+    try { return volumeCap(player, "rec_yds"); } catch (err) { return 200; }
+  }
+
+  function carryGameCap(player) {
+    try { return volumeCap(player, "rush_att"); } catch (err) { return 35; }
+  }
+
   function simulateMatchup(spec, n, seed) {
     const started = typeof performance !== "undefined" ? performance.now() : Date.now();
     const trials = Math.max(1, n | 0);
@@ -2741,7 +2778,7 @@
               target.box.rec[t] += 1;
               const rel = clamp((target._ypr || 11) / 11, target.pos === "RB" ? 0.25 : 0.88, 1.18);
               let yards = lognorm(rng, Math.max(4, qb._ypa_abs / Math.max(qb._comp, 0.55) * rel * 1.07));
-            yards = Math.min(yards, Math.max(0, 112 - target.box.cyd[t]));
+            yards = Math.min(yards, Math.max(0, recGameCap(target) - target.box.cyd[t]));
               qb.box.pyd[t] += yards;
               target.box.cyd[t] += yards;
               teamPass[offI][t] += yards;
@@ -2753,7 +2790,7 @@
             const rushers = (off.rushers || []).filter(function (player) { return player.pos === "RB"; });
             if (!rushers.length) continue;
             const rusher = pick(rng, rushers, "_carry");
-            if (rusher.box.car[t] >= 22) continue;
+            if (rusher.box.car[t] >= carryGameCap(rusher)) continue;
             rusher.box.car[t] += 1;
             const yards = lognorm(rng, Math.max(2.5, rusher._ypc));
             rusher.box.ryd[t] += yards;

@@ -17,6 +17,22 @@ YARD_SIGMA = 0.55
 YARD_MEAN_FIX = 1.0 + EXPLOSIVE_P * (EXPLOSIVE_MULT - 1.0)
 
 
+def _rec_game_cap(player: dict) -> float:
+    try:
+        from hub.nfl_volume import volume_cap
+        return float(volume_cap(player, "rec_yds"))
+    except Exception:
+        return 200.0
+
+
+def _carry_game_cap(player: dict) -> float:
+    try:
+        from hub.nfl_volume import volume_cap
+        return float(volume_cap(player, "rush_att"))
+    except Exception:
+        return 35.0
+
+
 def simulate_matchup(spec: dict, n: int = 10000, seed: int = 1, legs: list[dict] | None = None, couple: bool = True, audit: bool = False, snap_volume: bool = True) -> dict:
     trials = max(1, int(n))
     rng = mulberry32(seed)
@@ -79,7 +95,7 @@ def simulate_matchup(spec: dict, n: int = 10000, seed: int = 1, legs: list[dict]
                         floor = 0.25 if target.get("pos") == "RB" else 0.88
                         rel = _clamp(float(target.get("_ypr") or 11.0) / 11.0, floor, 1.18)
                         yards = _lognorm(rng, max(4.0, qb["_ypa_abs"] / max(qb["_comp"], 0.55) * rel * 1.07))
-                        yards = min(yards, max(0.0, 112.0 - target["box"]["cyd"][t]))
+                        yards = min(yards, max(0.0, _rec_game_cap(target) - target["box"]["cyd"][t]))
                         qb["box"]["pyd"][t] += yards
                         target["box"]["cyd"][t] += yards
                         team_pass[off_i][t] += yards
@@ -93,7 +109,7 @@ def simulate_matchup(spec: dict, n: int = 10000, seed: int = 1, legs: list[dict]
                     if not rushers:
                         continue
                     rusher = _pick(rng, rushers, "_carry")
-                    if rusher["box"]["car"][t] >= 22.0:
+                    if rusher["box"]["car"][t] >= _carry_game_cap(rusher):
                         continue
                     rusher["box"]["car"][t] += 1.0
                     yards = _lognorm(rng, max(2.5, rusher["_ypc"]))

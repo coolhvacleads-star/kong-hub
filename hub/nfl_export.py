@@ -91,6 +91,7 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
     players = []
     bundle = None
     pressure = None
+    units = None
     for game in games:
         label = f"{game['away_team']}@{game['home_team']}"
         kick = kickoffs.get((game["away_team"], game["home_team"]), {})
@@ -141,6 +142,14 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
                 apply_pressure(fact["engine"], pressure["rates"], pressure["weights"])
             except Exception as exc:
                 print(f"pressure stamp skipped for {fact.get('id')}: {type(exc).__name__}")
+        if units is None:
+            units = _unit_inputs(data_dir, season, week, conn)
+        if units.get("rates"):
+            try:
+                from hub.nfl_unit_rates import apply as apply_units
+                apply_units(fact["engine"], units["rates"])
+            except Exception as exc:
+                print(f"unit rates stamp skipped for {fact.get('id')}: {type(exc).__name__}")
         seed = season * 1000 + week * 10 + (sum(ord(ch) for ch in game["game_key"]) % 997)
         from hub.nfl_engine import simulate_matchup
         from hub.sources.sportsbooks import offers_for_week, stamp_engine
@@ -755,4 +764,36 @@ def _pressure_inputs(data_dir, season: int, week: int) -> dict:
         return {"rates": rates, "weights": weights}
     except Exception as exc:
         print(f"pressure rates skipped: {type(exc).__name__}: {str(exc)[:200]}")
+        return {}
+
+
+def _unit_inputs(data_dir, season: int, week: int, conn=None) -> dict:
+    """Pass rush, coverage, skill, OL and LB blitz rates. Falls back to the last good file."""
+    try:
+        from hub.nfl_unit_rates import build, edge_sides_from_conn, load_last_good, save_last_good
+        sides = {}
+        try:
+            sides = edge_sides_from_conn(conn) if conn is not None else {}
+        except Exception:
+            sides = {}
+        rates = build(season, week, data_dir=data_dir, edge_sides=sides)
+        save_last_good(data_dir, rates)
+        src = rates.get("sources") or {}
+        print(
+            "unit rates: "
+            f"{len(rates.get('players') or [])} players, "
+            f"{len(rates.get('teams') or {})} teams, "
+            f"sources {src}, missing {rates.get('missing')}"
+        )
+        return {"rates": rates}
+    except Exception as exc:
+        print(f"unit rates skipped: {type(exc).__name__}: {str(exc)[:200]}")
+        try:
+            from hub.nfl_unit_rates import load_last_good
+            rates = load_last_good(data_dir)
+        except Exception:
+            rates = None
+        if rates:
+            print("unit rates: using last-good fallback")
+            return {"rates": rates, "fallback": True}
         return {}

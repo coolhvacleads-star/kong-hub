@@ -756,12 +756,12 @@
     const aimed = live.filter(function (player) { return player.pos !== "QB" && player._weight > 0; });
     const inj = injuryImpact(side, opp);
     sack = applyInjuryImpact(live, activeQb, inj, sack);
-    let unit = { lines: [] };
+    let unitImp = { lines: [] };
     try {
-      unit = unitImpact(side, opp, league);
-      sack = applyUnitImpact(live, activeQb, unit, sack, league);
+      unitImp = unitImpact(side, opp, league);
+      sack = applyUnitImpact(live, activeQb, unitImp, sack, league);
     } catch (err) {
-      unit = { lines: [] };
+      unitImp = { lines: [] };
     }
     return {
       players: live,
@@ -778,7 +778,7 @@
       implied: implied,
       favored: favored,
       injury_impact: inj,
-      unit_impact: unit,
+      unit_impact: unitImp,
     };
   }
 

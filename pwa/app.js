@@ -3224,14 +3224,24 @@ function renderMatch(app) {
     });
   });
   app.append(lineupToggles(game));
-  const injEl = injuryImpactPanel(game);
-  if (injEl) app.append(injEl);
-  app.append(scenarioPanel(game));
+  try {
+    const injEl = injuryImpactPanel(game);
+    if (injEl) app.append(injEl);
+  } catch (err) {}
+  try {
+    app.append(scenarioPanel(game));
+  } catch (err) {}
   if (state.sim && state.sim.gameId === game.id) {
-    if (state.scenarioActive && state.simModel) app.append(scenarioCompare(game));
-    const parlayEl = scenarioParlayPanel(game);
-    if (parlayEl) app.append(parlayEl);
-    ["away", "home"].forEach(key => renderBox(app, game, key));
+    try {
+      if (state.scenarioActive && state.simModel) app.append(scenarioCompare(game));
+    } catch (err) {}
+    try {
+      const parlayEl = scenarioParlayPanel(game);
+      if (parlayEl) app.append(parlayEl);
+    } catch (err) {}
+    try {
+      ["away", "home"].forEach(key => renderBox(app, game, key));
+    } catch (err) {}
   }
 }
 
@@ -3245,42 +3255,48 @@ function injuryImpactPanel(game) {
       const home = KongSim.injuryImpact(game.engine.home, game.engine.away) || {};
       lines = (away.lines || []).concat(home.lines || []);
     }
+  } catch (err) {}
+  try {
     if (typeof KongSim.unitImpact === "function") {
       const league = game.engine.league || {};
       const awayU = KongSim.unitImpact(game.engine.away, game.engine.home, league) || {};
       const homeU = KongSim.unitImpact(game.engine.home, game.engine.away, league) || {};
       unitLines = (awayU.lines || []).concat(homeU.lines || []);
     }
-  } catch (err) {
-    if (!lines.length && !unitLines.length) return null;
-  }
+  } catch (err) {}
   if (!lines.length && !unitLines.length) return null;
-  const card = document.createElement("article");
-  card.className = "injury-impact";
-  const title = document.createElement("h3");
-  title.textContent = unitLines.length ? "Injury & unit edges" : "Injury impact";
-  card.append(title);
-  const list = document.createElement("ul");
-  lines.forEach(function (line) {
-    const li = document.createElement("li");
-    li.textContent = line;
-    list.append(li);
-  });
-  card.append(list);
-  if (unitLines.length) {
-    const sub = document.createElement("h4");
-    sub.className = "unit-edges-label";
-    sub.textContent = "Pass rush / Coverage / WR efficiency";
-    card.append(sub);
-    const unitList = document.createElement("ul");
-    unitLines.forEach(function (line) {
-      const li = document.createElement("li");
-      li.textContent = line;
-      unitList.append(li);
-    });
-    card.append(unitList);
+  try {
+    const card = document.createElement("article");
+    card.className = "injury-impact";
+    const title = document.createElement("h3");
+    title.textContent = unitLines.length ? "Injury & unit edges" : "Injury impact";
+    card.append(title);
+    if (lines.length) {
+      const list = document.createElement("ul");
+      lines.forEach(function (line) {
+        const li = document.createElement("li");
+        li.textContent = line;
+        list.append(li);
+      });
+      card.append(list);
+    }
+    if (unitLines.length) {
+      const sub = document.createElement("h4");
+      sub.className = "unit-edges-label";
+      sub.textContent = "Pass rush / Coverage / WR efficiency";
+      card.append(sub);
+      const unitList = document.createElement("ul");
+      unitLines.forEach(function (line) {
+        const li = document.createElement("li");
+        li.textContent = line;
+        unitList.append(li);
+      });
+      card.append(unitList);
+    }
+    return card;
+  } catch (err) {
+    return null;
   }
-  return card;
 }
 
 function weightStrip(game) {
@@ -3418,12 +3434,20 @@ function saveScenario(gameId, row) {
 function ensureInspect(game) {
   const key = game.id + "|" + outsKey();
   if (state.modelSplits && state.modelSplits._key === key) return state.modelSplits;
-  const spec = applyOuts(JSON.parse(JSON.stringify(game.engine)));
-  const split = (KongSim.inspectMatchup && KongSim.inspectMatchup(spec)) || {
+  const fallback = {
     away: { runPct: 0.5, passPct: 0.5, score: 22 },
     home: { runPct: 0.5, passPct: 0.5, score: 22 },
     weather: { rain: false, wind15: false, snow: false },
   };
+  let split = fallback;
+  try {
+    const spec = applyOuts(JSON.parse(JSON.stringify(game.engine)));
+    if (typeof KongSim !== "undefined" && typeof KongSim.inspectMatchup === "function") {
+      split = KongSim.inspectMatchup(spec) || fallback;
+    }
+  } catch (err) {
+    split = fallback;
+  }
   split._key = key;
   split.gameId = game.id;
   state.modelSplits = split;

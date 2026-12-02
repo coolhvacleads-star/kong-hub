@@ -539,6 +539,41 @@ def _matchup_pressure_rate(side: dict, opp: dict, league: dict) -> float | None:
     return rate * (1.0 - cut)
 
 
+
+def _recency_mult(player: dict, kind: str) -> float:
+    """Last-3-week share vs season, modest usage tilt. 1.0 when sample is thin."""
+    trend = player.get("trend") or {}
+    blob = trend.get(kind) or {}
+    l3, szn = blob.get("l3"), blob.get("szn")
+    games = trend.get("games") or 0
+    if l3 is None or not szn or games < 2:
+        # fall back to raw shares if the packed trend missed
+        l3 = player.get("tgt_share_l3" if kind == "tgt" else "car_share_l3")
+        szn = player.get("tgt_share_szn" if kind == "tgt" else "car_share_szn")
+        games = player.get("trend_games_l3") or games
+    if l3 is None or not szn or (games or 0) < 2:
+        return 1.0
+    return _clamp(1.0 + 0.35 * _clamp(float(l3) / float(szn) - 1.0, -0.40, 0.50), 0.85, 1.18)
+
+
+def _zone_td_mult(player: dict, kind: str) -> float:
+    """Anytime TD lift when RZ/GL share exceeds regular usage share."""
+    rz = player.get("rz_tgt_share" if kind == "tgt" else "rz_car_share")
+    gl = player.get("gl_tgt_share" if kind == "tgt" else "gl_car_share")
+    vol = player.get("tgt_share_szn" if kind == "tgt" else "car_share_szn")
+    if vol is None:
+        vol = (player.get("trend") or {}).get(kind, {}).get("szn")
+    if rz is None and gl is None:
+        return 1.0
+    vol = float(vol or 0.0)
+    lift = 1.0
+    if rz is not None:
+        lift += 0.25 * (float(rz) - vol)
+    if gl is not None:
+        lift += 0.20 * (float(gl) - vol)
+    return _clamp(lift, 0.80, 1.35)
+
+
 def _qb_coverage(qb: dict | None, opp: dict, league: dict, side: dict | None = None) -> float:
     """Return the sack-rate add from blitz and pressure. Also nudges the quarterback's comp, YPA, and INT rate."""
     if qb is None:
@@ -568,6 +603,13 @@ def _qb_coverage(qb: dict | None, opp: dict, league: dict, side: dict | None = N
         # quarterback's comp, YPA, sack and scramble rates change when pressured vs clean.
         extra = _clamp(float(pressure) - float(league_pressure), -0.10, 0.10) * _shrink(opp.get("pressure_n"), 150.0)
         extra *= float(league.get("w_press", 1.0))
+        ttt = qb.get("time_to_throw")
+        lg_ttt = league.get("time_to_throw")
+        if ttt is not None and lg_ttt:
+            # Quick release damps the pressure effect; a long-holding QB slightly amplifies it.
+            damp = _clamp(1.0 - 0.45 * _clamp((float(lg_ttt) - float(ttt)) / 0.40, -0.5, 1.0), 0.70, 1.15)
+            extra *= damp
+            qb["_ttt_damp"] = round(damp, 3)
         lp = league.get("press") or {}
         lc = league.get("clean") or {}
 
@@ -607,6 +649,12 @@ def _qb_coverage(qb: dict | None, opp: dict, league: dict, side: dict | None = N
     qb["_comp"] = _clamp(float(qb.get("_comp") or 0.62) + _clamp(comp_adj, -0.025, 0.025), 0.54, 0.70)
     qb["_ypa_abs"] = _clamp(float(qb.get("_ypa_abs") or 6.4) + _clamp(ypa_adj, -0.35, 0.35), 5.3, 7.7)
     qb["_int"] = _clamp(float(qb.get("_int") or 0.022) + _clamp(int_adj, -0.004, 0.004), 0.012, 0.045)
+    air, lg_air = qb.get("ngs_air_yards"), league.get("ngs_air_yards")
+    if air is not None and lg_air:
+        qb["_ypa_abs"] = _clamp(qb["_ypa_abs"] * _clamp(1 + 0.05 * _clamp((float(air) - float(lg_air)) / 2.0, -1, 1), 0.94, 1.08), 5.3, 7.9)
+    aggr, lg_aggr = qb.get("ngs_aggr"), league.get("ngs_aggr")
+    if aggr is not None and lg_aggr:
+        qb["_int"] = _clamp(qb["_int"] * _clamp(1 + 0.10 * _clamp((float(aggr) - float(lg_aggr)) / 0.10, -1, 1), 0.90, 1.12), 0.012, 0.048)
     return _clamp(sack_adj, -0.015, 0.015)
 
 
@@ -709,6 +757,10 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
         ypr = float(player.get("ypr") or player.get("ypt") or 11.0)
         ypr *= _clamp(pass_eff, 0.92, 1.08) * _clamp(env_mult, 0.94, 1.06)
         player["_ypr"] = _clamp(ypr, 8.0, 14.5)
+        yac, lg_yac = player.get("ngs_yac_oe"), league.get("ngs_yac_oe")
+        if yac is not None and player.get("pos") in {"WR", "TE"}:
+            base = 0.0 if lg_yac is None else float(lg_yac)
+            player["_ypr"] = _clamp(player["_ypr"] * _clamp(1.0 + 0.04 * _clamp(float(yac) - base, -2, 2), 0.94, 1.10), 7.5, 15.0)
         raw_ypc = float(player.get("ypc") or 4.3) * _clamp(run_eff, 0.92, 1.08)
         # Small-sample YPC (a 6-carry RB3 at 4.8) shrinks harder toward the league 4.35.
         sample = sum(float(game.get("carries") or 0) for game in (player.get("role_log") or []))
@@ -716,7 +768,11 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
         player["_ypc"] = _clamp(weight * raw_ypc + (1.0 - weight) * 4.35, 3.7, 5.05)
         # Run-gap only, no stacked DvP. Combined multiplier stays inside 0.97-1.03.
         player["_ypc"] = _clamp(player["_ypc"] * _clamp(1.0 + run_gap * 0.004, 0.97, 1.03), 3.55, 5.05)
-        player["_carry"] = max(float(player.get("carry") or 0.0), 0.0)
+        ryoe, lg_ryoe = player.get("ngs_ryoe"), league.get("ngs_ryoe")
+        if ryoe is not None:
+            base = 0.0 if lg_ryoe is None else float(lg_ryoe)
+            player["_ypc"] = _clamp(player["_ypc"] * _clamp(1.0 + 0.05 * _clamp(float(ryoe) - base, -1.5, 1.5), 0.94, 1.10), 3.4, 5.3)
+        player["_carry"] = max(float(player.get("carry") or 0.0), 0.0) * _recency_mult(player, "car")
         open_pct = player.get("open_pct")
         if player["pos"] == "WR":
             cover = nickel_mult if _slot_heavy(player) else outside_mult
@@ -740,7 +796,7 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
             weight = float(player.get("target") or 0.0)
         if weight < 0.02:
             weight = 0.0
-        player["_weight"] = weight * _clamp(hist, 0.94, 1.06)
+        player["_weight"] = weight * _clamp(hist, 0.94, 1.06) * _recency_mult(player, "tgt")
     from hub.nfl_sim import restore_depth_chart
     restore_depth_chart(live)
     for player in live:
@@ -957,6 +1013,29 @@ def _copy_player(player: dict) -> dict:
         "press_source": player.get("press_source"),
         "unit": player.get("unit"),
         "edge_side": player.get("edge_side"),
+        "time_to_throw": player.get("time_to_throw"),
+        "time_to_throw_n": player.get("time_to_throw_n"),
+        "rz_tgt_share": player.get("rz_tgt_share"),
+        "rz_car_share": player.get("rz_car_share"),
+        "gl_tgt_share": player.get("gl_tgt_share"),
+        "gl_car_share": player.get("gl_car_share"),
+        "trend": player.get("trend"),
+        "tgt_share_szn": player.get("tgt_share_szn"),
+        "tgt_share_l3": player.get("tgt_share_l3"),
+        "car_share_szn": player.get("car_share_szn"),
+        "car_share_l3": player.get("car_share_l3"),
+        "snap_pct_szn": player.get("snap_pct_szn"),
+        "snap_pct_l3": player.get("snap_pct_l3"),
+        "ngs_aggr": player.get("ngs_aggr"),
+        "ngs_cpoe": player.get("ngs_cpoe"),
+        "ngs_air_yards": player.get("ngs_air_yards"),
+        "ngs_sep": player.get("ngs_sep"),
+        "ngs_cushion": player.get("ngs_cushion"),
+        "ngs_yac_oe": player.get("ngs_yac_oe"),
+        "ngs_catch_pct": player.get("ngs_catch_pct"),
+        "ngs_ryoe": player.get("ngs_ryoe"),
+        "ngs_rush_eff": player.get("ngs_rush_eff"),
+        "ngs_box8": player.get("ngs_box8"),
         "qb_man_ypa": player.get("qb_man_ypa"),
         "qb_zone_ypa": player.get("qb_zone_ypa"),
         "qb_man_comp": player.get("qb_man_comp"),
@@ -1383,8 +1462,8 @@ def _set_touchdowns(players: list[dict], implied: float) -> None:
         rec_per = player.get("rec_td_per")
         if rec_per is None:
             rec_per = player.get("ptd") or 0.0
-        player["_lam_rtd"] = max(0.0, carries * float(rush_per) * scale)
-        player["_lam_ctd"] = max(0.0, float(recs) * float(rec_per) * scale)
+        player["_lam_rtd"] = max(0.0, carries * float(rush_per) * scale) * _zone_td_mult(player, "car")
+        player["_lam_ctd"] = max(0.0, float(recs) * float(rec_per) * scale) * _zone_td_mult(player, "tgt")
         live.append(player)
     total = sum(float(player["_lam_rtd"]) + float(player["_lam_ctd"]) for player in live)
     target = max(0.8, float(implied) / 7.0)

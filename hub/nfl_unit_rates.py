@@ -352,6 +352,7 @@ def build(season: int, week: int, data_dir=None, loader=None, edge_sides: dict |
             row.setdefault("hits", 0.0)
             row.setdefault("hurries", 0.0)
             row.setdefault("blitzes", 0.0)
+            row.setdefault("comb", 0.0)
             row.setdefault("cov_tgt", 0.0)
             row.setdefault("cov_yds", 0.0)
             row.setdefault("cov_td", 0.0)
@@ -363,6 +364,7 @@ def build(season: int, week: int, data_dir=None, loader=None, edge_sides: dict |
             row["sacks"] += _num(getattr(rec, "def_sacks", None)) or 0.0
             row["hits"] += _num(getattr(rec, "def_times_hitqb", None)) or 0.0
             row["hurries"] += _num(getattr(rec, "def_times_hurried", None)) or 0.0
+            row["comb"] += _num(getattr(rec, "def_tackles_combined", None)) or 0.0
             blitz = _num(getattr(rec, "def_times_blitzed", None)) or 0.0
             row["blitzes"] += blitz
             row["cov_tgt"] += _num(getattr(rec, "def_targets", None)) or 0.0
@@ -479,8 +481,15 @@ def build(season: int, week: int, data_dir=None, loader=None, edge_sides: dict |
                 # pressures / team dropbacks faced, not per rush snap.
                 row["press_rate"] = (row.get("press") or 0) / row["blitz_db"]
                 row["press_db"] = row["blitz_db"]
+                row["hurry_rate"] = (row.get("hurries") or 0) / row["blitz_db"]
+                row["hit_rate"] = (row.get("hits") or 0) / row["blitz_db"]
+            if games > 0:
+                row["hurries_pg"] = (row.get("hurries") or 0) / games
+                row["hits_pg"] = (row.get("hits") or 0) / games
+                row["comb_pg"] = (row.get("comb") or 0) / games
         if row.get("cov_tgt"):
             row["cov_ypt"] = (row.get("cov_yds") or 0) / row["cov_tgt"]
+            row["cov_cmp"] = (row.get("cov_comp") or 0) / row["cov_tgt"]
             if row.get("rating_n"):
                 row["cov_rating"] = row["rating_w"] / row["rating_n"]
         if row.get("press"):
@@ -621,7 +630,8 @@ def _pack_player(row: dict) -> dict | None:
     out = {"name": row.get("name"), "team": row.get("team"), "key": row["key"], "pkey": row.get("pkey"), "g": row.get("g") or 0, "pos": row.get("stat_pos")}
     for field in (
         "press_pg", "press_rate", "press_db", "splash_pg", "press", "splash", "press_to_sack",
-        "cov_ypt", "cov_rating", "cov_tgt",
+        "hurries", "hurries_pg", "hurry_rate", "hits", "hits_pg", "hit_rate", "comb", "comb_pg",
+        "cov_ypt", "cov_rating", "cov_tgt", "cov_cmp", "cov_comp", "cov_td",
         "tgt_epa", "tgt_sr", "tgt_n",
         "qb_epa", "qb_sr", "qb_cpoe", "qb_n", "qb_press_to_sack",
         "rush_epa", "rush_sr", "rush_n",
@@ -667,7 +677,8 @@ def _stamp_unit(stats: dict) -> dict:
     keep = {}
     for field in (
         "press_pg", "press_rate", "press_db", "splash_pg", "press_to_sack", "g",
-        "cov_ypt", "cov_rating", "cov_tgt",
+        "hurries", "hurries_pg", "hurry_rate", "hits", "hits_pg", "hit_rate", "comb", "comb_pg",
+        "cov_ypt", "cov_rating", "cov_tgt", "cov_cmp", "cov_comp", "cov_td",
         "tgt_epa", "tgt_sr", "tgt_n",
         "qb_epa", "qb_sr", "qb_cpoe", "qb_n", "qb_press_to_sack",
         "rush_epa", "rush_sr", "rush_n",

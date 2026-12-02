@@ -92,6 +92,7 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
     bundle = None
     pressure = None
     units = None
+    v72 = None
     for game in games:
         label = f"{game['away_team']}@{game['home_team']}"
         kick = kickoffs.get((game["away_team"], game["home_team"]), {})
@@ -150,6 +151,14 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
                 apply_units(fact["engine"], units["rates"])
             except Exception as exc:
                 print(f"unit rates stamp skipped for {fact.get('id')}: {type(exc).__name__}")
+        if v72 is None:
+            v72 = _v72_inputs(data_dir, season, week)
+        if v72.get("rates"):
+            try:
+                from hub.nfl_v72 import apply as apply_v72
+                apply_v72(fact["engine"], v72["rates"])
+            except Exception as exc:
+                print(f"v72 stamp skipped for {fact.get('id')}: {type(exc).__name__}")
         seed = season * 1000 + week * 10 + (sum(ord(ch) for ch in game["game_key"]) % 997)
         from hub.nfl_engine import simulate_matchup
         from hub.sources.sportsbooks import offers_for_week, stamp_engine
@@ -211,6 +220,30 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
                     "role_targets": prow.get("role_targets"),
                     "role_n": prow.get("role_n"),
                 })
+                # v72 fields live on the engine player (sim pack drops them).
+                engine_row = None
+                side_blob = (fact.get("engine") or {}).get(side_key) or {}
+                for item in side_blob.get("players") or []:
+                    if item.get("name") == prow.get("name"):
+                        engine_row = item
+                        break
+                if engine_row:
+                    for field in (
+                        "time_to_throw", "time_to_throw_n", "time_to_throw_source",
+                        "rz_tgt_share", "rz_car_share", "gl_tgt_share", "gl_car_share",
+                        "rz_tgt", "rz_car", "gl_tgt", "gl_car",
+                        "trend", "tgt_share_szn", "tgt_share_l3", "car_share_szn", "car_share_l3",
+                        "snap_pct_szn", "snap_pct_l3", "route_pct_szn", "route_pct_l3",
+                        "ngs_aggr", "ngs_cpoe", "ngs_air_yards",
+                        "ngs_sep", "ngs_cushion", "ngs_yac_oe", "ngs_catch_pct",
+                        "ngs_ryoe", "ngs_rush_eff", "ngs_box8",
+                        "time_to_throw_l3", "ngs_aggr_l3", "ngs_cpoe_l3", "ngs_air_yards_l3",
+                        "ngs_sep_l3", "ngs_cushion_l3", "ngs_yac_oe_l3", "ngs_catch_pct_l3",
+                        "ngs_ryoe_l3", "ngs_rush_eff_l3", "ngs_box8_l3",
+                    ):
+                        if engine_row.get(field) is not None:
+                            bucket[field] = engine_row[field]
+
                 for stat, mean, quantiles in specs:
                     offer = _offer(conn, prow["name"], stat)
                     line = None if offer is None else offer["line"]
@@ -298,6 +331,21 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
         stamp_refs_payload(payload)
     except Exception as exc:
         print(f"referees payload stamp skipped: {type(exc).__name__}")
+    try:
+        from hub.nfl_v72 import stamp_lines
+        latest_dir = PWA_DIR / "data"
+        line_note = stamp_lines(payload, latest_dir)
+        print("line history:", line_note)
+        if v72 and v72.get("rates"):
+            payload["v72"] = {
+                "sources": v72["rates"].get("sources"),
+                "missing": v72["rates"].get("missing"),
+                "ol_press_allow_individual": False,
+                "ol_press_allow_note": v72["rates"].get("ol_press_allow_note"),
+                "league": v72["rates"].get("league"),
+            }
+    except Exception as exc:
+        print(f"line history / v72 payload skipped: {type(exc).__name__}: {str(exc)[:200]}")
     try:
         problems = audit(payload)
     except Exception as exc:
@@ -751,6 +799,23 @@ def publish(conn, data_dir, *, season: int = 2026, week: int | None = None) -> d
         madden_note = {"unavailable": str(exc)}
     exported = export_week(conn, data_dir, season=season, week=week or odds.get("week"))
     return {"odds": odds, "stadiums": stadiums, "madden": madden_note, "export": exported}
+
+
+def _v72_inputs(data_dir, season: int, week: int) -> dict:
+    """Time to throw, red-zone shares, last-3-week trends. Safe to skip."""
+    try:
+        from hub.nfl_v72 import build
+        rates = build(season, week, data_dir=data_dir)
+        print(
+            "v72: "
+            f"{len(rates.get('players') or {})} players, "
+            f"league TTT {rates.get('league', {}).get('time_to_throw')}, "
+            f"missing {rates.get('missing')}"
+        )
+        return {"rates": rates}
+    except Exception as exc:
+        print(f"v72 inputs skipped: {type(exc).__name__}: {str(exc)[:200]}")
+        return {}
 
 
 def _pressure_inputs(data_dir, season: int, week: int) -> dict:

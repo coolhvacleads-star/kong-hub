@@ -492,7 +492,54 @@ def apply_injury_impact(live: list, qb: dict | None, inj: dict, sack: float) -> 
     return sack * float(inj.get("sack") or 1.0)
 
 
-def _qb_coverage(qb: dict | None, opp: dict, league: dict) -> float:
+def _is_out_row(row: dict) -> bool:
+    return str(row.get("status") or "").lower() in {"out", "ir", "injured reserve"} or row.get("forcedOut")
+
+
+def _rusher_press_sum(opp: dict) -> float | None:
+    seen = set()
+    rows = []
+    for bag in (opp.get("players"), opp.get("dl"), opp.get("lb"), opp.get("roster")):
+        for row in bag or []:
+            if not isinstance(row, dict) or not row.get("name") or _is_out_row(row) or row["name"] in seen:
+                continue
+            unit = row.get("unit") if isinstance(row.get("unit"), dict) else {}
+            if unit.get("press_rate") is None:
+                continue
+            pos = str(row.get("pos") or row.get("position") or row.get("group") or "").upper().replace("-", "").replace(" ", "")
+            if pos not in {"DE", "DT", "NT", "OLB", "LOLB", "ROLB", "EDGE", "LDE", "RDE", "DL", "IDL", "LB"} and unit.get("press_pg") is None:
+                continue
+            seen.add(row["name"])
+            rows.append((unit.get("press_rate"), row.get("depth") if row.get("depth") is not None else 99, unit.get("g") or 0))
+    rows.sort(key=lambda item: (item[1], -item[2], -item[0]))
+    used = [r for i, r in enumerate(rows) if r[1] <= 2 or i < 5][:5]
+    if not used:
+        return None
+    return sum(r[0] for r in used)
+
+
+def _matchup_pressure_rate(side: dict, opp: dict, league: dict) -> float | None:
+    cut = _rush_cut(opp)
+    team_rate = None if opp.get("pressure_rate") is None else float(opp["pressure_rate"])
+    rusher_sum = _rusher_press_sum(opp)
+    rate = team_rate
+    if team_rate is not None and rusher_sum is not None:
+        rate = 0.55 * team_rate + 0.45 * _clamp(rusher_sum, 0.04, 0.50)
+    elif rusher_sum is not None:
+        rate = _clamp(rusher_sum, 0.04, 0.50)
+    if rate is None:
+        return None
+    ol = (side or {}).get("unit_ol") or {}
+    allow = ol.get("press_allow")
+    lg_allow = league.get("press_allow")
+    if lg_allow is None and isinstance(league.get("unit"), dict):
+        lg_allow = league["unit"].get("press_allow")
+    if allow is not None and lg_allow:
+        rate *= _clamp(1 + 0.25 * (float(allow) - float(lg_allow)) / 0.08, 0.94, 1.06)
+    return rate * (1.0 - cut)
+
+
+def _qb_coverage(qb: dict | None, opp: dict, league: dict, side: dict | None = None) -> float:
     """Return the sack-rate add from blitz and pressure. Also nudges the quarterback's comp, YPA, and INT rate."""
     if qb is None:
         return 0.0
@@ -513,7 +560,7 @@ def _qb_coverage(qb: dict | None, opp: dict, league: dict) -> float:
             sack_adj += scale * (float(qb["qb_blitz_sack"]) - float(qb["qb_base_sack"]))
         if qb.get("qb_blitz_int") is not None and qb.get("qb_base_int") is not None:
             int_adj += scale * (float(qb["qb_blitz_int"]) - float(qb["qb_base_int"]))
-    pressure = None if opp.get("pressure_rate") is None else float(opp["pressure_rate"]) * (1.0 - cut)
+    pressure = _matchup_pressure_rate(side or {}, opp, league)
     league_pressure = league.get("pressure")
     qb["_scr_add"] = 0.0
     if pressure is not None and league_pressure is not None:
@@ -541,13 +588,15 @@ def _qb_coverage(qb: dict | None, opp: dict, league: dict) -> float:
             return None if value is None else value * float(part_weight.get(stat, 1.0))
 
         if extra:
-            parts = {stat: gap(stat) for stat in ("comp", "ypa", "sack", "scr")}
+            parts = {stat: gap(stat) for stat in ("comp", "ypa", "sack", "scr", "int")}
             if parts["comp"] is not None:
                 comp_adj += _clamp(extra * parts["comp"], -0.02, 0.02)
             if parts["ypa"] is not None:
                 ypa_adj += _clamp(extra * parts["ypa"], -0.30, 0.30)
             if parts["sack"] is not None:
                 sack_adj += _clamp(extra * parts["sack"], -0.012, 0.012)
+            if parts["int"] is not None:
+                int_adj += _clamp(extra * parts["int"], -0.003, 0.003)
             if parts["scr"] is not None:
                 qb["_scr_add"] = _clamp(extra * parts["scr"], -0.02, 0.02)
     man = opp.get("man_rate")
@@ -708,7 +757,7 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
         cap = 7.2 if proven else 6.05
         qb["_ypa_abs"] = _clamp(float(qb.get("ypa") or (7.1 if proven else 6.0)), 5.6, cap)
         qb["_ypa_abs"] = _clamp(qb["_ypa_abs"] * _clamp(1.0 + pass_gap * 0.003, 0.97, 1.03), 5.4, cap + 0.25)
-    sack_adj = _qb_coverage(qb, opp, league)
+    sack_adj = _qb_coverage(qb, opp, league, side)
     sack = (0.07 if drop else 0.055) + _clamp(-pass_gap * 0.0015, -0.012, 0.012) + sack_adj
     catchers = [player for player in live if player["pos"] != "QB" and player["_weight"] > 0]
     _lift_alpha(catchers)
@@ -894,12 +943,20 @@ def _copy_player(player: dict) -> dict:
         "qb_press_comp": player.get("qb_press_comp"),
         "qb_press_ypa": player.get("qb_press_ypa"),
         "qb_press_sack": player.get("qb_press_sack"),
+        "qb_press_int": player.get("qb_press_int"),
         "qb_press_scr": player.get("qb_press_scr"),
         "qb_clean_comp": player.get("qb_clean_comp"),
         "qb_clean_ypa": player.get("qb_clean_ypa"),
         "qb_clean_sack": player.get("qb_clean_sack"),
+        "qb_clean_int": player.get("qb_clean_int"),
         "qb_clean_scr": player.get("qb_clean_scr"),
         "qb_press_n": player.get("qb_press_n"),
+        "qb_press_n_2026": player.get("qb_press_n_2026"),
+        "qb_press_faced_pct": player.get("qb_press_faced_pct"),
+        "qb_press_faced_n": player.get("qb_press_faced_n"),
+        "press_source": player.get("press_source"),
+        "unit": player.get("unit"),
+        "edge_side": player.get("edge_side"),
         "qb_man_ypa": player.get("qb_man_ypa"),
         "qb_zone_ypa": player.get("qb_zone_ypa"),
         "qb_man_comp": player.get("qb_man_comp"),

@@ -475,6 +475,10 @@ def build(season: int, week: int, data_dir=None, loader=None, edge_sides: dict |
                 row["blitz_pg"] = (row.get("blitzes") or 0) / games
             if row.get("blitz_db"):
                 row["blitz_rate"] = (row.get("blitzes") or 0) / row["blitz_db"]
+                # pfr_def 2026 has no individual pass-rush snaps, so this is
+                # pressures / team dropbacks faced, not per rush snap.
+                row["press_rate"] = (row.get("press") or 0) / row["blitz_db"]
+                row["press_db"] = row["blitz_db"]
         if row.get("cov_tgt"):
             row["cov_ypt"] = (row.get("cov_yds") or 0) / row["cov_tgt"]
             if row.get("rating_n"):
@@ -508,6 +512,7 @@ def build(season: int, week: int, data_dir=None, loader=None, edge_sides: dict |
 
     league = {
         "press_pg": avg("press_pg", 4, require=is_rusher),
+        "press_rate": avg("press_rate", 4, "g", require=is_rusher),
         "splash_pg": avg("splash_pg", 4, require=is_rusher),
         "cov_ypt": avg("cov_ypt", 15, "cov_tgt", require=is_cover),
         "cov_rating": avg("cov_rating", 15, "cov_tgt", require=is_cover),
@@ -528,6 +533,9 @@ def build(season: int, week: int, data_dir=None, loader=None, edge_sides: dict |
         g = row.get("g") or 0
         if row.get("press_pg") is not None:
             row["press_pg"] = _shrink(row["press_pg"], g, league["press_pg"], 6)
+        if row.get("press_rate") is not None:
+            n = row.get("press_db") or row.get("blitz_db") or g
+            row["press_rate"] = _shrink(row["press_rate"], n, league.get("press_rate"), 80)
         if row.get("splash_pg") is not None:
             row["splash_pg"] = _shrink(row["splash_pg"], g, league["splash_pg"], 6)
         if row.get("cov_ypt") is not None:
@@ -612,7 +620,7 @@ def _pack_player(row: dict) -> dict | None:
         return None
     out = {"name": row.get("name"), "team": row.get("team"), "key": row["key"], "pkey": row.get("pkey"), "g": row.get("g") or 0, "pos": row.get("stat_pos")}
     for field in (
-        "press_pg", "splash_pg", "press", "splash", "press_to_sack",
+        "press_pg", "press_rate", "press_db", "splash_pg", "press", "splash", "press_to_sack",
         "cov_ypt", "cov_rating", "cov_tgt",
         "tgt_epa", "tgt_sr", "tgt_n",
         "qb_epa", "qb_sr", "qb_cpoe", "qb_n", "qb_press_to_sack",
@@ -658,7 +666,7 @@ def _lookup(index: dict, name, club=None):
 def _stamp_unit(stats: dict) -> dict:
     keep = {}
     for field in (
-        "press_pg", "splash_pg", "press_to_sack", "g",
+        "press_pg", "press_rate", "press_db", "splash_pg", "press_to_sack", "g",
         "cov_ypt", "cov_rating", "cov_tgt",
         "tgt_epa", "tgt_sr", "tgt_n",
         "qb_epa", "qb_sr", "qb_cpoe", "qb_n", "qb_press_to_sack",
@@ -821,9 +829,19 @@ def _rush_score(row: dict, league: dict) -> float | None:
     unit = _unit(row)
     splash = _vs(unit.get("splash_pg"), league.get("splash_pg"), 2.0)
     press = _vs(unit.get("press_pg"), league.get("press_pg"), 1.6)
-    if unit.get("splash_pg") is None and unit.get("press_pg") is None:
+    rate = _vs(unit.get("press_rate"), league.get("press_rate"), 0.04)
+    if unit.get("splash_pg") is None and unit.get("press_pg") is None and unit.get("press_rate") is None:
         return None
-    return 0.6 * splash + 0.4 * press
+    parts = []
+    if unit.get("splash_pg") is not None:
+        parts.append(0.45 * splash)
+    if unit.get("press_rate") is not None:
+        parts.append(0.35 * rate)
+    elif unit.get("press_pg") is not None:
+        parts.append(0.35 * press)
+    if unit.get("press_pg") is not None and unit.get("press_rate") is not None:
+        parts.append(0.20 * press)
+    return sum(parts) if parts else None
 
 
 def _ol_score(row: dict | None, team_ol: dict, league: dict) -> float:
@@ -948,7 +966,14 @@ def unit_impact(side: dict, opp: dict, league: dict | None = None) -> dict:
         int_pts = _clamp(trench * 0.5 * UNIT_CAP, -UNIT_CAP, UNIT_CAP)
 
         def name_list(rows):
-            return ", ".join(n for n in (_last_name(r) for r in rows[:2]) if n)
+            bits = []
+            for row in (rows or [])[:2]:
+                n = _last_name(row)
+                if not n:
+                    continue
+                rate = (_unit(row) or {}).get("press_rate")
+                bits.append(f"{n} ({rate:.0%} prss)" if rate is not None else n)
+            return ", ".join(bits)
 
         if left_names and abs(left_score) >= 0.12:
             lines.append(f"{opp_name} LDE/LOLB {name_list(left_names)} vs {own_name} RT: sack {left_score * UNIT_CAP:+.0%}")

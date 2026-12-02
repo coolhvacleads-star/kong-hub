@@ -560,12 +560,20 @@
       qb_press_comp: player.qb_press_comp == null ? null : +player.qb_press_comp,
       qb_press_ypa: player.qb_press_ypa == null ? null : +player.qb_press_ypa,
       qb_press_sack: player.qb_press_sack == null ? null : +player.qb_press_sack,
+      qb_press_int: player.qb_press_int == null ? null : +player.qb_press_int,
       qb_press_scr: player.qb_press_scr == null ? null : +player.qb_press_scr,
       qb_clean_comp: player.qb_clean_comp == null ? null : +player.qb_clean_comp,
       qb_clean_ypa: player.qb_clean_ypa == null ? null : +player.qb_clean_ypa,
       qb_clean_sack: player.qb_clean_sack == null ? null : +player.qb_clean_sack,
+      qb_clean_int: player.qb_clean_int == null ? null : +player.qb_clean_int,
       qb_clean_scr: player.qb_clean_scr == null ? null : +player.qb_clean_scr,
       qb_press_n: player.qb_press_n == null ? null : +player.qb_press_n,
+      qb_press_n_2026: player.qb_press_n_2026 == null ? null : +player.qb_press_n_2026,
+      qb_press_faced_pct: player.qb_press_faced_pct == null ? null : +player.qb_press_faced_pct,
+      qb_press_faced_n: player.qb_press_faced_n == null ? null : +player.qb_press_faced_n,
+      press_source: player.press_source || null,
+      unit: player.unit || null,
+      edge_side: player.edge_side || null,
       qb_man_ypa: player.qb_man_ypa == null ? null : +player.qb_man_ypa,
       qb_zone_ypa: player.qb_zone_ypa == null ? null : +player.qb_zone_ypa,
       qb_man_n: player.qb_man_n == null ? null : +player.qb_man_n,
@@ -731,7 +739,7 @@
       activeQb._ypa_abs = clamp(+(activeQb.ypa || (proven ? 7.1 : 6.0)), 5.6, cap);
       activeQb._ypa_abs = clamp(activeQb._ypa_abs * clamp(1 + passGap * 0.003, 0.97, 1.03), 5.4, cap + 0.25);
     }
-    const sackAdj = qbCoverage(activeQb, opp, league);
+    const sackAdj = qbCoverage(activeQb, opp, league, side);
     let sack = (drop ? 0.07 : 0.055) + clamp(-passGap * 0.0015, -0.012, 0.012) + sackAdj;
     const catchers = live.filter(function (player) { return player.pos !== "QB" && player._weight > 0; });
     liftAlpha(catchers);
@@ -1469,13 +1477,18 @@
         player.box.car[trial] = nbDraw(rng, +player._gadget, CAR_R);
         player.box.ryd[trial] = skewYards(rng, +player._gadget * +(player._ypc || 4.4), RUSH_CV, null, "mean");
       });
+      if (qb && +qb._gadget > 0) {
+        qb.box.car[trial] = nbDraw(rng, +qb._gadget, CAR_R);
+        const rushMean = qb._cal_ryd != null ? +qb._cal_ryd : (+qb._gadget * +(qb._ypc || 4.2));
+        qb.box.ryd[trial] = skewYards(rng, rushMean, RUSH_CV, null, "mean");
+      }
       let caught = 0;
       let gained = 0;
       skill.forEach(function (player) {
         const recMean = +player._cal_rec || 0;
         const count = nbDraw(rng, recMean, REC_R);
         const yardMean = +player._cal_yds || 0;
-        const yards = skewYards(rng, yardMean, REC_CV, null, player._userYards != null ? "mean" : undefined);
+        const yards = skewYards(rng, yardMean, REC_CV, null, hasYardPin(player, "cyd") ? "mean" : undefined);
         player.box.rec[trial] = count;
         player.box.cyd[trial] = yards;
         player.box.tgt[trial] = poisson(rng, Math.max(recMean / 0.62, count));
@@ -1488,7 +1501,7 @@
       qb.box.rtd[trial] = poisson(rng, +qb._lam_rtd || 0);
       if (ownPass) {
         qb.box.comp[trial] = nbDraw(rng, +(qb._cal_comp || caught), COMP_R);
-        qb.box.pyd[trial] = skewYards(rng, +(qb._cal_pyd || gained), PASS_CV, 700, qb._userYards != null ? "mean" : undefined);
+        qb.box.pyd[trial] = skewYards(rng, +(qb._cal_pyd || gained), PASS_CV, 700, hasYardPin(qb, "pyd") ? "mean" : undefined);
       } else {
         qb.box.comp[trial] = caught;
         qb.box.pyd[trial] = gained;
@@ -1814,8 +1827,13 @@
 
   function rushScore(row, league) {
     const unit = unitBlob(row);
-    if (unit.splash_pg == null && unit.press_pg == null) return null;
-    return 0.6 * vsLeague(unit.splash_pg, league.splash_pg, 2) + 0.4 * vsLeague(unit.press_pg, league.press_pg, 1.6);
+    if (unit.splash_pg == null && unit.press_pg == null && unit.press_rate == null) return null;
+    let score = 0, w = 0;
+    if (unit.splash_pg != null) { score += 0.45 * vsLeague(unit.splash_pg, league.splash_pg, 2); w += 0.45; }
+    if (unit.press_rate != null) { score += 0.35 * vsLeague(unit.press_rate, league.press_rate, 0.04); w += 0.35; }
+    else if (unit.press_pg != null) { score += 0.35 * vsLeague(unit.press_pg, league.press_pg, 1.6); w += 0.35; }
+    if (unit.press_pg != null && unit.press_rate != null) { score += 0.20 * vsLeague(unit.press_pg, league.press_pg, 1.6); w += 0.20; }
+    return w ? score : null;
   }
 
   function olScore(row, teamOl, league) {
@@ -1903,7 +1921,14 @@
       const compPts = clamp(-trench * 0.7 * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
       const ypaPts = clamp(-trench * 0.8 * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
       const intPts = clamp(trench * 0.5 * UNIT_CAP, -UNIT_CAP, UNIT_CAP);
-      function namesOf(rows) { return (rows || []).slice(0, 2).map(lastName).filter(Boolean).join(", "); }
+      function namesOf(rows) {
+        return (rows || []).slice(0, 2).map(function (row) {
+          const n = lastName(row);
+          if (!n) return "";
+          const rate = unitBlob(row).press_rate;
+          return rate != null ? n + " (" + Math.round(+rate * 100) + "% prss)" : n;
+        }).filter(Boolean).join(", ");
+      }
       if (left.names.length && Math.abs(left.score) >= 0.12) lines.push(oppName + " LDE/LOLB " + namesOf(left.names) + " vs " + ownName + " RT: sack " + pctSigned(left.score * UNIT_CAP));
       if (right.names.length && Math.abs(right.score) >= 0.12) lines.push(oppName + " RDE/ROLB " + namesOf(right.names) + " vs " + ownName + " LT: sack " + pctSigned(right.score * UNIT_CAP));
       if (unk.names.length && Math.abs(unk.score) >= 0.12 && !left.names.length && !right.names.length) lines.push(oppName + " edge " + namesOf(unk.names) + " vs " + ownName + " tackles: sack " + pctSigned(unk.score * UNIT_CAP));
@@ -2053,7 +2078,41 @@
     return sack;
   }
 
-  function qbCoverage(qb, opp, league) {
+  function rusherPressSum(opp) {
+    const seen = {};
+    const rows = [];
+    (opp.players || []).concat(opp.dl || [], opp.lb || [], opp.roster || []).forEach(function (row) {
+      if (!row || !row.name || isOut(row) || seen[row.name]) return;
+      const unit = unitBlob(row);
+      if (unit.press_rate == null) return;
+      const pos = String(row.pos || row.position || row.group || "").toUpperCase().replace(/[\s-]/g, "");
+      const rusher = /^(DE|DT|NT|OLB|LOLB|ROLB|EDGE|LDE|RDE|DL|IDL|LB)$/.test(pos) || unit.press_pg != null;
+      if (!rusher) return;
+      seen[row.name] = 1;
+      rows.push({ rate: +unit.press_rate, depth: row.depth == null ? 99 : +row.depth, g: +(unit.g || 0) });
+    });
+    rows.sort(function (a, b) { return (a.depth - b.depth) || (b.g - a.g) || (b.rate - a.rate); });
+    const used = rows.filter(function (row, i) { return row.depth <= 2 || i < 5; }).slice(0, 5);
+    if (!used.length) return null;
+    return used.reduce(function (sum, row) { return sum + row.rate; }, 0);
+  }
+
+  function matchupPressureRate(side, opp, league) {
+    const cut = rushCut(opp);
+    const teamRate = opp.pressure_rate == null ? null : +opp.pressure_rate;
+    const rusherSum = rusherPressSum(opp);
+    let rate = teamRate;
+    if (teamRate != null && rusherSum != null) rate = 0.55 * teamRate + 0.45 * clamp(rusherSum, 0.04, 0.50);
+    else if (rusherSum != null) rate = clamp(rusherSum, 0.04, 0.50);
+    if (rate == null) return null;
+    const ol = (side && side.unit_ol) || {};
+    const allow = ol.press_allow;
+    const lgAllow = league.press_allow != null ? league.press_allow : (league.unit && league.unit.press_allow);
+    if (allow != null && lgAllow) rate *= clamp(1 + 0.25 * (allow - lgAllow) / 0.08, 0.94, 1.06);
+    return rate * (1 - cut);
+  }
+
+  function qbCoverage(qb, opp, league, side) {
     if (!qb) return 0;
     let compAdj = 0, ypaAdj = 0, sackAdj = 0, intAdj = 0;
     const cut = rushCut(opp);
@@ -2066,7 +2125,7 @@
       if (qb.qb_blitz_sack != null && qb.qb_base_sack != null) sackAdj += scale * (+qb.qb_blitz_sack - +qb.qb_base_sack);
       if (qb.qb_blitz_int != null && qb.qb_base_int != null) intAdj += scale * (+qb.qb_blitz_int - +qb.qb_base_int);
     }
-    const pressureRate = opp.pressure_rate == null ? null : +opp.pressure_rate * (1 - cut);
+    const pressureRate = matchupPressureRate(side || {}, opp, league);
     qb._scr_add = 0;
     if (pressureRate != null && league.pressure != null) {
       // Pressure matchup: extra pressure share x this QB's pressured-minus-clean rates.
@@ -2083,10 +2142,11 @@
         return value == null ? null : value * (partWeight[stat] == null ? 1 : +partWeight[stat]);
       };
       if (extra) {
-        const comp = gap("comp"), ypa = gap("ypa"), sk = gap("sack"), scr = gap("scr");
+        const comp = gap("comp"), ypa = gap("ypa"), sk = gap("sack"), scr = gap("scr"), inter = gap("int");
         if (comp != null) compAdj += clamp(extra * comp, -0.02, 0.02);
         if (ypa != null) ypaAdj += clamp(extra * ypa, -0.3, 0.3);
         if (sk != null) sackAdj += clamp(extra * sk, -0.012, 0.012);
+        if (inter != null) intAdj += clamp(extra * inter, -0.003, 0.003);
         if (scr != null) qb._scr_add = clamp(extra * scr, -0.02, 0.02);
       }
     }
@@ -2671,10 +2731,15 @@
     qbs.forEach(function (player) {
       qbAtt[player.name] = player === side.qb && (attTot > 0 || qbs.length === 1) ? 100 : 0;
     });
+    const qbRush = {};
+    qbs.forEach(function (player) {
+      qbRush[player.name] = Math.round((+player._gadget || 0) * 10) / 10;
+    });
     return {
       carries: shares(rbs, carTot, function (player) { return +player._gadget || 0; }),
       targets: shares(catchers, tgtTot, function (player) { return Math.max(+player._weight || 0, +player._cal_rec || 0); }),
       qbAtt: qbAtt,
+      qbRush: qbRush,
       players: meta(players),
     };
   }
@@ -2838,40 +2903,52 @@
     return rose >= 30 && successFactor(60, base) > successFactor(39, base);
   }
 
-  function scalePlayerEfficiency(player, m, scoreLocked) {
-    if (player._ypc && (player.pos === "RB" || player.pos === "QB" || (+player._gadget || 0) > 0 || (+player._carry || 0) > 0)) player._ypc = clamp(+player._ypc * m, 1.0, 7.5);
-    if (player._ypr) player._ypr = clamp(+player._ypr * m, 3, 20);
-    if (player._ypa_abs != null) player._ypa_abs = +player._ypa_abs * m;
-    if (player._cal_pyd != null) player._cal_pyd = +player._cal_pyd * m;
-    if (player._cal_yds != null) player._cal_yds = +player._cal_yds * m;
-    // Yards move fully with the success %. Catches, completions and TDs
-    // move most of the way, so 72% yards is not a 72% drop in volume.
+  function scalePlayerEfficiency(player, m, scoreLocked, only) {
     const volM = clamp(0.55 + 0.45 * m, 0.70, 1.30);
-    if (player._cal_rec != null) player._cal_rec = +player._cal_rec * volM;
-    if (player._cal_comp != null) player._cal_comp = +player._cal_comp * volM;
-    if (player._comp != null) player._comp = clamp(+player._comp * clamp(1 + 0.25 * (m - 1), 0.85, 1.15), 0.50, 0.78);
+    const rush = !only || only === "rush";
+    const rec = !only || only === "rec";
+    const pas = !only || only === "pass";
+    if (rush && player._ypc && (player.pos === "RB" || player.pos === "QB" || (+player._gadget || 0) > 0 || (+player._carry || 0) > 0)) player._ypc = clamp(+player._ypc * m, 1.0, 7.5);
+    if (rec && player._ypr) player._ypr = clamp(+player._ypr * m, 3, 20);
+    if (pas && player._ypa_abs != null) player._ypa_abs = +player._ypa_abs * m;
+    if (pas && player._cal_pyd != null) player._cal_pyd = +player._cal_pyd * m;
+    if (rec && player._cal_yds != null) player._cal_yds = +player._cal_yds * m;
+    if (rush && player._cal_ryd != null) player._cal_ryd = +player._cal_ryd * m;
+    if (rec && player._cal_rec != null) player._cal_rec = +player._cal_rec * volM;
+    if (pas && player._cal_comp != null) player._cal_comp = +player._cal_comp * volM;
+    if (pas && player._comp != null) player._comp = clamp(+player._comp * clamp(1 + 0.25 * (m - 1), 0.85, 1.15), 0.50, 0.78);
     if (!scoreLocked) {
-      if (player._lam_rtd) player._lam_rtd = +player._lam_rtd * volM;
-      if (player._lam_ctd) player._lam_ctd = +player._lam_ctd * volM;
-      if (player._cal_ptd != null) player._cal_ptd = +player._cal_ptd * volM;
+      if (rush && player._lam_rtd) player._lam_rtd = +player._lam_rtd * volM;
+      if (rec && player._lam_ctd) player._lam_ctd = +player._lam_ctd * volM;
+      if (pas && player._cal_ptd != null) player._cal_ptd = +player._cal_ptd * volM;
     }
   }
 
-  function applyPlayerSuccess(side, shares, scoreLocked) {
+  function primarySuccessChannel(player) {
+    if (player.pos === "QB") return "pass";
+    if (player.pos === "RB") return "rush";
+    return "rec";
+  }
+
+  function applyChannelSuccess(side, shares, scoreLocked, only) {
     if (!shares) return false;
     let used = false;
     (side.players || []).forEach(function (player) {
       if (shares[player.name] == null) return;
       const user = +shares[player.name];
       if (!Number.isFinite(user)) return;
-      // Slider is % of the model's projected sim, default 100.
       const m = clamp(user / 100, 0.25, 3.00);
       if (Math.abs(m - 1) < 0.008) return;
-      if (player._userYards != null) return;
-      scalePlayerEfficiency(player, m, scoreLocked);
+      const channel = only || primarySuccessChannel(player);
+      if (hasYardPin(player, channel === "pass" ? "pyd" : channel === "rush" ? "ryd" : "cyd")) return;
+      scalePlayerEfficiency(player, m, scoreLocked, channel);
       used = true;
     });
     return used;
+  }
+
+  function applyPlayerSuccess(side, shares, scoreLocked) {
+    return applyChannelSuccess(side, shares, scoreLocked, null);
   }
 
   function applyGradedBlowout(trailer, leader, by, opts) {
@@ -2936,71 +3013,135 @@
     side.catchers = (side.players || []).filter(function (player) { return player.pos !== "QB" && (+player._weight || 0) > 0; });
   }
 
+  function applyQbRushShares(side, shares) {
+    if (!shares) return false;
+    let used = false;
+    (side.players || []).forEach(function (player) {
+      if (player.pos !== "QB" || shares[player.name] == null) return;
+      const want = +shares[player.name];
+      if (!Number.isFinite(want) || want < 0) return;
+      player._gadget = want;
+      player._qbRushLocked = true;
+      if ((+player._ypc || 0) <= 0) player._ypc = player.qb_rush_ypc == null ? 4.2 : +player.qb_rush_ypc;
+      if (player._cal_ryd != null && want > 0) player._cal_ryd = want * +player._ypc;
+      used = true;
+    });
+    return used;
+  }
+
   function applyUsage(side, usage) {
     if (!usage) return false;
     let used = false;
     if (usage.carries) used = applyCarryShares(side, usage.carries) || used;
     if (usage.targets) used = applyTargetShares(side, usage.targets) || used;
     if (usage.qbAtt) used = applyQbShares(side, usage.qbAtt) || used;
+    if (usage.qbRush) used = applyQbRushShares(side, usage.qbRush) || used;
     if (used) refreshSidePools(side);
     return used;
   }
 
+  function setYardPin(player, key, want) {
+    player._userYardPins = player._userYardPins || {};
+    player._userYardPins[key] = want;
+    if (!player._userYardStat) {
+      player._userYards = want;
+      player._userYardStat = key;
+    }
+  }
+
+  function hasYardPin(player, key) {
+    if (!player) return false;
+    if (player._userYardPins && player._userYardPins[key] != null) return true;
+    return player._userYards != null && (player._userYardStat || (player.pos === "QB" ? "pyd" : "cyd")) === key;
+  }
+
   function setRecYards(player, want, scoreLocked) {
     player._cal_yds = Math.max(0, want);
-    player._userYards = want;
-    player._userYardStat = "cyd";
+    setYardPin(player, "cyd", want);
     if ((+player._cal_rec || 0) > 0.05) player._ypr = Math.max(2.5, want / +player._cal_rec);
   }
 
-  function applyPlayerYards(side, yards, scoreLocked) {
+  function setRushYards(player, want) {
+    const cars = +player._gadget || +player._carry || 0;
+    if (cars > 0.2) player._ypc = want / cars;
+    else if ((+player._ypc || 0) > 0) {
+      const need = Math.max(0.5, want / +player._ypc);
+      player._gadget = need;
+    }
+    player._cal_ryd = want;
+    setYardPin(player, "ryd", want);
+  }
+
+  function applyNamedYards(side, yards, setter) {
     if (!yards) return false;
     let used = false;
     (side.players || []).forEach(function (player) {
       if (yards[player.name] == null) return;
       const want = +yards[player.name];
       if (!Number.isFinite(want) || want < 0) return;
-      player._userYards = want;
-      if (player.pos === "QB") {
-        player._cal_pyd = want;
-        player._userYardStat = "pyd";
-      } else if (player.pos === "RB") {
-        const cars = +player._gadget || +player._carry || 0;
-        const ypc = +player._ypc || player.ypc || 4.5;
-        const rushCur = cars * ypc;
-        if (rushCur >= 1 || cars >= 0.8) {
-          if (cars > 0.2) player._ypc = want / cars;
-          if (player._cal_ryd != null) player._cal_ryd = want;
-          player._userYardStat = "ryd";
-        } else {
-          setRecYards(player, want, scoreLocked);
-        }
-      } else {
-        setRecYards(player, want, scoreLocked);
-      }
+      setter(player, want);
       used = true;
     });
     return used;
   }
 
+  function applyPlayerYards(side, yards, scoreLocked) {
+    return applyNamedYards(side, yards, function (player, want) {
+      if (player.pos === "QB") {
+        player._cal_pyd = want;
+        setYardPin(player, "pyd", want);
+      } else if (player.pos === "RB") {
+        setRushYards(player, want);
+      } else {
+        setRecYards(player, want, scoreLocked);
+      }
+    });
+  }
+
+  function applyPlayerRecYards(side, yards, scoreLocked) {
+    return applyNamedYards(side, yards, function (player, want) { setRecYards(player, want, scoreLocked); });
+  }
+
+  function applyPlayerRushYards(side, yards) {
+    return applyNamedYards(side, yards, function (player, want) { setRushYards(player, want); });
+  }
+
   function pinUserYardMeans(sides, trials, weights, teamPass) {
     sides.forEach(function (side, sideIndex) {
       (side.players || []).forEach(function (player) {
-        if (player._userYards == null || !player.box) return;
-        const want = +player._userYards;
-        if (!Number.isFinite(want) || want < 0) return;
-        const key = player._userYardStat || (player.pos === "QB" ? "pyd" : "cyd");
-        const arr = player.box[key];
-        if (!arr) return;
-        const cur = meanW(arr, weights);
-        if (cur > 0.05) {
-          const scale = want / cur;
-          for (let i = 0; i < trials; i++) arr[i] *= scale;
-        } else {
-          for (let i = 0; i < trials; i++) arr[i] = want;
+        if (!player.box) return;
+        const pins = Object.assign({}, player._userYardPins || {});
+        if (player._userYards != null) {
+          const key = player._userYardStat || (player.pos === "QB" ? "pyd" : "cyd");
+          if (pins[key] == null) pins[key] = +player._userYards;
         }
-        if (key === "pyd" && teamPass && teamPass[sideIndex]) {
-          for (let i = 0; i < trials; i++) teamPass[sideIndex][i] = arr[i];
+        Object.keys(pins).forEach(function (key) {
+          const want = +pins[key];
+          if (!Number.isFinite(want) || want < 0) return;
+          const arr = player.box[key];
+          if (!arr) return;
+          const cur = meanW(arr, weights);
+          if (cur > 0.05) {
+            const scale = want / cur;
+            for (let i = 0; i < trials; i++) arr[i] *= scale;
+          } else {
+            for (let i = 0; i < trials; i++) arr[i] = want;
+          }
+          if (key === "pyd" && teamPass && teamPass[sideIndex]) {
+            for (let i = 0; i < trials; i++) teamPass[sideIndex][i] = arr[i];
+          }
+        });
+        if (player._qbRushLocked && player.box.car && player._gadget != null) {
+          const wantCar = +player._gadget;
+          if (Number.isFinite(wantCar) && wantCar >= 0) {
+            const curCar = meanW(player.box.car, weights);
+            if (curCar > 0.05) {
+              const scale = wantCar / curCar;
+              for (let i = 0; i < trials; i++) player.box.car[i] *= scale;
+            } else {
+              for (let i = 0; i < trials; i++) player.box.car[i] = wantCar;
+            }
+          }
         }
       });
     });
@@ -3048,6 +3189,14 @@
       if (applyPlayerSuccess(away, scenario.playerSuccess.away, awayScoreLocked)) used = true;
       if (applyPlayerSuccess(home, scenario.playerSuccess.home, homeScoreLocked)) used = true;
     }
+    if (scenario.playerRecSuccess) {
+      if (applyChannelSuccess(away, scenario.playerRecSuccess.away, awayScoreLocked, "rec")) used = true;
+      if (applyChannelSuccess(home, scenario.playerRecSuccess.home, homeScoreLocked, "rec")) used = true;
+    }
+    if (scenario.playerRushSuccess) {
+      if (applyChannelSuccess(away, scenario.playerRushSuccess.away, awayScoreLocked, "rush")) used = true;
+      if (applyChannelSuccess(home, scenario.playerRushSuccess.home, homeScoreLocked, "rush")) used = true;
+    }
     const awayRun = finiteNum(scenario.awayRunPct);
     const homeRun = finiteNum(scenario.homeRunPct);
     if (awayRun != null) { applySplitOverride(away, awayRun); used = true; }
@@ -3082,6 +3231,14 @@
     if (scenario.playerYards) {
       if (applyPlayerYards(away, scenario.playerYards.away, awayScoreLocked)) used = true;
       if (applyPlayerYards(home, scenario.playerYards.home, homeScoreLocked)) used = true;
+    }
+    if (scenario.playerRecYards) {
+      if (applyPlayerRecYards(away, scenario.playerRecYards.away, awayScoreLocked)) used = true;
+      if (applyPlayerRecYards(home, scenario.playerRecYards.home, homeScoreLocked)) used = true;
+    }
+    if (scenario.playerRushYards) {
+      if (applyPlayerRushYards(away, scenario.playerRushYards.away)) used = true;
+      if (applyPlayerRushYards(home, scenario.playerRushYards.home)) used = true;
     }
     return used;
   }
@@ -3138,7 +3295,10 @@
   function recGameCap(player) {
     let cap = 200;
     try { cap = volumeCap(player, "rec_yds"); } catch (err) { cap = 200; }
-    if (player && player._userYards != null) cap = Math.max(cap, +player._userYards * 2.5, 80);
+    if (player && (player._userYards != null || (player._userYardPins && (player._userYardPins.cyd != null || player._userYardPins.ryd != null || player._userYardPins.pyd != null)))) {
+      const pinned = player._userYards != null ? +player._userYards : Math.max(+player._userYardPins.pyd || 0, +player._userYardPins.ryd || 0, +player._userYardPins.cyd || 0);
+      cap = Math.max(cap, pinned * 2.5, 80);
+    }
     return cap;
   }
 

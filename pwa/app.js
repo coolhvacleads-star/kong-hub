@@ -3488,6 +3488,10 @@ function defaultScenario(game) {
     usage: cloneUsage(model),
     playerSuccess: clonePlayerSuccess(model),
     playerYards: { away: {}, home: {} },
+    playerRecYards: { away: {}, home: {} },
+    playerRushYards: { away: {}, home: {} },
+    playerRecSuccess: { away: {}, home: {} },
+    playerRushSuccess: { away: {}, home: {} },
   };
 }
 
@@ -3496,17 +3500,24 @@ function cloneUsage(model) {
   ["away", "home"].forEach(key => {
     const src = model[key] && model[key].usage;
     if (!src) return;
+    const qbRush = Object.assign({}, src.qbRush || {});
+    if (!Object.keys(qbRush).length) {
+      (src.players || []).forEach(player => {
+        if (player && player.pos === "QB") qbRush[player.name] = +player.carries || 0;
+      });
+    }
     out[key] = {
       carries: Object.assign({}, src.carries || {}),
       targets: Object.assign({}, src.targets || {}),
       qbAtt: Object.assign({}, src.qbAtt || {}),
+      qbRush: qbRush,
     };
   });
   return out;
 }
 
 function emptyUsage() {
-  return { carries: {}, targets: {}, qbAtt: {} };
+  return { carries: {}, targets: {}, qbAtt: {}, qbRush: {} };
 }
 
 function clonePlayerSuccess(model) {
@@ -3554,6 +3565,10 @@ function ensureScenario(game) {
     usage: mergeUsage(base.usage, saved.usage),
     playerSuccess: mergePlayerSuccess(base.playerSuccess, saved.playerSuccess),
     playerYards: mergePlayerYards(base.playerYards, saved.playerYards),
+    playerRecYards: mergePlayerYards(base.playerRecYards, saved.playerRecYards),
+    playerRushYards: mergePlayerYards(base.playerRushYards, saved.playerRushYards),
+    playerRecSuccess: mergePlayerSuccess(base.playerRecSuccess || { away: {}, home: {} }, saved.playerRecSuccess),
+    playerRushSuccess: mergePlayerSuccess(base.playerRushSuccess || { away: {}, home: {} }, saved.playerRushSuccess),
   }) : base;
   if (row.awaySuccess == null) row.awaySuccess = 0;
   if (row.homeSuccess == null) row.homeSuccess = 0;
@@ -3570,13 +3585,24 @@ function mergeUsage(baseU, savedU) {
   const out = JSON.parse(JSON.stringify(baseU || { away: emptyUsage(), home: emptyUsage() }));
   if (!savedU) return out;
   ["away", "home"].forEach(side => {
-    ["carries", "targets", "qbAtt"].forEach(kind => {
+    ["carries", "targets", "qbAtt", "qbRush"].forEach(kind => {
       const src = savedU[side] && savedU[side][kind];
       if (!src) return;
-      Object.keys(out[side][kind] || {}).forEach(name => {
+      out[side][kind] = out[side][kind] || {};
+      const names = new Set([...Object.keys(out[side][kind] || {}), ...Object.keys(src)]);
+      names.forEach(name => {
         if (src[name] != null) out[side][kind][name] = src[name];
       });
     });
+  });
+  return out;
+}
+
+function qbRushFromPack(pack) {
+  if (pack && pack.qbRush && Object.keys(pack.qbRush).length) return pack.qbRush;
+  const out = {};
+  ((pack && pack.players) || []).forEach(player => {
+    if (player && player.pos === "QB") out[player.name] = +player.carries || 0;
   });
   return out;
 }
@@ -3586,7 +3612,9 @@ function usageDirty(sc, model) {
   return ["away", "home"].some(side => {
     const have = sc.usage[side] || {};
     const want = (model[side] && model[side].usage) || {};
-    return ["carries", "targets", "qbAtt"].some(kind => shareDirty(have[kind], want[kind]));
+    const kinds = ["carries", "targets", "qbAtt"].some(kind => shareDirty(have[kind], want[kind]));
+    const rushDirty = shareDirty(have.qbRush, want.qbRush || qbRushFromPack(want));
+    return kinds || rushDirty;
   });
 }
 
@@ -3641,6 +3669,13 @@ function scenarioDirty(game, sc, model) {
   if (usageDirty(sc, model)) return true;
   if (playerSuccessDirty(sc, model)) return true;
   if (playerYardsDirty(sc)) return true;
+  if (playerYardsDirty({ playerYards: sc.playerRecYards })) return true;
+  if (playerYardsDirty({ playerYards: sc.playerRushYards })) return true;
+  if (playerSuccessDirty({ playerSuccess: sc.playerRecSuccess }, model) && sc.playerRecSuccess) {
+    const dirty = ["away", "home"].some(side => Object.values((sc.playerRecSuccess && sc.playerRecSuccess[side]) || {}).some(v => Math.abs((+v || 0) - 100) >= 1));
+    if (dirty) return true;
+  }
+  if (sc.playerRushSuccess && ["away", "home"].some(side => Object.values((sc.playerRushSuccess[side]) || {}).some(v => Math.abs((+v || 0) - 100) >= 1))) return true;
   if (sc.blowoutTrail && +sc.blowoutBy >= 1) return true;
   return false;
 }
@@ -3669,6 +3704,7 @@ function scenarioPayload(game, sc, model) {
       ["carries", "targets", "qbAtt"].forEach(kind => {
         if (shareDirty(have[kind], want[kind])) row[kind] = Object.assign({}, have[kind]);
       });
+      if (shareDirty(have.qbRush, want.qbRush || qbRushFromPack(want))) row.qbRush = Object.assign({}, have.qbRush);
       if (Object.keys(row).length) payload.usage[side] = row;
     });
     if (!Object.keys(payload.usage).length) delete payload.usage;
@@ -3686,17 +3722,44 @@ function scenarioPayload(game, sc, model) {
     });
     if (!Object.keys(payload.playerSuccess).length) delete payload.playerSuccess;
   }
-  if (playerYardsDirty(sc)) {
-    payload.playerYards = {};
+  function packYardMap(src) {
+    const out = {};
     ["away", "home"].forEach(side => {
       const row = {};
-      Object.entries((sc.playerYards && sc.playerYards[side]) || {}).forEach(([name, val]) => {
+      Object.entries((src && src[side]) || {}).forEach(([name, val]) => {
         if (val != null && Number.isFinite(+val)) row[name] = +val;
       });
-      if (Object.keys(row).length) payload.playerYards[side] = row;
+      if (Object.keys(row).length) out[side] = row;
     });
-    if (!Object.keys(payload.playerYards).length) delete payload.playerYards;
+    return Object.keys(out).length ? out : null;
   }
+  if (playerYardsDirty(sc)) {
+    const packed = packYardMap(sc.playerYards);
+    if (packed) payload.playerYards = packed;
+  }
+  if (playerYardsDirty({ playerYards: sc.playerRecYards })) {
+    const packed = packYardMap(sc.playerRecYards);
+    if (packed) payload.playerRecYards = packed;
+  }
+  if (playerYardsDirty({ playerYards: sc.playerRushYards })) {
+    const packed = packYardMap(sc.playerRushYards);
+    if (packed) payload.playerRushYards = packed;
+  }
+  function packSuccess(src, fallback100) {
+    const out = {};
+    ["away", "home"].forEach(side => {
+      const row = {};
+      Object.entries((src && src[side]) || {}).forEach(([name, val]) => {
+        if (val != null && Number.isFinite(+val) && Math.abs(+val - (fallback100 ? 100 : 0)) >= 1) row[name] = +val;
+      });
+      if (Object.keys(row).length) out[side] = row;
+    });
+    return Object.keys(out).length ? out : null;
+  }
+  const recS = packSuccess(sc.playerRecSuccess, true);
+  if (recS) payload.playerRecSuccess = recS;
+  const rushS = packSuccess(sc.playerRushSuccess, true);
+  if (rushS) payload.playerRushSuccess = rushS;
   if (sc.blowoutTrail && +sc.blowoutBy >= 1) {
     payload.blowoutTrail = sc.blowoutTrail;
     payload.blowoutBy = +sc.blowoutBy;
@@ -4080,15 +4143,13 @@ function seasonAverages(player) {
   };
 }
 
-function yardsMaxFor(player, modelYds) {
+function yardsMaxFor(player, modelYds, kind) {
   const s = seasonAverages(player);
-  const high = player && player.pos === "QB" ? (+s.pass_yds_high || 0)
-    : player && player.pos === "RB" ? Math.max(+s.rush_yds_high || 0, +s.rec_yds_high || 0)
-    : (+s.rec_yds_high || 0);
-  const seasonYds = player && player.pos === "QB" ? (+s.pass_yds_pg || 0)
-    : player && player.pos === "RB" ? Math.max(+s.rush_yds_pg || 0, +s.rec_yds_pg || 0)
-    : (+s.rec_yds_pg || 0);
-  return Math.max(40, Math.ceil(Math.max(high, seasonYds * 2, 3 * (modelYds || 0), 40)));
+  const channel = kind || (player && player.pos === "QB" ? "pass" : player && player.pos === "RB" ? "rush" : "rec");
+  const high = channel === "pass" ? (+s.pass_yds_high || 0) : channel === "rush" ? (+s.rush_yds_high || 0) : (+s.rec_yds_high || 0);
+  const seasonYds = channel === "pass" ? (+s.pass_yds_pg || 0) : channel === "rush" ? (+s.rush_yds_pg || 0) : (+s.rec_yds_pg || 0);
+  const floor = channel === "rec" && player && player.pos === "RB" ? 25 : channel === "rush" && player && player.pos === "QB" ? 25 : 40;
+  return Math.max(floor, Math.ceil(Math.max(high, seasonYds * 2, 3 * (modelYds || 0), floor)));
 }
 
 function primaryYards(player) {
@@ -4154,6 +4215,8 @@ function seasonChips(player, modelYds, kind) {
     add("Att/g", s.att_pg, player.att);
     add("Comp/g", s.comp_pg, player.comp);
     add("Pass yds/g", s.pass_yds_pg, modelYds || player.passYds);
+    add("Car/g", s.carries_pg, player.carries);
+    add("Rush yds/g", s.rush_yds_pg, player.rushYds);
   } else {
     if (s.tgt_share != null) add("Tgt shr", s.tgt_share, null, "%");
     add("Tgt/g", s.tgt_pg, player.targets);
@@ -4191,10 +4254,14 @@ function usagePanel(game, sc, model) {
   head.textContent = "Players";
   const hint = document.createElement("p");
   hint.className = "hint";
-  hint.textContent = "Season averages sit next to the sim. Usage moves his share and rebalances teammates. Yards is a direct projection — it is not capped at 160% of the sim. Tap a name for the full stat page.";
+  hint.textContent = "Season averages sit next to the sim. Usage moves his share and rebalances teammates. RBs also have receiving sliders, QBs have a rush slider. Yards is a direct projection — it is not capped at 160% of the sim. Tap a name for the full stat page.";
   box.append(head, hint);
   if (!sc.playerSuccess) sc.playerSuccess = { away: {}, home: {} };
   if (!sc.playerYards) sc.playerYards = { away: {}, home: {} };
+  if (!sc.playerRecYards) sc.playerRecYards = { away: {}, home: {} };
+  if (!sc.playerRushYards) sc.playerRushYards = { away: {}, home: {} };
+  if (!sc.playerRecSuccess) sc.playerRecSuccess = { away: {}, home: {} };
+  if (!sc.playerRushSuccess) sc.playerRushSuccess = { away: {}, home: {} };
   if (!sc.usage) sc.usage = { away: emptyUsage(), home: emptyUsage() };
 
   ["away", "home"].forEach(key => {
@@ -4208,6 +4275,10 @@ function usagePanel(game, sc, model) {
     const teammates = (game.engine[key].players || []);
     const rates = sc.playerSuccess[key] || (sc.playerSuccess[key] = {});
     const yardsMap = sc.playerYards[key] || (sc.playerYards[key] = {});
+    const recYardsMap = sc.playerRecYards[key] || (sc.playerRecYards[key] = {});
+    const rushYardsMap = sc.playerRushYards[key] || (sc.playerRushYards[key] = {});
+    const recRates = sc.playerRecSuccess[key] || (sc.playerRecSuccess[key] = {});
+    const rushRates = sc.playerRushSuccess[key] || (sc.playerRushSuccess[key] = {});
 
     const teamBox = document.createElement("details");
     teamBox.className = "sc-team-list";
@@ -4373,6 +4444,154 @@ function usagePanel(game, sc, model) {
         stepWrap.append(minus, num, plus);
         yardsRow.append(yardsLab, stepWrap, range);
         card.append(yardsRow);
+
+        function addYardsBlock(map, rateMap, modelVal, label, kind, cls) {
+          if (rateMap[player.name] == null) rateMap[player.name] = 100;
+          const cap = yardsMaxFor(full, modelVal, kind);
+          const row = document.createElement("div");
+          row.className = "sz-ctrl yards" + (cls ? " " + cls : "");
+          const lab = document.createElement("div");
+          lab.className = "lab";
+          const strong = document.createElement("strong");
+          const hint = document.createElement("span");
+          hint.className = "hint";
+          const cur = () => {
+            if (map[player.name] != null) return +map[player.name];
+            const pct = +rateMap[player.name] || 100;
+            return Math.round((modelVal * pct / 100) * 10) / 10;
+          };
+          const paint = () => {
+            const y = cur();
+            const pct = modelVal > 0.2 ? Math.round(y / modelVal * 100) : 100;
+            strong.textContent = "Yards  " + (Number.isFinite(y) ? y.toFixed(y >= 10 ? 0 : 1) : "—") + "  " + label;
+            hint.textContent = "sim " + (modelVal ? modelVal.toFixed(1) : "—") + "  ·  " + pct + "% of sim";
+          };
+          paint();
+          lab.append(strong, hint);
+          const wrap = document.createElement("div");
+          wrap.className = "sz-step";
+          const minusB = document.createElement("button");
+          minusB.type = "button"; minusB.textContent = "–";
+          const plusB = document.createElement("button");
+          plusB.type = "button"; plusB.textContent = "+";
+          const numB = document.createElement("input");
+          numB.type = "number"; numB.min = "0"; numB.max = String(cap); numB.step = "1";
+          numB.value = String(Math.round(cur()));
+          const rangeB = document.createElement("input");
+          rangeB.type = "range"; rangeB.min = "0"; rangeB.max = String(cap); rangeB.step = "1";
+          rangeB.value = String(Math.round(cur()));
+          const setVal = (val) => {
+            const y = Math.max(0, Math.min(cap, Math.round(+val)));
+            map[player.name] = y;
+            if (modelVal > 0.2) rateMap[player.name] = Math.round(y / modelVal * 100);
+            numB.value = String(y);
+            rangeB.value = String(y);
+            paint();
+            saveScenario(game.id, sc);
+          };
+          minusB.onclick = () => setVal(cur() - 1);
+          plusB.onclick = () => setVal(cur() + 1);
+          numB.oninput = () => { if (numB.value !== "") setVal(numB.value); };
+          rangeB.oninput = () => setVal(rangeB.value);
+          wrap.append(minusB, numB, plusB);
+          row.append(lab, wrap, rangeB);
+          card.append(row);
+        }
+
+        function addShareBlock(kind, shareName, cls) {
+          if (!usage[kind]) usage[kind] = Object.assign({}, modelU[kind] || {});
+          const modelShare = +((modelU[kind] || {})[player.name]) || 0;
+          const live = () => Math.round(+((usage[kind] || {})[player.name]) || 0);
+          const ceil = kind === "targets" ? Math.max(45, Math.min(50, Math.round(Math.max(modelShare, 1) * 3))) : Math.max(30, Math.min(85, Math.round(Math.max(modelShare, 1) * 3)));
+          const row = document.createElement("div");
+          row.className = "sz-ctrl" + (cls ? " " + cls : "");
+          const lab = document.createElement("div");
+          lab.className = "lab";
+          const strong = document.createElement("strong");
+          const hint = document.createElement("span");
+          hint.className = "hint";
+          const paint = () => { strong.textContent = "Usage  " + live() + "% " + shareName; hint.textContent = "sim " + Math.round(modelShare) + "%"; };
+          paint();
+          lab.append(strong, hint);
+          const rangeB = document.createElement("input");
+          rangeB.type = "range"; rangeB.min = "0"; rangeB.max = String(ceil); rangeB.step = "1";
+          rangeB.value = String(live());
+          rangeB.setAttribute("data-share", kind);
+          rangeB.setAttribute("data-name", player.name);
+          strong.setAttribute("data-usage-lab-extra", kind);
+          rangeB.oninput = () => {
+            bumpShare(usage[kind], player.name, +rangeB.value);
+            sc.usage[key] = usage;
+            paint();
+            posBox.querySelectorAll(".sz-card").forEach(other => {
+              const inp = other.querySelector("input[data-share='" + kind + "']");
+              const st = other.querySelector("[data-usage-lab-extra='" + kind + "']");
+              if (inp) {
+                const nm = inp.getAttribute("data-name");
+                const v = Math.round(+(usage[kind][nm]) || 0);
+                inp.value = String(v);
+                if (st) st.textContent = "Usage  " + v + "% " + shareName;
+              }
+            });
+            // Also refresh WR/TE target labels in other position lists on this team
+            teamBox.querySelectorAll("input[data-share='" + kind + "']").forEach(inp => {
+              const nm = inp.getAttribute("data-name");
+              const v = Math.round(+(usage[kind][nm]) || 0);
+              inp.value = String(v);
+              const st = inp.closest(".sz-card") && inp.closest(".sz-card").querySelector("[data-usage-lab], [data-usage-lab-extra='" + kind + "']");
+              if (st) st.textContent = "Usage  " + v + "% " + (st.getAttribute("data-usage-lab-extra") === kind || st.hasAttribute("data-usage-lab") ? (kind === "targets" ? "target share" : shareName) : shareName);
+            });
+            saveScenario(game.id, sc);
+          };
+          row.append(lab, rangeB);
+          card.append(row);
+        }
+
+        function addCountBlock(map, modelVal, label, cls, capCeil) {
+          if (map[player.name] == null) map[player.name] = modelVal;
+          const cap = Math.max(capCeil, Math.ceil(Math.max(modelVal * 3, 8)));
+          const row = document.createElement("div");
+          row.className = "sz-ctrl" + (cls ? " " + cls : "");
+          const lab = document.createElement("div");
+          lab.className = "lab";
+          const strong = document.createElement("strong");
+          const hint = document.createElement("span");
+          hint.className = "hint";
+          const cur = () => +map[player.name] || 0;
+          const paint = () => { strong.textContent = label + "  " + cur().toFixed(1); hint.textContent = "sim " + (modelVal || 0).toFixed(1); };
+          paint();
+          lab.append(strong, hint);
+          const rangeB = document.createElement("input");
+          rangeB.type = "range"; rangeB.min = "0"; rangeB.max = String(cap); rangeB.step = "0.5";
+          rangeB.value = String(cur());
+          rangeB.oninput = () => {
+            map[player.name] = Math.max(0, +rangeB.value);
+            sc.usage[key] = usage;
+            paint();
+            saveScenario(game.id, sc);
+          };
+          row.append(lab, rangeB);
+          card.append(row);
+        }
+
+        if (player.pos === "RB") {
+          const sub = document.createElement("div");
+          sub.className = "sz-subhead";
+          sub.textContent = "Receiving";
+          card.append(sub);
+          addShareBlock("targets", "target share", "alt");
+          addYardsBlock(recYardsMap, recRates, +player.recYds || 0, "rec yds", "rec", "alt");
+        }
+        if (player.pos === "QB") {
+          if (!usage.qbRush) usage.qbRush = Object.assign({}, modelU.qbRush || qbRushFromPack(modelU));
+          const sub = document.createElement("div");
+          sub.className = "sz-subhead";
+          sub.textContent = "Rushing";
+          card.append(sub);
+          addCountBlock(usage.qbRush, +player.carries || 0, "Rush att", "alt", 16);
+          addYardsBlock(rushYardsMap, rushRates, +player.rushYds || 0, "rush yds", "rush", "alt");
+        }
+
         posBox.append(card);
       });
       teamBox.append(posBox);
@@ -5716,6 +5935,72 @@ function renderStats(app) {
     app.append(card);
   }
 
+  (function renderPressure() {
+    const unit = (engine && engine.unit) || (player && player.unit) || (board && board.unit) || {};
+    const pos = String((who && who.pos) || player.pos || "").toUpperCase().replace(/[\s-]/g, "");
+    const rusherPos = /^(DE|DT|NT|OLB|LOLB|ROLB|EDGE|LDE|RDE|DL|IDL)$/.test(pos);
+    const hasRush = rusherPos || unit.press_rate != null || unit.press_pg != null;
+    const qb = player.pos === "QB" || who.pos === "QB" || player.qb_press_comp != null || player.qb_press_faced_pct != null;
+    if (!hasRush && !qb) return;
+    const card = dossierSection(qb && !hasRush ? "Under pressure" : "Pass-rush pressure");
+    const pairs = [];
+    if (hasRush) {
+      if (unit.press_rate != null) pairs.push(["Pressure rate", Math.round(+unit.press_rate * 1000) / 10 + "% of dropbacks faced"]);
+      if (unit.press_pg != null) pairs.push(["Pressures / g", Number(unit.press_pg).toFixed(2)]);
+      if (unit.press != null) pairs.push(["Pressures", String(Math.round(+unit.press)) + (unit.press_db != null ? "  on " + Math.round(+unit.press_db) + " dropbacks faced" : "")]);
+      if (unit.press_to_sack != null) pairs.push(["Press → sack", Math.round(+unit.press_to_sack * 1000) / 10 + "%"]);
+      if (unit.blitz_rate != null) pairs.push(["Blitz rate", Math.round(+unit.blitz_rate * 1000) / 10 + "%"]);
+      const note = document.createElement("p");
+      note.className = "hint";
+      note.textContent = "Pressure rate is pressures divided by team dropbacks faced. PFR's 2026 defense file has no individual pass-rush snap count.";
+      card.append(note);
+    }
+    if (qb) {
+      const faced = player.qb_press_faced_pct;
+      if (faced != null) pairs.push(["Pressure % faced", Math.round(+faced * 1000) / 10 + "%" + (player.qb_press_faced_n != null ? "  (" + player.qb_press_faced_n + " pressures)" : "")]);
+      const rows = [
+        ["", "Pressured", "Clean pocket"],
+        ["Comp %", player.qb_press_comp, player.qb_clean_comp],
+        ["Y/A", player.qb_press_ypa, player.qb_clean_ypa],
+        ["Sack rate", player.qb_press_sack, player.qb_clean_sack],
+        ["INT rate", player.qb_press_int, player.qb_clean_int],
+      ];
+      const have = rows.slice(1).some(r => r[1] != null || r[2] != null);
+      if (have) {
+        const table = document.createElement("table");
+        table.className = "box season";
+        rows.forEach((row, i) => {
+          const tr = document.createElement("tr");
+          row.forEach((cell, j) => {
+            const el = document.createElement(i === 0 || j === 0 ? "th" : "td");
+            if (j === 0 || i === 0) el.textContent = cell == null ? "" : String(cell);
+            else if (cell == null) el.textContent = "—";
+            else if (row[0] === "Y/A") el.textContent = Number(cell).toFixed(1);
+            else el.textContent = Math.round(+cell * 1000) / 10 + "%";
+            tr.append(el);
+          });
+          table.append(tr);
+        });
+        card.append(table);
+        const src = document.createElement("p");
+        src.className = "hint";
+        src.textContent = player.press_source
+          || "2026 play-level pressure is qb_hit or sack (hurries are not tagged). Blended with 2025 was_pressure when both exist. Pressure % faced is from PFR times_pressured_pct.";
+        if (player.qb_press_n != null || player.qb_press_n_2026 != null) {
+          src.textContent += " Sample: " + [player.qb_press_n != null ? player.qb_press_n + " dropbacks in 2025" : null, player.qb_press_n_2026 != null ? player.qb_press_n_2026 + " pressured dropbacks in 2026" : null].filter(Boolean).join(", ") + ".";
+        }
+        card.append(src);
+      } else if (faced == null) {
+        const miss = document.createElement("p");
+        miss.className = "hint";
+        miss.textContent = "No pressured-vs-clean split is on file for this quarterback yet.";
+        card.append(miss);
+      }
+    }
+    if (pairs.length) dossierDl(card, pairs);
+    app.append(card);
+  })();
+
   const notes = [];
   if (board && board.defense) notes.push(board.defense);
   if (board && board.usage_flag) notes.push((board.usage_reason || "Usage") + (board.usage_cap != null ? "  ·  cap " + board.usage_cap : ""));
@@ -5881,6 +6166,8 @@ function renderStats(app) {
 .sz-chip.low { background: color-mix(in srgb, #f5c542 22%, transparent); }
 .sz-ctrl { margin-top: 8px; }
 .sz-ctrl .lab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 2px; }
+.sz-ctrl.alt { margin-top: 6px; }
+.sz-subhead { margin: 10px 0 0; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
 .sz-step {
   display: flex;
   align-items: center;

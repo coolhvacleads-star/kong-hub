@@ -743,6 +743,10 @@
         const base = league.ngs_ryoe == null ? 0 : +league.ngs_ryoe;
         player._ypc = clamp(player._ypc * clamp(1 + 0.05 * clamp(+player.ngs_ryoe - base, -1.5, 1.5), 0.94, 1.10), 3.4, 5.3);
       }
+      const olRbwr = (side.unit_ol || {}).rbwr;
+      if (olRbwr != null && league.rbwr) {
+        player._ypc = clamp(player._ypc * clamp(1 + 0.05 * clamp((+olRbwr - +league.rbwr) / 0.08, -1, 1), 0.94, 1.08), 3.4, 5.3);
+      }
       player._carry = Math.max(+player.carry || 0, 0) * recencyMult(player, "car");
       const coverBase = player.pos === "WR" ? (slotHeavy(player) ? corners.nickel : corners.outside) : (player.pos === "TE" || player.pos === "RB" ? lbMult : covMult);
       const cover = coverBase * (+player.cmp_mult || 1);
@@ -1991,6 +1995,21 @@
       if (right.names.length && Math.abs(right.score) >= 0.12) lines.push(oppName + " RDE/ROLB " + namesOf(right.names) + " vs " + ownName + " LT: sack " + pctSigned(right.score * UNIT_CAP));
       if (unk.names.length && Math.abs(unk.score) >= 0.12 && !left.names.length && !right.names.length) lines.push(oppName + " edge " + namesOf(unk.names) + " vs " + ownName + " tackles: sack " + pctSigned(unk.score * UNIT_CAP));
       if (inside.names.length && Math.abs(inside.score) >= 0.12) lines.push(oppName + " interior " + namesOf(inside.names) + " vs " + ownName + " G/C: sack " + pctSigned(inside.score * UNIT_CAP));
+      const olBlob = (side && side.unit_ol) || {};
+      const lgPbwr = league.pbwr;
+      if (olBlob.pbwr != null && lgPbwr) {
+        const z = clamp((+olBlob.pbwr - +lgPbwr) / 0.08, -1, 1);
+        if (Math.abs(z) >= 0.25) {
+          const tagged = (olBlob.line || []).filter(function (row) { return !row.out && row.pbwr != null && row.pbwr_source === "individual"; })
+            .sort(function (a, b) { return b.pbwr - a.pbwr; }).slice(0, 2);
+          const who = tagged.length ? tagged.map(function (row) { return row.name + " " + Math.round(row.pbwr * 100) + "%"; }).join(", ") : "line";
+          lines.push(ownName + " pass block " + Math.round(olBlob.pbwr * 100) + "% (" + who + (olBlob.pbwr_source === "team_estimated" ? ", team est." : "") + ") · pressure " + pctSigned(-z * 0.08));
+        }
+      }
+      if (olBlob.rbwr != null && league.rbwr) {
+        const z = clamp((+olBlob.rbwr - +league.rbwr) / 0.08, -1, 1);
+        if (Math.abs(z) >= 0.25) lines.push(ownName + " run block " + Math.round(olBlob.rbwr * 100) + "% · YPC " + pctSigned(z * 0.06));
+      }
 
       function covScore(row) {
         const unit = unitBlob(row);
@@ -2167,6 +2186,7 @@
     const allow = ol.press_allow;
     const lgAllow = league.press_allow != null ? league.press_allow : (league.unit && league.unit.press_allow);
     if (allow != null && lgAllow) rate *= clamp(1 + 0.25 * (allow - lgAllow) / 0.08, 0.94, 1.06);
+    if (ol.pbwr != null && league.pbwr) rate *= clamp(1 - 0.30 * clamp((+ol.pbwr - +league.pbwr) / 0.08, -1, 1), 0.90, 1.10);
     return rate * (1 - cut);
   }
 

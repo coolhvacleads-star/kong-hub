@@ -2681,6 +2681,13 @@ function renderGames(app) {
       pill.textContent = text;
       pills.append(pill);
     });
+    if (game.house_label) {
+      const house = document.createElement("span");
+      house.className = "chip house-line" + (game.house_flag ? " flag" : "");
+      house.textContent = game.house_label + (game.house_flag ? "  ·  agrees with sim vs Vegas" : "");
+      house.append(" ", tipBtn("house_line"));
+      pills.append(house);
+    }
     const go = document.createElement("button");
     go.className = "go";
     go.type = "button";
@@ -3211,6 +3218,13 @@ function renderMatch(app) {
     + " · Total " + (simmed ? state.sim.total.toFixed(1) : (game.total ?? "—"))
     + " · " + weatherBadge(game)
     + (simmed ? " · Home win " + homePct + "% · " + state.sim.n.toLocaleString() + " draws" : " · Vegas implied");
+  let houseMeta = null;
+  if (game.house_label) {
+    houseMeta = document.createElement("div");
+    houseMeta.className = "meta house-line" + (game.house_flag ? " flag" : "");
+    houseMeta.textContent = game.house_label + (game.house_flag ? "  ·  house and sim both disagree with Vegas by 3+ points" : "");
+    houseMeta.append(" ", tipBtn("house_line"));
+  }
   const row = document.createElement("div");
   row.className = "sim-row";
   [[1000, "⚡ Sim 1,000×", "k"], [10000, "🔥 Sim 10,000×", "hot"]].forEach(([n, label, cls]) => {
@@ -3220,7 +3234,9 @@ function renderMatch(app) {
     btn.onclick = () => runSim(game, n);
     row.append(btn);
   });
-  head.append(split, tug, meta, row);
+  head.append(split, tug, meta);
+  if (houseMeta) head.append(houseMeta);
+  head.append(row);
   app.append(head);
   app.append(weightStrip(game));
   const statsEl = teamStatsPanel(game);
@@ -5764,7 +5780,11 @@ const STAT_GUIDE = {
   ngs_catch: { title: "Catch %", body: "Catches divided by targets, from Next Gen Stats. Official catch % over expected is not in the nflverse NGS receiving file (there is no expected catch % column), so this is raw catch rate, not an over-expected number. It is shown on the page and in last-3-week trends; the sim still uses the existing catch and open model." },
   ngs_ryoe: { title: "Rush yards over expected", body: "Rushing yards per attempt versus Next Gen Stats expectation. Positive is better. A back clearly above the league gets a small yards-per-carry bump in the sim (capped around ±10%). It does not change carry volume." },
   ngs_eff: { title: "Rushing efficiency", body: "Next Gen Stats path efficiency: distance traveled divided by yards gained. Lower is better (a more direct path). It is shown on the page and as a last-3-week arrow (up means a more efficient path). The sim uses rush yards over expected for the yards tilt, so this is not stacked." },
-  ngs_box8: { title: "% of attempts vs 8+ box", body: "Share of rushes against eight or more defenders in the box, from Next Gen Stats. A high rate means tougher looks, often near the goal line. It is shown as context and a last-3-week trend. The sim already uses rush yards over expected, which accounts for those looks, so this is not applied twice." }
+  ngs_box8: { title: "% of attempts vs 8+ box", body: "Share of rushes against eight or more defenders in the box, from Next Gen Stats. A high rate means tougher looks, often near the goal line. It is shown as context and a last-3-week trend. The sim already uses rush yards over expected, which accounts for those looks, so this is not applied twice." },
+  pbwr: { title: "Pass block win rate", body: "ESPN pass block win rate, republished by nfllines.com: the share of pass-block snaps the lineman (or the team) wins. Higher is better. Individual rates exist only for the leaderboard (roughly the top 20 tackles and interior). Unlisted starters use the team rate and are marked estimated. A line clearly above the league trims opponent pressure modestly (about ±10%, capped). This is a win rate, not pressures allowed — those still come from the team." },
+  rbwr: { title: "Run block win rate", body: "ESPN run block win rate, republished by nfllines.com. Higher is better. Individual rates are only on the run-block leaderboard; everyone else gets the team rate, marked estimated. A stronger line gives a small yards-per-carry bump in the sim (capped around ±8%)." },
+  prwr: { title: "Pass rush win rate", body: "ESPN pass rush win rate for edge rushers and tackles, republished by nfllines.com when the defender is on the leaderboard. Higher is better for the defense. It is shown next to the rusher's pressure rate. The sim already uses pressure rate for the matchup; this is the official win-rate companion, not a second stacked pressure boost." },
+  house_line: { title: "House algorithm", body: "nfllines.com's house formula spread, as a second opinion next to Vegas. Their live record is 52.8% ATS for 2023–26 and 50.6% for 2026. Break-even after the juice is 52.4%. The higher replayed number on their site does not count. A flag appears when both the house line and Kong's sim disagree with Vegas by 3 or more points in the same direction." }
 };
 
 function tipBtn(key) {
@@ -6187,10 +6207,16 @@ function renderStats(app) {
       const pairs = [];
       if (unitOl.press_allow != null) pairs.push(["Team pressures allowed", Math.round(+unitOl.press_allow * 1000) / 10 + "% of dropbacks", "ol_press"]);
       if (unitOl.sack_allow != null) pairs.push(["Team sacks allowed", Math.round(+unitOl.sack_allow * 1000) / 10 + "% of dropbacks", "ol_press"]);
+      if (unitOl.pbwr != null) pairs.push(["Line pass block win rate", Math.round(+unitOl.pbwr * 1000) / 10 + "%" + (unitOl.pbwr_source === "team_estimated" ? "  (team, estimated)" : ""), "pbwr"]);
+      if (unitOl.rbwr != null) pairs.push(["Line run block win rate", Math.round(+unitOl.rbwr * 1000) / 10 + "%" + (unitOl.rbwr_source === "team_estimated" ? "  (team, estimated)" : ""), "rbwr"]);
+      const unit = (engine && engine.unit) || (player && player.unit) || {};
+      if (unit.pbwr != null) pairs.push(["Pass block win rate", Math.round(+unit.pbwr * 1000) / 10 + "%" + (unit.pbwr_source === "team_estimated" ? "  (team, estimated)" : ""), "pbwr"]);
+      if (unit.rbwr != null) pairs.push(["Run block win rate", Math.round(+unit.rbwr * 1000) / 10 + "%" + (unit.rbwr_source === "team_estimated" ? "  (team, estimated)" : ""), "rbwr"]);
+      if (unit.prwr != null) pairs.push(["Pass rush win rate", Math.round(+unit.prwr * 1000) / 10 + "%", "prwr"]);
       dossierDl(card, pairs);
       const note = document.createElement("p");
       note.className = "hint";
-      note.textContent = unitOl.press_allow_note || "Individual pressures allowed by LT/LG/C/RG/RT are not in any free 2026 file. The sim uses the team rate, split across the active starters.";
+      note.textContent = unitOl.pbwr_note || unitOl.press_allow_note || "Individual pressures allowed are still team-level. Pass and run block win rates are ESPN numbers via nfllines.com; unlisted starters use the team rate and are marked estimated.";
       card.append(note);
       app.append(card);
     }
@@ -6371,6 +6397,8 @@ function renderStats(app) {
 .chip.line-move { margin-left: 6px; }
 .chip.line-move.up { color: #4ade80; }
 .chip.line-move.down { color: #f87171; }
+.chip.house-line, .meta.house-line { opacity: 0.9; }
+.chip.house-line.flag, .meta.house-line.flag { color: #fbbf24; font-weight: 700; }
 .sz-step {
   display: flex;
   align-items: center;

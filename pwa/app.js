@@ -2995,15 +2995,14 @@ function navTo(tab) {
 }
 
 function openPlayer(name, stat, line) {
-  pushNav();
-  state.override = null;
-  state.player = name;
-  state.stat = stat;
-  state.line = line;
-  state.tab = "calc";
   const player = state.data && state.data.players.find(item => item.name === name);
-  fillBook(player, stat);
-  render();
+  if (stat) {
+    state.player = name;
+    state.stat = stat;
+    state.line = line;
+    if (player) fillBook(player, stat);
+  }
+  openPlayerDossier({ name, pos: player && player.pos, team: player && player.team, espn_id: player && player.espn_id, game: player && player.game }, player && player.team);
 }
 
 function games() { return state.data.games.map(g => g.id); }
@@ -3488,6 +3487,7 @@ function defaultScenario(game) {
     homeSuccess: 0,
     usage: cloneUsage(model),
     playerSuccess: clonePlayerSuccess(model),
+    playerYards: { away: {}, home: {} },
   };
 }
 
@@ -3532,6 +3532,19 @@ function mergePlayerSuccess(baseS, savedS) {
   return out;
 }
 
+function mergePlayerYards(baseY, savedY) {
+  const out = JSON.parse(JSON.stringify(baseY || { away: {}, home: {} }));
+  if (!savedY) return out;
+  ["away", "home"].forEach(side => {
+    const src = savedY[side] || {};
+    out[side] = out[side] || {};
+    Object.keys(src).forEach(name => {
+      if (src[name] != null && Number.isFinite(+src[name])) out[side][name] = +src[name];
+    });
+  });
+  return out;
+}
+
 function ensureScenario(game) {
   if (state.scenario && state.scenario.gameId === game.id) return state.scenario;
   const saved = loadScenarios()[game.id];
@@ -3540,6 +3553,7 @@ function ensureScenario(game) {
     weather: Object.assign({}, base.weather, saved.weather || {}),
     usage: mergeUsage(base.usage, saved.usage),
     playerSuccess: mergePlayerSuccess(base.playerSuccess, saved.playerSuccess),
+    playerYards: mergePlayerYards(base.playerYards, saved.playerYards),
   }) : base;
   if (row.awaySuccess == null) row.awaySuccess = 0;
   if (row.homeSuccess == null) row.homeSuccess = 0;
@@ -3589,7 +3603,7 @@ function shareDirty(have, want) {
 function bumpShare(map, name, nextPct) {
   const names = Object.keys(map);
   if (!names.includes(name)) return map;
-  const next = Math.max(0, Math.min(90, Math.round(+nextPct * 10) / 10));
+  const next = Math.max(0, Math.min(85, Math.round(+nextPct * 10) / 10));
   const others = names.filter(item => item !== name);
   const oldRest = others.reduce((sum, item) => sum + (+map[item] || 0), 0);
   const rest = Math.max(0, 100 - next);
@@ -3626,6 +3640,7 @@ function scenarioDirty(game, sc, model) {
   if (+sc.homeSuccess) return true;
   if (usageDirty(sc, model)) return true;
   if (playerSuccessDirty(sc, model)) return true;
+  if (playerYardsDirty(sc)) return true;
   if (sc.blowoutTrail && +sc.blowoutBy >= 1) return true;
   return false;
 }
@@ -3671,6 +3686,17 @@ function scenarioPayload(game, sc, model) {
     });
     if (!Object.keys(payload.playerSuccess).length) delete payload.playerSuccess;
   }
+  if (playerYardsDirty(sc)) {
+    payload.playerYards = {};
+    ["away", "home"].forEach(side => {
+      const row = {};
+      Object.entries((sc.playerYards && sc.playerYards[side]) || {}).forEach(([name, val]) => {
+        if (val != null && Number.isFinite(+val)) row[name] = +val;
+      });
+      if (Object.keys(row).length) payload.playerYards[side] = row;
+    });
+    if (!Object.keys(payload.playerYards).length) delete payload.playerYards;
+  }
   if (sc.blowoutTrail && +sc.blowoutBy >= 1) {
     payload.blowoutTrail = sc.blowoutTrail;
     payload.blowoutBy = +sc.blowoutBy;
@@ -3684,6 +3710,11 @@ function modelSuccessMap(model, side) {
     out[player.name] = 100;
   });
   return out;
+}
+
+function playerYardsDirty(sc) {
+  if (!sc || !sc.playerYards) return false;
+  return ["away", "home"].some(side => Object.keys(sc.playerYards[side] || {}).some(name => sc.playerYards[side][name] != null));
 }
 
 function playerSuccessDirty(sc, model) {
@@ -4006,6 +4037,153 @@ function actualUsageText(player, teammates, kind) {
   return "Actual L3: " + pct(ptgt, l3tgt) + "% tgt";
 }
 
+function enginePlayer(name, team) {
+  const games = (state.data && state.data.games) || [];
+  for (let i = 0; i < games.length; i++) {
+    const game = games[i];
+    for (const key of ["away", "home"]) {
+      const side = game.engine && game.engine[key];
+      if (!side) continue;
+      if (team && side.team !== team && game[key] !== team) continue;
+      const hit = (side.players || []).find(player => player.name === name);
+      if (hit) return Object.assign({ team: side.team, gameId: game.id }, hit);
+    }
+  }
+  return null;
+}
+
+function seasonAverages(player) {
+  if (player && player.season && (player.season.games || player.season.tgt_pg != null || player.season.att_pg != null)) {
+    return player.season;
+  }
+  const ua = (player && player.usage_actual) || {};
+  const routes = (player && player.splits && (player.splits.routes || (player.splits.receiving && player.splits.receiving.routes))) || {};
+  const recYds = player && player.rec_pg != null ? +player.rec_pg : null;
+  const recs = player && player.rec_g != null ? +player.rec_g : (recYds && player.ypr ? recYds / +player.ypr : null);
+  const rushYds = player && player.pos === "RB" && player.rush_pg != null && player.ypc ? +player.rush_pg * +player.ypc : null;
+  const env = player && player.splits && player.splits.env || {};
+  return {
+    games: ua.games || null,
+    tgt_share: ua.tgt_share,
+    car_share: ua.car_share,
+    tgt_pg: player && player.tgt_pg,
+    rec_pg: recs,
+    rec_yds_pg: recYds,
+    rec_yds_high: Math.max(+env.in_yds || 0, +env.out_yds || 0, +env.weather_yds || 0) || null,
+    routes_pg: routes.routes_per_game,
+    route_pct: (player && player.route_pct) || routes.route_pct,
+    carries_pg: player && player.rush_pg,
+    rush_yds_pg: rushYds,
+    att_pg: player && player.att_pg,
+    comp_pg: player && player.comp_pg,
+    pass_yds_pg: player && player.pass_yds_pg,
+  };
+}
+
+function yardsMaxFor(player, modelYds) {
+  const s = seasonAverages(player);
+  const high = player && player.pos === "QB" ? (+s.pass_yds_high || 0)
+    : player && player.pos === "RB" ? Math.max(+s.rush_yds_high || 0, +s.rec_yds_high || 0)
+    : (+s.rec_yds_high || 0);
+  const seasonYds = player && player.pos === "QB" ? (+s.pass_yds_pg || 0)
+    : player && player.pos === "RB" ? Math.max(+s.rush_yds_pg || 0, +s.rec_yds_pg || 0)
+    : (+s.rec_yds_pg || 0);
+  return Math.max(40, Math.ceil(Math.max(high, seasonYds * 2, 3 * (modelYds || 0), 40)));
+}
+
+function primaryYards(player) {
+  if (!player) return 0;
+  if (player.pos === "QB") return +player.passYds || 0;
+  if (player.pos === "RB") return +player.rushYds || +player.recYds || 0;
+  return +player.recYds || 0;
+}
+
+function yardsLabel(player) {
+  if (player && player.pos === "QB") return "pass yds";
+  if (player && player.pos === "RB") return "rush yds";
+  return "rec yds";
+}
+
+function openPlayerDossier(playerLike, team) {
+  const name = typeof playerLike === "string" ? playerLike : playerLike.name;
+  const board = state.data && (state.data.players || []).find(item => item.name === name);
+  const engine = enginePlayer(name, team || (playerLike && playerLike.team) || (board && board.team));
+  const espn = (playerLike && playerLike.espn_id) || (board && board.espn_id) || (engine && engine.espn_id) || null;
+  pushNav();
+  state.statsYearBy = state.statsYearBy || {};
+  state.statsYear = state.statsYearBy[espn] || null;
+  state.statsFor = {
+    name,
+    team: team || (playerLike && playerLike.team) || (board && board.team) || (engine && engine.team) || "",
+    pos: (playerLike && playerLike.pos) || (board && board.pos) || (engine && engine.pos) || "",
+    espn_id: espn,
+    gameId: (board && board.game) || (engine && engine.gameId) || state.gameId || null,
+  };
+  state.tab = "stats";
+  render();
+  window.scrollTo(0, 0);
+}
+
+function playerLink(player, team, className) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "player-link" + (className ? " " + className : "");
+  btn.textContent = player.name || player;
+  btn.setAttribute("aria-label", "Open " + (player.name || player) + " stats");
+  btn.onclick = (event) => {
+    event.stopPropagation();
+    openPlayerDossier(typeof player === "string" ? { name: player } : player, team);
+  };
+  return btn;
+}
+
+function seasonChips(player, modelYds, kind) {
+  const s = seasonAverages(player);
+  const wrap = document.createElement("div");
+  wrap.className = "sz-chips";
+  const games = s.games ? " (" + s.games + "g)" : "";
+  const bits = [];
+  const add = (label, seasonVal, simVal, suffix) => {
+    if (seasonVal == null && simVal == null) return;
+    const sv = seasonVal == null ? "—" : (typeof seasonVal === "number" ? (Math.abs(seasonVal) >= 10 ? seasonVal.toFixed(1) : seasonVal.toFixed(2)) : seasonVal);
+    const line = { label, season: sv + (suffix || "") };
+    if (simVal != null && Number.isFinite(+simVal)) line.sim = (Math.abs(simVal) >= 10 ? (+simVal).toFixed(1) : (+simVal).toFixed(2)) + (suffix || "");
+    bits.push(line);
+  };
+  if (player.pos === "QB") {
+    add("Att/g", s.att_pg, player.att);
+    add("Comp/g", s.comp_pg, player.comp);
+    add("Pass yds/g", s.pass_yds_pg, modelYds || player.passYds);
+  } else {
+    if (s.tgt_share != null) add("Tgt shr", s.tgt_share, null, "%");
+    add("Tgt/g", s.tgt_pg, player.targets);
+    add("Rec/g", s.rec_pg, player.rec);
+    add("Rec yds/g", s.rec_yds_pg, player.pos === "RB" ? player.recYds : (modelYds || player.recYds));
+    if (s.routes_pg != null) add("Routes/g", s.routes_pg);
+    else if (s.route_pct != null) add("Route %", Math.round(+s.route_pct * 1000) / 10, null, "%");
+    if (player.pos === "RB") {
+      if (s.car_share != null) add("Car shr", s.car_share, null, "%");
+      add("Car/g", s.carries_pg, player.carries);
+      add("Rush yds/g", s.rush_yds_pg, modelYds || player.rushYds);
+    }
+  }
+  bits.forEach(bit => {
+    const chip = document.createElement("span");
+    chip.className = "sz-chip";
+    const seasonLow = bit.label.indexOf("yds") >= 0 && bit.sim && bit.season !== "—" && +bit.sim < +bit.season * 0.7;
+    if (seasonLow) chip.classList.add("low");
+    chip.innerHTML = "<em>" + bit.label + "</em> " + bit.season + (bit.sim != null ? " <span class='sz-sim'>sim " + bit.sim + "</span>" : "") + (bit === bits[0] ? "<span class='sz-g'>" + games + "</span>" : "");
+    wrap.append(chip);
+  });
+  if (!wrap.childNodes.length) {
+    const empty = document.createElement("span");
+    empty.className = "hint";
+    empty.textContent = "No season sample yet";
+    wrap.append(empty);
+  }
+  return wrap;
+}
+
 function usagePanel(game, sc, model) {
   const box = document.createElement("div");
   box.className = "sc-block players";
@@ -4013,33 +4191,23 @@ function usagePanel(game, sc, model) {
   head.textContent = "Players";
   const hint = document.createElement("p");
   hint.className = "hint";
-  hint.textContent = "Success is % of this player's projected sim (default 100%). 72% on 230 pass yards becomes about 166. Usage shares stay in the fold below if you want to move targets or carries.";
+  hint.textContent = "Season averages sit next to the sim. Usage moves his share and rebalances teammates. Yards is a direct projection — it is not capped at 160% of the sim. Tap a name for the full stat page.";
   box.append(head, hint);
-
-  function projLine(player, pct) {
-    const m = Math.max(0.40, Math.min(1.60, pct / 100));
-    const bits = [];
-    const add = (val, label) => {
-      if (val == null || !Number.isFinite(+val) || +val < 0.5) return;
-      bits.push(Math.round(+val) + " " + label + " → " + Math.round(+val * m));
-    };
-    if (player.pos === "QB") add(player.passYds, "pass yds");
-    else {
-      if (player.pos === "RB") add(player.rushYds, "rush yds");
-      add(player.recYds, "rec yds");
-    }
-    return bits.length ? bits.join("  ·  ") : "";
-  }
+  if (!sc.playerSuccess) sc.playerSuccess = { away: {}, home: {} };
+  if (!sc.playerYards) sc.playerYards = { away: {}, home: {} };
+  if (!sc.usage) sc.usage = { away: emptyUsage(), home: emptyUsage() };
 
   ["away", "home"].forEach(key => {
     const team = game[key];
     const pack = (model[key] && model[key].usage) || { carries: {}, targets: {}, qbAtt: {}, players: [] };
-    const usage = (sc.usage && sc.usage[key]) || emptyUsage();
+    const usage = sc.usage[key] || emptyUsage();
     const modelU = pack;
     const players = (pack.players || []).slice();
     const rank = { QB: 0, RB: 1, WR: 2, TE: 3 };
     players.sort((a, b) => (rank[a.pos] ?? 9) - (rank[b.pos] ?? 9) || ((b.targets || 0) + (b.carries || 0) + (b.att || 0)) - ((a.targets || 0) + (a.carries || 0) + (a.att || 0)));
     const teammates = (game.engine[key].players || []);
+    const rates = sc.playerSuccess[key] || (sc.playerSuccess[key] = {});
+    const yardsMap = sc.playerYards[key] || (sc.playerYards[key] = {});
 
     const teamBox = document.createElement("details");
     teamBox.className = "sc-team-list";
@@ -4049,112 +4217,166 @@ function usagePanel(game, sc, model) {
     sum.append(document.createTextNode(" " + team));
     teamBox.append(sum);
 
-    const list = document.createElement("div");
-    list.className = "sr-list";
-    if (!sc.playerSuccess) sc.playerSuccess = { away: {}, home: {} };
-    if (!sc.playerSuccess[key]) sc.playerSuccess[key] = {};
-    const rates = sc.playerSuccess[key];
+    ["QB", "RB", "WR", "TE"].forEach(pos => {
+      const group = players.filter(player => player.pos === pos);
+      if (!group.length) return;
+      const posBox = document.createElement("details");
+      posBox.className = "sc-pos-list";
+      posBox.open = pos === "QB" || pos === "RB" || pos === "WR" || pos === "TE";
+      const posSum = document.createElement("summary");
+      posSum.textContent = pos + "s";
+      posBox.append(posSum);
 
-    players.forEach(player => {
-      if (!player || !player.name) return;
-      if (player.pos !== "QB" && player.pos !== "RB" && player.pos !== "WR" && player.pos !== "TE") return;
-      if (rates[player.name] == null) rates[player.name] = 100;
-      const row = document.createElement("div");
-      row.className = "sr-player";
-      const lab = document.createElement("div");
-      lab.className = "lab";
-      const strong = document.createElement("strong");
-      const live = document.createElement("span");
-      live.className = "hint sr-live";
-      const paintLab = () => {
-        const pct = Math.round(+rates[player.name] || 100);
-        strong.textContent = player.name + "  ·  " + (player.pos || "") + "  ·  " + pct + "% of sim";
-        live.textContent = projLine(player, pct) || "Model projection";
-      };
-      paintLab();
-      lab.append(strong, live);
-      const range = document.createElement("input");
-      range.type = "range";
-      range.className = "usage sr";
-      range.min = "40";
-      range.max = "160";
-      range.step = "1";
-      range.value = String(Math.round(+rates[player.name] || 100));
-      range.setAttribute("aria-label", player.name + " success percent of projected sim");
-      range.oninput = () => {
-        rates[player.name] = +range.value;
-        sc.playerSuccess[key] = rates;
-        paintLab();
-        saveScenario(game.id, sc);
-      };
-      row.append(lab, range);
-      list.append(row);
-    });
-    teamBox.append(list);
+      group.forEach(player => {
+        if (!player || !player.name) return;
+        const full = teammates.find(item => item.name === player.name) || player;
+        if (rates[player.name] == null) rates[player.name] = 100;
+        const modelY = primaryYards(player);
+        const kind = player.pos === "QB" ? "qbAtt" : player.pos === "RB" ? "carries" : "targets";
+        const shareKind = player.pos === "RB" ? "carries" : (player.pos === "QB" ? "qbAtt" : "targets");
+        if (!usage[shareKind]) usage[shareKind] = Object.assign({}, modelU[shareKind] || {});
+        const modelShare = +((modelU[shareKind] || {})[player.name]) || 0;
+        const liveShare = () => Math.round(+((usage[shareKind] || {})[player.name]) || 0);
+        const yMax = yardsMaxFor(full, modelY);
+        const yMin = 0;
 
-    const shareBox = document.createElement("details");
-    shareBox.className = "sc-advanced usage-shares";
-    const shareSum = document.createElement("summary");
-    shareSum.textContent = "Usage shares  (targets, carries, dropbacks)";
-    shareBox.append(shareSum);
+        const card = document.createElement("div");
+        card.className = "sz-card";
+        paintTeam(card, team);
+        const top = document.createElement("div");
+        top.className = "sz-top";
+        top.append(avatarEl({ name: player.name, team, espn_id: player.espn_id || full.espn_id }, "sm"));
+        const id = document.createElement("div");
+        id.className = "sz-id";
+        const nameBtn = playerLink(Object.assign({}, player, { espn_id: player.espn_id || full.espn_id }), team);
+        const posEl = document.createElement("span");
+        posEl.className = "sz-pos";
+        posEl.textContent = player.pos || "";
+        id.append(nameBtn, posEl);
+        top.append(id);
+        card.append(top);
+        card.append(seasonChips(full, modelY, shareKind));
 
-    function group(title, groupPlayers, kind, fmt) {
-      if (!groupPlayers.length) return;
-      if (!usage[kind]) usage[kind] = Object.assign({}, modelU[kind] || {});
-      const pos = document.createElement("div");
-      pos.className = "usage-pos";
-      const h = document.createElement("h4");
-      h.textContent = title;
-      pos.append(h);
-      groupPlayers.forEach(player => {
-        const row = document.createElement("div");
-        row.className = "usage-row";
-        const lab = document.createElement("div");
-        lab.className = "lab";
-        const strong = document.createElement("strong");
-        const modelPct = Math.round(+(modelU[kind] && modelU[kind][player.name]) || 0);
-        const livePct = () => Math.round(+(usage[kind][player.name]) || 0);
-        const hintEl = document.createElement("span");
-        hintEl.className = "hint";
-        const actual = actualUsageText(teammates.find(item => item.name === player.name) || player, teammates, kind);
-        const paintShare = () => {
-          strong.textContent = player.name;
-          hintEl.textContent = fmt(livePct(), modelPct) + (actual ? "  ·  " + actual : "");
+        // Usage slider
+        if (shareKind !== "qbAtt" || (modelU.qbAtt && Object.keys(modelU.qbAtt).length)) {
+          const usageRow = document.createElement("div");
+          usageRow.className = "sz-ctrl";
+          const usageLab = document.createElement("div");
+          usageLab.className = "lab";
+          const usageStrong = document.createElement("strong");
+          const usageHint = document.createElement("span");
+          usageHint.className = "hint";
+          const shareName = shareKind === "qbAtt" ? "dropbacks" : shareKind === "carries" ? "carry share" : "target share";
+          const usageCeil = shareKind === "targets" ? Math.max(45, Math.min(50, Math.round(Math.max(modelShare, 1) * 3))) : Math.max(30, Math.min(85, Math.round(Math.max(modelShare, 1) * 3)));
+          const paintUsage = () => {
+            usageStrong.textContent = "Usage  " + liveShare() + "% " + shareName;
+            usageHint.textContent = "sim " + Math.round(modelShare) + "%";
+          };
+          paintUsage();
+          usageLab.append(usageStrong, usageHint);
+          const usageRange = document.createElement("input");
+          usageRange.type = "range";
+          usageRange.min = "0";
+          usageRange.max = String(usageCeil);
+          usageRange.step = "1";
+          usageRange.value = String(liveShare());
+          usageRange.setAttribute("aria-label", player.name + " " + shareName);
+          usageRange.oninput = () => {
+            bumpShare(usage[shareKind], player.name, +usageRange.value);
+            sc.usage[key] = usage;
+            paintUsage();
+            posBox.querySelectorAll("input[data-share='" + shareKind + "']").forEach(el => {
+              const nm = el.getAttribute("data-name");
+              if (usage[shareKind][nm] != null) el.value = String(Math.round(+usage[shareKind][nm] || 0));
+              const lab = el.closest(".sz-card") && el.closest(".sz-card").querySelector(".sz-ctrl input[data-share='" + shareKind + "']");
+            });
+            // refresh sibling labels
+            posBox.querySelectorAll(".sz-card").forEach(other => {
+              const inp = other.querySelector("input[data-share='" + shareKind + "']");
+              const st = other.querySelector("[data-usage-lab]");
+              if (inp && st) {
+                const nm = inp.getAttribute("data-name");
+                const v = Math.round(+(usage[shareKind][nm]) || 0);
+                inp.value = String(v);
+                st.textContent = "Usage  " + v + "% " + shareName;
+              }
+            });
+            saveScenario(game.id, sc);
+          };
+          usageRange.setAttribute("data-share", shareKind);
+          usageRange.setAttribute("data-name", player.name);
+          usageStrong.setAttribute("data-usage-lab", "1");
+          usageRow.append(usageLab, usageRange);
+          card.append(usageRow);
+        }
+
+        // Yards slider + stepper
+        const yardsRow = document.createElement("div");
+        yardsRow.className = "sz-ctrl yards";
+        const yardsLab = document.createElement("div");
+        yardsLab.className = "lab";
+        const yardsStrong = document.createElement("strong");
+        const yardsHint = document.createElement("span");
+        yardsHint.className = "hint";
+        const currentY = () => {
+          if (yardsMap[player.name] != null) return +yardsMap[player.name];
+          const pct = +rates[player.name] || 100;
+          return Math.round((modelY * pct / 100) * 10) / 10;
         };
-        paintShare();
-        lab.append(strong, hintEl);
+        const paintYards = () => {
+          const y = currentY();
+          const pct = modelY > 0.2 ? Math.round(y / modelY * 100) : 100;
+          yardsStrong.textContent = "Yards  " + (Number.isFinite(y) ? y.toFixed(y >= 10 ? 0 : 1) : "—") + "  " + yardsLabel(player);
+          yardsHint.textContent = "sim " + (modelY ? modelY.toFixed(1) : "—") + "  ·  " + pct + "% of sim";
+        };
+        paintYards();
+        yardsLab.append(yardsStrong, yardsHint);
+        const stepWrap = document.createElement("div");
+        stepWrap.className = "sz-step";
+        const minus = document.createElement("button");
+        minus.type = "button";
+        minus.textContent = "–";
+        minus.setAttribute("aria-label", "Decrease " + player.name + " yards");
+        const plus = document.createElement("button");
+        plus.type = "button";
+        plus.textContent = "+";
+        plus.setAttribute("aria-label", "Increase " + player.name + " yards");
+        const num = document.createElement("input");
+        num.type = "number";
+        num.min = "0";
+        num.max = String(yMax);
+        num.step = "1";
+        num.value = String(Math.round(currentY()));
+        num.setAttribute("aria-label", player.name + " projected yards");
         const range = document.createElement("input");
         range.type = "range";
-        range.className = "usage";
-        range.min = "0";
-        range.max = "80";
+        range.min = String(yMin);
+        range.max = String(yMax);
         range.step = "1";
-        range.value = String(livePct());
-        range.setAttribute("aria-label", player.name + " " + kind + " share");
-        range.oninput = () => {
-          bumpShare(usage[kind], player.name, +range.value);
-          if (!sc.usage) sc.usage = { away: emptyUsage(), home: emptyUsage() };
-          sc.usage[key] = usage;
-          paintShare();
-          Array.from(pos.querySelectorAll("input.usage")).forEach(el => {
-            const name = el.getAttribute("aria-label").replace(" " + kind + " share", "");
-            if (usage[kind][name] != null) el.value = String(Math.round(+usage[kind][name] || 0));
-          });
+        range.value = String(Math.round(currentY()));
+        range.setAttribute("aria-label", player.name + " yards slider");
+        const setY = (val) => {
+          const y = Math.max(0, Math.min(yMax, Math.round(+val)));
+          yardsMap[player.name] = y;
+          sc.playerYards[key] = yardsMap;
+          if (modelY > 0.2) rates[player.name] = Math.round(y / modelY * 100);
+          sc.playerSuccess[key] = rates;
+          num.value = String(y);
+          range.value = String(y);
+          paintYards();
           saveScenario(game.id, sc);
         };
-        row.append(lab, range);
-        pos.append(row);
+        minus.onclick = () => setY(currentY() - 1);
+        plus.onclick = () => setY(currentY() + 1);
+        num.oninput = () => { if (num.value !== "") setY(num.value); };
+        range.oninput = () => setY(range.value);
+        stepWrap.append(minus, num, plus);
+        yardsRow.append(yardsLab, stepWrap, range);
+        card.append(yardsRow);
+        posBox.append(card);
       });
-      shareBox.append(pos);
-    }
-    const qbs = players.filter(player => player.pos === "QB");
-    const rbs = players.filter(player => player.pos === "RB");
-    const wrs = players.filter(player => player.pos === "WR");
-    const tes = players.filter(player => player.pos === "TE");
-    group("Quarterbacks", qbs, "qbAtt", (live, modelPct) => live + "% dropbacks (model " + modelPct + "%)");
-    group("Running back carries", rbs, "carries", (live, modelPct) => live + "% carries (model " + modelPct + "%)");
-    group("Receiving targets", rbs.concat(wrs, tes).filter(player => modelU.targets[player.name] != null || usage.targets[player.name] != null), "targets", (live, modelPct) => live + "% targets (model " + modelPct + "%)");
-    teamBox.append(shareBox);
+      teamBox.append(posBox);
+    });
     box.append(teamBox);
   });
   return box;
@@ -4453,7 +4675,11 @@ function scenarioCompare(game) {
       const cell = document.createElement("div");
       cell.className = "player-cell";
       cell.append(avatarEl({ name: row.player.name, team: game[key], espn_id: row.player.espn_id }, "sm"));
-      cell.append(document.createTextNode(row.player.name + "  " + (row.player.pos || "")));
+      cell.append(playerLink(row.player, game[key]));
+      const posEl = document.createElement("span");
+      posEl.className = "sz-pos";
+      posEl.textContent = "  " + (row.player.pos || "");
+      cell.append(posEl);
       name.append(cell);
       tr.append(name);
 
@@ -4887,9 +5113,7 @@ function statTable(caption, players, columns, game) {
         const cell = document.createElement("div");
         cell.className = "player-cell";
         cell.append(avatarEl({ name: player.name, team: teamFor(game, player.name), espn_id: player.espn_id }, "sm"));
-        const label = document.createElement("span");
-        label.textContent = player.name;
-        cell.append(label);
+        cell.append(playerLink(player, teamFor(game, player.name)));
         td.append(cell);
       } else if (col[0] === "anytime") {
         const rate = player.anytime || 0;
@@ -4901,6 +5125,7 @@ function statTable(caption, players, columns, game) {
       tr.append(td);
     });
     tr.onclick = () => openSimPlayer(player, caption);
+    tr.style.cursor = "pointer";
     table.append(tr);
   });
   return table;
@@ -4977,13 +5202,13 @@ function openSimPlayer(player, caption) {
   }
   board.splits = player.splits || board.splits;
   if (!board.espn_id && player.espn_id) board.espn_id = player.espn_id;
-  pushNav();
-  state.player = player.name;
-  state.stat = stat;
-  state.line = block ? block.mean : state.line;
-  state.tab = "calc";
-  state.override = board;
-  render();
+  if (stat) {
+    state.player = player.name;
+    state.stat = stat;
+    state.line = block ? block.mean : state.line;
+    state.override = board;
+  }
+  openPlayerDossier(player, board.team);
 }
 
 function rosterPill() {
@@ -5272,45 +5497,253 @@ function loadSeasonStats(id) {
     .finally(() => { if (timer) clearTimeout(timer); if (state.tab === "stats") render(); });
 }
 
+function dossierSection(title) {
+  const card = document.createElement("article");
+  card.className = "slip dossier-sec";
+  const h = document.createElement("h3");
+  h.textContent = title;
+  card.append(h);
+  return card;
+}
+
+function dossierDl(card, pairs) {
+  const dl = document.createElement("dl");
+  dl.className = "dossier-dl";
+  pairs.forEach(([k, v]) => {
+    if (v == null || v === "" || v === "—") return;
+    const dt = document.createElement("dt");
+    dt.textContent = k;
+    const dd = document.createElement("dd");
+    dd.textContent = v;
+    dl.append(dt, dd);
+  });
+  if (dl.childNodes.length) card.append(dl);
+  return dl.childNodes.length;
+}
+
+function fmtN(v, digits) {
+  if (v == null || v === "" || !Number.isFinite(+v)) return null;
+  const n = +v;
+  return (Math.abs(n) >= 10 ? n.toFixed(digits == null ? 1 : digits) : n.toFixed(digits == null ? 2 : digits));
+}
+
+function renderLocalGameLog(app, player) {
+  const log = (player && player.game_log) || [];
+  if (!log.length) return false;
+  const card = dossierSection("Game log  ·  " + log.length + " games");
+  const wrap = document.createElement("div");
+  wrap.className = "table-scroll";
+  const table = document.createElement("table");
+  table.className = "box season";
+  const pos = player.pos || "";
+  const cols = pos === "QB"
+    ? [["Wk", "week"], ["Opp", "opp"], ["Att", "att"], ["Cmp", "cmp"], ["Pass yds", "yds"], ["TD", "td"], ["INT", "int"]]
+    : pos === "RB"
+    ? [["Wk", "week"], ["Opp", "opp"], ["Car", "att"], ["Rush yds", "rush_yds"], ["Tgt", "tgt"], ["Rec", "rec"], ["Rec yds", "rec_yds"]]
+    : [["Wk", "week"], ["Opp", "opp"], ["Tgt", "tgt"], ["Rec", "rec"], ["Yds", "yds"], ["TD", "td"]];
+  const head = document.createElement("tr");
+  cols.forEach(([label]) => { const th = document.createElement("th"); th.textContent = label; head.append(th); });
+  table.append(head);
+  const val = (row, key) => {
+    if (key === "week") return row.week ?? "—";
+    if (key === "opp") return (row.opp || row.team || "—");
+    if (key === "att") return row.att ?? row.carries ?? "—";
+    if (key === "cmp") return row.cmp ?? row.comp ?? row.completions ?? "—";
+    if (key === "yds") return row.yds ?? row.pass_yds ?? row.rec_yds ?? "—";
+    if (key === "td") return row.td ?? row.pass_td ?? row.rec_td ?? "—";
+    if (key === "int") return row.int ?? row.ints ?? "—";
+    if (key === "rush_yds") return row.rush_yds ?? row.yds ?? "—";
+    if (key === "tgt") return row.tgt ?? row.targets ?? "—";
+    if (key === "rec") return row.rec ?? row.receptions ?? "—";
+    if (key === "rec_yds") return row.rec_yds ?? row.yds ?? "—";
+    return row[key] ?? "—";
+  };
+  log.slice().sort((a, b) => (+a.week || 0) - (+b.week || 0)).forEach(row => {
+    const tr = document.createElement("tr");
+    cols.forEach(([, key]) => {
+      const td = document.createElement("td");
+      td.textContent = val(row, key);
+      tr.append(td);
+    });
+    table.append(tr);
+  });
+  wrap.append(table);
+  card.append(wrap);
+  app.append(card);
+  return true;
+}
+
 function renderStats(app) {
   const who = state.statsFor;
   if (!who) { app.textContent = "Pick a player first."; return; }
-  const board = state.data.players.find(item => item.name === who.name);
+  const board = (state.data.players || []).find(item => item.name === who.name);
+  const engine = enginePlayer(who.name, who.team);
+  const player = engine || board || who;
+  const team = who.team || (board && board.team) || (engine && engine.team) || "";
+  const game = (state.data.games || []).find(g => g.id === (who.gameId || (board && board.game) || (engine && engine.gameId)))
+    || (state.data.games || []).find(g => ["away", "home"].some(key => ((g.engine && g.engine[key] && g.engine[key].players) || []).some(p => p.name === who.name)));
+
+  const bar = document.createElement("div");
+  bar.className = "dossier-bar";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "reset";
+  close.textContent = "Close";
+  close.onclick = () => { if (history.state && history.state.kong) history.back(); else goBack(); };
+  bar.append(close);
+  if (board) {
+    const calc = document.createElement("button");
+    calc.type = "button";
+    calc.textContent = "Set a line";
+    calc.onclick = () => {
+      pushNav();
+      state.player = who.name;
+      state.tab = "calc";
+      fillBook(board, state.stat || Object.keys(board.stats || {})[0]);
+      render();
+      window.scrollTo(0, 0);
+    };
+    bar.append(calc);
+  }
+  app.append(bar);
+
   const head = document.createElement("article");
   head.className = "calc-hero";
-  paintTeam(head, who.team);
+  paintTeam(head, team);
   const top = document.createElement("div");
   top.className = "who";
-  top.append(avatarEl({ name: who.name, team: who.team, espn_id: who.espn_id }, "lg"), logoEl(who.team, "lg"));
+  top.append(avatarEl({ name: who.name, team, espn_id: who.espn_id || player.espn_id }, "lg"), logoEl(team, "lg"));
   const id = document.createElement("div");
   const title = document.createElement("div");
   title.className = "name";
   title.textContent = who.name;
   const meta = document.createElement("div");
   meta.className = "meta";
-  meta.textContent = [who.pos, who.team, board && board.opp ? "vs " + board.opp + " this week" : ""].filter(Boolean).join(" · ");
+  const opp = (board && board.opp) || (game ? (game.away === team ? game.home : game.away) : "");
+  meta.textContent = [who.pos || player.pos, team, opp ? "vs " + opp : "", game && game.kickoff_ct].filter(Boolean).join(" · ");
   id.append(title, meta);
+  const status = (engine && engine.status) || (board && board.injury_status) || "";
+  const note = (engine && engine.note) || (board && board.injury_note) || "";
+  const practice = (engine && engine.practice) || (board && board.practice);
+  if (status || practice) {
+    const inj = document.createElement("div");
+    inj.className = "sz-chips";
+    if (status) {
+      const chip = document.createElement("span");
+      chip.className = "sz-chip" + (String(status).toLowerCase() === "out" || status === "IR" ? " low" : "");
+      chip.textContent = "Injury  " + status + (note ? " · " + note : "");
+      inj.append(chip);
+    }
+    if (practice && practice.status) {
+      const chip = document.createElement("span");
+      chip.className = "sz-chip";
+      chip.textContent = "Practice  " + (typeof practiceText === "function" ? practiceText(practice) : practice.status);
+      inj.append(chip);
+    }
+    id.append(inj);
+  }
   top.append(id);
   head.append(top);
   app.append(head);
+
+  const s = seasonAverages(player);
+  const avg = dossierSection("Season averages vs this week's sim");
+  const intro = document.createElement("p");
+  intro.className = "hint";
+  intro.textContent = s.games ? (s.games + " games this season, weeks 1–" + ((state.data && state.data.week) ? state.data.week - 1 : 12) + ".") : "Season sample from the week file.";
+  avg.append(intro);
+  avg.append(seasonChips(player, primaryYards({ pos: who.pos || player.pos, passYds: board && board.stats && board.stats.pass_yds && board.stats.pass_yds.mean, recYds: board && board.stats && board.stats.rec_yds && board.stats.rec_yds.mean, rushYds: board && board.stats && board.stats.rush_yds && board.stats.rush_yds.mean, att: null, rec: board && board.stats && board.stats.receptions && board.stats.receptions.mean, targets: null, carries: board && board.stats && board.stats.rush_att && board.stats.rush_att.mean }), null));
+  const totals = [];
+  if (s.att != null) totals.push(["Pass att", fmtN(s.att) + "  (" + fmtN(s.att_pg) + "/g)"]);
+  if (s.comp != null) totals.push(["Completions", fmtN(s.comp) + "  (" + fmtN(s.comp_pg) + "/g)"]);
+  if (s.pass_yds != null) totals.push(["Pass yds", fmtN(s.pass_yds) + "  /g " + fmtN(s.pass_yds_pg) + (s.pass_yds_high ? "  ·  high " + fmtN(s.pass_yds_high) : "")]);
+  if (s.tgt != null) totals.push(["Targets", fmtN(s.tgt) + "  (" + fmtN(s.tgt_pg) + "/g)" + (s.tgt_share != null ? "  ·  " + s.tgt_share + "% share" : "")]);
+  if (s.rec != null) totals.push(["Receptions", fmtN(s.rec) + "  (" + fmtN(s.rec_pg) + "/g)"]);
+  if (s.rec_yds != null) totals.push(["Rec yds", fmtN(s.rec_yds) + "  /g " + fmtN(s.rec_yds_pg) + (s.rec_yds_high ? "  ·  high " + fmtN(s.rec_yds_high) : "")]);
+  if (s.carries != null && (player.pos === "RB" || player.pos === "QB")) totals.push(["Carries", fmtN(s.carries) + "  (" + fmtN(s.carries_pg) + "/g)" + (s.car_share != null ? "  ·  " + s.car_share + "% share" : "")]);
+  if (s.rush_yds != null && (player.pos === "RB" || player.pos === "QB")) totals.push(["Rush yds", fmtN(s.rush_yds) + "  /g " + fmtN(s.rush_yds_pg) + (s.rush_yds_high ? "  ·  high " + fmtN(s.rush_yds_high) : "")]);
+  if (s.routes_pg != null) totals.push(["Routes/g", fmtN(s.routes_pg) + (s.route_pct != null ? "  ·  " + Math.round(+s.route_pct * 1000) / 10 + "% of dropbacks" : "")]);
+  dossierDl(avg, totals);
+  app.append(avg);
+
   if (board && board.stats) {
-    const proj = document.createElement("article");
-    proj.className = "slip";
-    const bits = Object.keys(board.stats).filter(key => board.stats[key] && board.stats[key].mean != null).map(key => {
-      const block = board.stats[key];
-      return marketLabel(key) + " " + (key === "anytime_td" ? Math.round(block.mean * 1000) / 10 + "%" : Math.round(block.mean * 10) / 10) + (block.line != null ? " (line " + fmtLine(block.line) + ")" : "");
+    const proj = dossierSection("This week's sim vs posted lines");
+    const table = document.createElement("table");
+    table.className = "box season";
+    const hr = document.createElement("tr");
+    ["Market", "Sim", "DK / FD", "Over %"].forEach(label => { const th = document.createElement("th"); th.textContent = label; hr.append(th); });
+    table.append(hr);
+    Object.keys(board.stats).forEach(stat => {
+      const block = board.stats[stat];
+      if (!block || (block.mean == null && block.line == null)) return;
+      const tr = document.createElement("tr");
+      const books = block.books || {};
+      const dk = books.dk && books.dk.line != null ? "DK " + fmtLine(books.dk.line) : "";
+      const fd = books.fd && books.fd.line != null ? "FD " + fmtLine(books.fd.line) : "";
+      const line = block.line != null ? fmtLine(block.line) : "";
+      const over = block.line != null && block.q ? (Math.round(probs(block.q, block.line).over * 1000) / 10 + "%") : "—";
+      [marketLabel(stat), stat === "anytime_td" && block.mean != null ? Math.round(block.mean * 1000) / 10 + "%" : (block.mean != null ? String(Math.round(block.mean * 10) / 10) : "—"), [dk, fd].filter(Boolean).join("  ") || (line ? "line " + line : "—"), over].forEach(v => { const td = document.createElement("td"); td.textContent = v; tr.append(td); });
+      table.append(tr);
     });
-    proj.innerHTML = "<strong>This week's sim means</strong>";
-    const p = document.createElement("p");
-    p.className = "meta";
-    p.textContent = bits.join(" · ") || "No sim means for this player.";
-    proj.append(p);
+    proj.append(table);
     app.append(proj);
   }
+
+  const splits = (engine && engine.splits) || (board && board.splits) || player.splits;
+  if (splits) {
+    const card = dossierSection("Splits & efficiency");
+    const pairs = [];
+    if (splits.success) {
+      const s2 = splits.success;
+      pairs.push(["Success rate", (s2.label || ((s2.matchup != null ? Math.round(s2.matchup * 1000) / 10 + "% matchup" : "") + (s2.player != null ? "  ·  player " + Math.round(s2.player * 1000) / 10 + "%" : "")))]);
+    }
+    if (splits.vs_opp) pairs.push(["Vs opponent", splits.vs_opp.line || (splits.vs_opp.games != null ? splits.vs_opp.games + " games" : null)]);
+    if (splits.env) {
+      const env = splits.env;
+      pairs.push(["Indoor / outdoor", (env.sunday || env.bucket || "") + (env.in_yds != null ? "  ·  in " + env.in_yds + " yds" : "") + (env.out_yds != null ? "  ·  out " + env.out_yds + " yds" : "") + (env.weather_yds != null ? "  ·  weather " + env.weather_yds : "")]);
+    }
+    if (splits.routes) {
+      const r = splits.routes;
+      pairs.push(["Routes", [r.routes_per_game != null ? r.routes_per_game + " /g" : "", r.route_pct != null ? Math.round(r.route_pct * 1000) / 10 + "% " : "", r.tprr != null ? "TPRR " + r.tprr : "", r.yprr != null ? "YPRR " + r.yprr : "", r.ypr != null ? "YPR " + r.ypr : ""].filter(Boolean).join("  ·  ")]);
+    }
+    if (splits.open) {
+      const o = splits.open;
+      pairs.push(["Open / sep", [o.open_pct != null ? Math.round(o.open_pct * 1000) / 10 + "% open" : "", o.sep != null ? "sep " + o.sep : "", o.cushion != null ? "cushion " + o.cushion : "", o.yac_oe != null ? "YAC OE " + o.yac_oe : ""].filter(Boolean).join("  ·  ")]);
+    }
+    dossierDl(card, pairs);
+    const grid = splitsGrid(board || player);
+    if (grid) card.append(grid);
+    app.append(card);
+  }
+
+  const notes = [];
+  if (board && board.defense) notes.push(board.defense);
+  if (board && board.usage_flag) notes.push((board.usage_reason || "Usage") + (board.usage_cap != null ? "  ·  cap " + board.usage_cap : ""));
+  if (engine && engine.note && !(board && board.injury_note === engine.note)) notes.push(engine.note);
+  if (game && game.weather && game.weather.detail) notes.push(game.weather.detail);
+  if (notes.length) {
+    const card = dossierSection("Matchup notes");
+    notes.forEach(text => {
+      const pEl = document.createElement("p");
+      pEl.className = "meta";
+      pEl.textContent = text;
+      card.append(pEl);
+    });
+    app.append(card);
+  }
+
+  const hadLog = renderLocalGameLog(app, engine || player);
+  if (!hadLog) {
+    const missing = document.createElement("p");
+    missing.className = "hint";
+    missing.textContent = "Week-by-week log will fill in from the nflverse pack on this publish. ESPN's log stays below when an athlete id is on file.";
+    app.append(missing);
+  }
+
   if (!who.espn_id) {
     const note = document.createElement("p");
     note.className = "meta";
-    note.textContent = "No ESPN athlete id on file for " + who.name + ", so season stats can't load.";
+    note.textContent = "No ESPN athlete id on file for " + who.name + ", so the extra ESPN tables are skipped. Everything above is from Kong's week file.";
     app.append(note);
     return;
   }
@@ -5380,3 +5813,129 @@ function renderStats(app) {
   src.textContent = "Source: ESPN regular-season stats. " + season + " row highlighted; " + (season - 1) + " and career for context.";
   app.append(src);
 }
+
+
+(function injectV69Css() {
+  if (document.getElementById("kong-v69-css")) return;
+  const style = document.createElement("style");
+  style.id = "kong-v69-css";
+  style.textContent = `/* v69 scenario cards + player dossier */
+.player-link {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.sz-card {
+  margin: 8px 0;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, #fff 10%, transparent);
+  background: color-mix(in srgb, #000 25%, transparent);
+}
+.sz-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.sz-id { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.sz-pos { opacity: 0.7; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.04em; }
+.sz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+.sz-chip {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #fff 8%, transparent);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86rem;
+  line-height: 1.2;
+}
+.sz-chip em {
+  font-style: normal;
+  opacity: 0.65;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.sz-chip .sz-sim { opacity: 0.75; }
+.sz-chip.low { background: color-mix(in srgb, #f5c542 22%, transparent); }
+.sz-ctrl { margin-top: 8px; }
+.sz-ctrl .lab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 2px; }
+.sz-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.sz-step button {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.4rem;
+  border-radius: 12px;
+}
+.sz-step input[type=number] {
+  width: 5.2rem;
+  min-height: 44px;
+  font-size: 1.25rem;
+  text-align: center;
+  border-radius: 12px;
+}
+.sc-pos-list { margin: 6px 0 8px; }
+.sc-pos-list > summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 36px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.82rem;
+  opacity: 0.8;
+}
+.sc-pos-list > summary::-webkit-details-marker { display: none; }
+.dossier-bar {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 12px;
+  position: sticky;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  z-index: 5;
+}
+.dossier-bar button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  font-size: 1rem;
+}
+.dossier-sec h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.dossier-dl {
+  display: grid;
+  grid-template-columns: minmax(7rem, 32%) 1fr;
+  gap: 6px 12px;
+  margin: 8px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.dossier-dl dt { opacity: 0.65; font-weight: 700; }
+.dossier-dl dd { margin: 0; }
+`;
+  document.documentElement.appendChild(style);
+})();

@@ -107,6 +107,7 @@ class Bundle:
                     "status": player.get("note") or "Out",
                     "replaced_by": nxt,
                 })
+        self._attach_season_cards(players, team)
         return {
             "team": team,
             "vacuum": vacuum,
@@ -181,6 +182,69 @@ class Bundle:
             attach_usage_actual(players, self.weeks, team, self.season, self.week)
         except Exception as exc:
             print(f"usage_actual skipped: {type(exc).__name__}: {exc}")
+
+    def _attach_season_cards(self, players: list[dict], team: str) -> None:
+        """Season averages, totals, highs, and the week-by-week log from nflverse weeks already in memory."""
+        for player in players:
+            norm = self._resolve(player["name"], team)
+            logs = [
+                row for row in self.weeks.get(norm, [])
+                if int(row.get("season") or 0) == self.season and 0 < int(row.get("week") or 0) < self.week
+            ]
+            here = [row for row in logs if _canon(row.get("team") or "") == team]
+            src = here or logs
+            n = len(src)
+            routes = ((player.get("splits") or {}).get("routes") or {})
+            ua = player.get("usage_actual") or {}
+
+            def tot(key):
+                return sum(float(row.get(key) or 0) for row in src)
+
+            def high(key):
+                return max((float(row.get(key) or 0) for row in src), default=0)
+
+            rec_yds, recs, tgts = tot("rec_yards"), tot("receptions"), tot("targets")
+            rush_yds, car = tot("rush_yards"), tot("carries")
+            pass_yds, att, comp = tot("pass_yards"), tot("pass_attempts"), tot("completions")
+            season = {"games": n}
+            if n:
+                season.update({
+                    "tgt_share": ua.get("tgt_share"),
+                    "car_share": ua.get("car_share"),
+                    "tgt_pg": round(tgts / n, 2),
+                    "tgt": round(tgts, 1),
+                    "rec_pg": round(recs / n, 2),
+                    "rec": round(recs, 1),
+                    "rec_yds_pg": round(rec_yds / n, 2),
+                    "rec_yds": round(rec_yds, 1),
+                    "rec_yds_high": round(high("rec_yards"), 1),
+                    "carries_pg": round(car / n, 2),
+                    "carries": round(car, 1),
+                    "rush_yds_pg": round(rush_yds / n, 2),
+                    "rush_yds": round(rush_yds, 1),
+                    "rush_yds_high": round(high("rush_yards"), 1),
+                })
+                if att or player.get("pos") == "QB":
+                    season.update({
+                        "att_pg": round(att / n, 2),
+                        "att": round(att, 1),
+                        "comp_pg": round(comp / n, 2),
+                        "comp": round(comp, 1),
+                        "pass_yds_pg": round(pass_yds / n, 2),
+                        "pass_yds": round(pass_yds, 1),
+                        "pass_yds_high": round(high("pass_yards"), 1),
+                    })
+                if player.get("rec_g") is None and recs:
+                    player["rec_g"] = round(recs / n, 2)
+            if routes.get("routes_per_game") is not None:
+                season["routes_pg"] = routes.get("routes_per_game")
+            if routes.get("route_pct") is not None or player.get("route_pct") is not None:
+                season["route_pct"] = routes.get("route_pct") if routes.get("route_pct") is not None else player.get("route_pct")
+            player["season"] = season
+            try:
+                player["game_log"] = game_log(src, self.games, player.get("pos") or "WR")
+            except Exception:
+                player["game_log"] = []
 
     def _give_back_departures(self, players: list[dict], team: str) -> None:
         """Split a traded player's old per-game work across the teammates who stayed."""

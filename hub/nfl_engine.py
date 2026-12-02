@@ -867,6 +867,8 @@ def _copy_player(player: dict) -> dict:
         "qb_rush_pg": None if player.get("qb_rush_pg") is None else float(player.get("qb_rush_pg")),
         "qb_rush_ypc": None if player.get("qb_rush_ypc") is None else float(player.get("qb_rush_ypc")),
         "usage_actual": player.get("usage_actual") or None,
+        "season": player.get("season") or None,
+        "game_log": player.get("game_log") or [],
         "rush_recent": None if player.get("rush_recent") is None else float(player.get("rush_recent")),
         "role_log": player.get("role_log") or [],
         "role_carries": None if player.get("role_carries") is None else float(player.get("role_carries")),

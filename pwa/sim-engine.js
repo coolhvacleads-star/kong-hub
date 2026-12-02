@@ -2728,12 +2728,9 @@
   }
 
   function shareCap(player, requested, baseShare, kind) {
-    const want = Math.max(0, Math.min(0.90, +requested || 0));
-    const base = Math.max(0, +baseShare || 0);
-    // Let the user push a backup up if they actually set the slider at/above 10%.
-    if (want >= 0.10) return want;
-    const cap = isBackupSkill(player) || base < 0.04 ? 0.10 : 0.90;
-    return Math.min(want, cap);
+    const ceiling = kind === "targets" ? 0.50 : 0.85;
+    const want = Math.max(0, Math.min(ceiling, +requested || 0));
+    return want;
   }
 
   function renormalizeField(players, field, targetTot) {
@@ -2868,8 +2865,9 @@
       const user = +shares[player.name];
       if (!Number.isFinite(user)) return;
       // Slider is % of the model's projected sim, default 100.
-      const m = clamp(user / 100, 0.40, 1.60);
+      const m = clamp(user / 100, 0.25, 3.00);
       if (Math.abs(m - 1) < 0.008) return;
+      if (player._userYards != null) return;
       scalePlayerEfficiency(player, m, scoreLocked);
       used = true;
     });
@@ -2948,6 +2946,51 @@
     return used;
   }
 
+  function setRecYards(player, want, scoreLocked) {
+    const cur = +player._cal_yds || 0;
+    const m = cur > 0.4 ? want / cur : 1;
+    player._cal_yds = Math.max(0, want);
+    player._userYards = want;
+    if (player._cal_rec != null) {
+      player._cal_rec = Math.max(0.2, +player._cal_rec * clamp(0.55 + 0.45 * m, 0.40, 4));
+    } else if (want > 0) {
+      player._cal_rec = Math.max(0.5, want / Math.max(+player.ypr || +player._ypr || 11, 6));
+    }
+    if (!scoreLocked && player._lam_ctd) player._lam_ctd = +player._lam_ctd * clamp(0.55 + 0.45 * m, 0.50, 3);
+  }
+
+  function applyPlayerYards(side, yards, scoreLocked) {
+    if (!yards) return false;
+    let used = false;
+    (side.players || []).forEach(function (player) {
+      if (yards[player.name] == null) return;
+      const want = +yards[player.name];
+      if (!Number.isFinite(want) || want < 0) return;
+      player._userYards = want;
+      if (player.pos === "QB") {
+        const cur = +player._cal_pyd || 0;
+        const m = cur > 1 ? want / cur : 1;
+        player._cal_pyd = want;
+        if (player._cal_comp != null) player._cal_comp = +player._cal_comp * clamp(0.55 + 0.45 * m, 0.50, 3);
+        if (!scoreLocked && player._cal_ptd != null) player._cal_ptd = +player._cal_ptd * clamp(0.55 + 0.45 * m, 0.50, 3);
+      } else if (player.pos === "RB") {
+        const cars = +player._gadget || +player._carry || 0;
+        const ypc = +player._ypc || player.ypc || 4.5;
+        const rushCur = cars * ypc;
+        if (rushCur >= 1 || cars >= 0.8) {
+          if (cars > 0.2) player._ypc = want / cars;
+          if (player._cal_ryd != null) player._cal_ryd = want;
+        } else {
+          setRecYards(player, want, scoreLocked);
+        }
+      } else {
+        setRecYards(player, want, scoreLocked);
+      }
+      used = true;
+    });
+    return used;
+  }
+
   function applyUserScenario(scenario, away, home, env, spec) {
     if (!scenario || typeof scenario !== "object") return false;
     let used = false;
@@ -3020,6 +3063,11 @@
       home._blowout = true;
       used = true;
     }
+    // Direct yards overrides land last so the number Nick types is the one that sticks.
+    if (scenario.playerYards) {
+      if (applyPlayerYards(away, scenario.playerYards.away, awayScoreLocked)) used = true;
+      if (applyPlayerYards(home, scenario.playerYards.home, homeScoreLocked)) used = true;
+    }
     return used;
   }
 
@@ -3073,7 +3121,10 @@
   }
 
   function recGameCap(player) {
-    try { return volumeCap(player, "rec_yds"); } catch (err) { return 200; }
+    let cap = 200;
+    try { cap = volumeCap(player, "rec_yds"); } catch (err) { cap = 200; }
+    if (player && player._userYards != null) cap = Math.max(cap, +player._userYards * 2.5, 80);
+    return cap;
   }
 
   function carryGameCap(player) {

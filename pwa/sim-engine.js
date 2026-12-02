@@ -1475,7 +1475,7 @@
         const recMean = +player._cal_rec || 0;
         const count = nbDraw(rng, recMean, REC_R);
         const yardMean = +player._cal_yds || 0;
-        const yards = skewYards(rng, yardMean, REC_CV);
+        const yards = skewYards(rng, yardMean, REC_CV, null, player._userYards != null ? "mean" : undefined);
         player.box.rec[trial] = count;
         player.box.cyd[trial] = yards;
         player.box.tgt[trial] = poisson(rng, Math.max(recMean / 0.62, count));
@@ -1488,7 +1488,7 @@
       qb.box.rtd[trial] = poisson(rng, +qb._lam_rtd || 0);
       if (ownPass) {
         qb.box.comp[trial] = nbDraw(rng, +(qb._cal_comp || caught), COMP_R);
-        qb.box.pyd[trial] = skewYards(rng, +(qb._cal_pyd || gained), PASS_CV, 700);
+        qb.box.pyd[trial] = skewYards(rng, +(qb._cal_pyd || gained), PASS_CV, 700, qb._userYards != null ? "mean" : undefined);
       } else {
         qb.box.comp[trial] = caught;
         qb.box.pyd[trial] = gained;
@@ -2947,16 +2947,10 @@
   }
 
   function setRecYards(player, want, scoreLocked) {
-    const cur = +player._cal_yds || 0;
-    const m = cur > 0.4 ? want / cur : 1;
     player._cal_yds = Math.max(0, want);
     player._userYards = want;
-    if (player._cal_rec != null) {
-      player._cal_rec = Math.max(0.2, +player._cal_rec * clamp(0.55 + 0.45 * m, 0.40, 4));
-    } else if (want > 0) {
-      player._cal_rec = Math.max(0.5, want / Math.max(+player.ypr || +player._ypr || 11, 6));
-    }
-    if (!scoreLocked && player._lam_ctd) player._lam_ctd = +player._lam_ctd * clamp(0.55 + 0.45 * m, 0.50, 3);
+    player._userYardStat = "cyd";
+    if ((+player._cal_rec || 0) > 0.05) player._ypr = Math.max(2.5, want / +player._cal_rec);
   }
 
   function applyPlayerYards(side, yards, scoreLocked) {
@@ -2968,11 +2962,8 @@
       if (!Number.isFinite(want) || want < 0) return;
       player._userYards = want;
       if (player.pos === "QB") {
-        const cur = +player._cal_pyd || 0;
-        const m = cur > 1 ? want / cur : 1;
         player._cal_pyd = want;
-        if (player._cal_comp != null) player._cal_comp = +player._cal_comp * clamp(0.55 + 0.45 * m, 0.50, 3);
-        if (!scoreLocked && player._cal_ptd != null) player._cal_ptd = +player._cal_ptd * clamp(0.55 + 0.45 * m, 0.50, 3);
+        player._userYardStat = "pyd";
       } else if (player.pos === "RB") {
         const cars = +player._gadget || +player._carry || 0;
         const ypc = +player._ypc || player.ypc || 4.5;
@@ -2980,6 +2971,7 @@
         if (rushCur >= 1 || cars >= 0.8) {
           if (cars > 0.2) player._ypc = want / cars;
           if (player._cal_ryd != null) player._cal_ryd = want;
+          player._userYardStat = "ryd";
         } else {
           setRecYards(player, want, scoreLocked);
         }
@@ -2989,6 +2981,29 @@
       used = true;
     });
     return used;
+  }
+
+  function pinUserYardMeans(sides, trials, weights, teamPass) {
+    sides.forEach(function (side, sideIndex) {
+      (side.players || []).forEach(function (player) {
+        if (player._userYards == null || !player.box) return;
+        const want = +player._userYards;
+        if (!Number.isFinite(want) || want < 0) return;
+        const key = player._userYardStat || (player.pos === "QB" ? "pyd" : "cyd");
+        const arr = player.box[key];
+        if (!arr) return;
+        const cur = meanW(arr, weights);
+        if (cur > 0.05) {
+          const scale = want / cur;
+          for (let i = 0; i < trials; i++) arr[i] *= scale;
+        } else {
+          for (let i = 0; i < trials; i++) arr[i] = want;
+        }
+        if (key === "pyd" && teamPass && teamPass[sideIndex]) {
+          for (let i = 0; i < trials; i++) teamPass[sideIndex][i] = arr[i];
+        }
+      });
+    });
   }
 
   function applyUserScenario(scenario, away, home, env, spec) {
@@ -3262,6 +3277,7 @@
       }
       ess = wSq > 0 ? (wSum * wSum) / wSq : trials;
     }
+    pinUserYardMeans([away, home], trials, weights, teamPass);
     function pack(side, sideScore, pass, rush) {
       return {
         score: meanW(sideScore, weights),

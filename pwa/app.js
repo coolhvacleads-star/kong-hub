@@ -3429,13 +3429,22 @@ function applyOuts(spec) {
 }
 
 function loadScenarios() {
-  try { return JSON.parse(localStorage.getItem("kong-scenario-v1") || "{}"); } catch (err) { return {}; }
+  try {
+    const v2 = JSON.parse(localStorage.getItem("kong-scenario-v2") || "null");
+    if (v2 && typeof v2 === "object") return v2;
+  } catch (err) {}
+  // v1 stored play-level success (~45). That is not "% of projected sim".
+  try {
+    const v1 = JSON.parse(localStorage.getItem("kong-scenario-v1") || "{}");
+    Object.keys(v1 || {}).forEach(id => { if (v1[id]) delete v1[id].playerSuccess; });
+    return v1 || {};
+  } catch (err) { return {}; }
 }
 
 function saveScenario(gameId, row) {
   const all = loadScenarios();
   all[gameId] = row;
-  localStorage.setItem("kong-scenario-v1", JSON.stringify(all));
+  localStorage.setItem("kong-scenario-v2", JSON.stringify(all));
 }
 
 function ensureInspect(game) {
@@ -3505,7 +3514,7 @@ function clonePlayerSuccess(model) {
   ["away", "home"].forEach(key => {
     const list = (model[key] && model[key].usage && model[key].usage.players) || [];
     list.forEach(player => {
-      if (player && player.name) out[key][player.name] = player.sr != null ? +player.sr : 45;
+      if (player && player.name) out[key][player.name] = 100;
     });
   });
   return out;
@@ -3672,7 +3681,7 @@ function scenarioPayload(game, sc, model) {
 function modelSuccessMap(model, side) {
   const out = {};
   (((model[side] && model[side].usage && model[side].usage.players) || [])).forEach(player => {
-    out[player.name] = player.sr != null ? +player.sr : 45;
+    out[player.name] = 100;
   });
   return out;
 }
@@ -3706,6 +3715,24 @@ function splitLabel(runPct) {
   return run + "% run / " + (100 - run) + "% pass";
 }
 
+function scriptPreview(game, sc) {
+  const a = sc.awayScore;
+  const h = sc.homeScore;
+  if (a === "" || a == null || h === "" || h == null || !Number.isFinite(+a) || !Number.isFinite(+h)) {
+    return "Enter both scores. The team that is behind gets a pass-heavy bump (attempts, targets, pass yards) sized off the margin. The leader runs more and throws less late. That stacks on top of each player's success %.";
+  }
+  function bump(margin) {
+    const trail = Math.max(-21, Math.min(21, -Number(margin)));
+    const passM = Math.max(0.86, Math.min(1.18, 1 + trail * 0.008));
+    const rushM = Math.max(0.84, Math.min(1.16, 2 - passM));
+    return { pass: Math.round((passM - 1) * 100), rush: Math.round((rushM - 1) * 100) };
+  }
+  const ba = bump(+a - +h);
+  const bh = bump(+h - +a);
+  const fmt = (team, b) => team + " " + (b.pass >= 0 ? "+" : "") + b.pass + "% pass, " + (b.rush >= 0 ? "+" : "") + b.rush + "% rush";
+  return "Your score  " + game.away + " " + a + " – " + h + " " + game.home + ".  " + fmt(game.away, ba) + "; " + fmt(game.home, bh) + ". Applied on top of success %.";
+}
+
 function scenarioPanel(game) {
   const model = ensureInspect(game);
   const sc = ensureScenario(game);
@@ -3717,9 +3744,7 @@ function scenarioPanel(game) {
   title.textContent = "Scenario";
   head.append(title);
   const tools = document.createElement("span");
-  tools.style.display = "inline-flex";
-  tools.style.gap = "8px";
-  tools.style.alignItems = "center";
+  tools.className = "sc-tools";
   if (dirty) {
     const badge = document.createElement("span");
     badge.className = "script-on";
@@ -3738,10 +3763,59 @@ function scenarioPanel(game) {
   tools.append(reset);
   head.append(tools);
   card.append(head);
-  const hint = document.createElement("p");
-  hint.className = "meta";
-  hint.textContent = "Set the run/pass split, a final score, usage, per-player success, and a blowout margin, then sim. The run/pass slider is the last word on play calls. A typed score still wins on points, and it fills the blowout slider unless you move it yourself.";
-  card.append(hint);
+
+  const script = document.createElement("div");
+  script.className = "sc-block";
+  const scriptH = document.createElement("h3");
+  scriptH.textContent = "Game Script";
+  const scriptHint = document.createElement("p");
+  scriptHint.className = "hint";
+  scriptHint.textContent = "Your projected score drives the script. A deficit means more passing; a lead means more rushing late. Leave the pass/run lean on the model unless you want to lock it.";
+  script.append(scriptH, scriptHint);
+
+  const scores = document.createElement("div");
+  scores.className = "sc-score";
+  function scoreBox(key, side) {
+    const box = document.createElement("div");
+    box.className = "club-in" + (side === "home" ? " right" : "");
+    const lab = document.createElement("label");
+    lab.append(logoEl(game[side], "sm"), document.createTextNode(" " + game[side] + " score"));
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "0";
+    input.max = "55";
+    input.inputMode = "numeric";
+    input.placeholder = model[side].score != null ? String(Math.round(model[side].score)) : "—";
+    input.value = sc[key] === "" || sc[key] == null ? "" : sc[key];
+    input.setAttribute("aria-label", game[side] + " predicted score");
+    input.oninput = () => {
+      sc[key] = input.value === "" ? "" : +input.value;
+      if (!sc.blowoutManual) syncBlowoutFromScore(sc);
+      saveScenario(game.id, sc);
+      preview.textContent = scriptPreview(game, sc);
+    };
+    input.onchange = () => { if (!sc.blowoutManual) { syncBlowoutFromScore(sc); saveScenario(game.id, sc); render(); } };
+    box.append(lab, input);
+    return box;
+  }
+  const dash = document.createElement("div");
+  dash.className = "dash";
+  dash.textContent = "–";
+  scores.append(scoreBox("awayScore", "away"), dash, scoreBox("homeScore", "home"));
+  script.append(scores);
+
+  const preview = document.createElement("p");
+  preview.className = "script-preview";
+  preview.textContent = scriptPreview(game, sc);
+  script.append(preview);
+
+  script.append(blowoutPanel(game, sc, model));
+
+  const lean = document.createElement("details");
+  lean.className = "sc-advanced";
+  const leanSum = document.createElement("summary");
+  leanSum.textContent = "Pass / run lean  (optional lock)";
+  lean.append(leanSum);
   ["away", "home"].forEach(key => {
     const team = game[key];
     const wrap = document.createElement("div");
@@ -3769,37 +3843,10 @@ function scenarioPanel(game) {
       saveScenario(game.id, sc);
     };
     wrap.append(lab, range);
-    card.append(wrap);
+    lean.append(wrap);
   });
-  const scores = document.createElement("div");
-  scores.className = "sc-score";
-  function scoreBox(key, side) {
-    const box = document.createElement("div");
-    box.className = "club-in" + (side === "home" ? " right" : "");
-    const lab = document.createElement("label");
-    lab.append(logoEl(game[side], "sm"), document.createTextNode(game[side] + " score"));
-    const input = document.createElement("input");
-    input.type = "number";
-    input.min = "0";
-    input.max = "55";
-    input.inputMode = "numeric";
-    input.placeholder = model[side].score != null ? String(Math.round(model[side].score)) : "—";
-    input.value = sc[key] === "" || sc[key] == null ? "" : sc[key];
-    input.setAttribute("aria-label", game[side] + " predicted score");
-    input.oninput = () => {
-      sc[key] = input.value === "" ? "" : +input.value;
-      if (!sc.blowoutManual) syncBlowoutFromScore(sc);
-      saveScenario(game.id, sc);
-    };
-    input.onchange = () => { if (!sc.blowoutManual) { syncBlowoutFromScore(sc); saveScenario(game.id, sc); render(); } };
-    box.append(lab, input);
-    return box;
-  }
-  const dash = document.createElement("div");
-  dash.className = "dash";
-  dash.textContent = "–";
-  scores.append(scoreBox("awayScore", "away"), dash, scoreBox("homeScore", "home"));
-  card.append(scores);
+  script.append(lean);
+
   const paceRow = document.createElement("div");
   paceRow.className = "sc-row";
   [["slow", "Slow"], ["normal", "Normal"], ["fast", "Fast"]].forEach(([value, label]) => {
@@ -3810,7 +3857,7 @@ function scenarioPanel(game) {
     btn.onclick = () => { sc.pace = value; saveScenario(game.id, sc); render(); };
     paceRow.append(btn);
   });
-  card.append(paceRow);
+  script.append(paceRow);
   const wxRow = document.createElement("div");
   wxRow.className = "sc-row";
   [["rain", "Rain"], ["wind15", "Wind 15+"], ["snow", "Snow"]].forEach(([key, label]) => {
@@ -3821,8 +3868,13 @@ function scenarioPanel(game) {
     btn.onclick = () => { sc.weather[key] = !sc.weather[key]; saveScenario(game.id, sc); render(); };
     wxRow.append(btn);
   });
-  card.append(wxRow);
-  card.append(blowoutPanel(game, sc, model));
+  script.append(wxRow);
+
+  const teamEff = document.createElement("details");
+  teamEff.className = "sc-advanced";
+  const teamEffSum = document.createElement("summary");
+  teamEffSum.textContent = "Team efficiency vs opponent";
+  teamEff.append(teamEffSum);
   ["away", "home"].forEach(key => {
     const wrap = document.createElement("div");
     wrap.className = "sc-team";
@@ -3850,12 +3902,15 @@ function scenarioPanel(game) {
       saveScenario(game.id, sc);
     };
     wrap.append(lab, range);
-    card.append(wrap);
+    teamEff.append(wrap);
   });
+  script.append(teamEff);
+  card.append(script);
+
   card.append(usagePanel(game, sc, model));
   const foot = document.createElement("p");
   foot.className = "meta";
-  foot.textContent = "Last script is saved on this device for this matchup. Hit Sim 1,000× or 10,000× to run it.";
+  foot.textContent = "Last script is saved on this device for this matchup. Hit Sim 1,000× or 10,000× to run it. Out and injured players stay out; backups stay in.";
   card.append(foot);
   return card;
 }
@@ -3953,121 +4008,144 @@ function actualUsageText(player, teammates, kind) {
 
 function usagePanel(game, sc, model) {
   const box = document.createElement("div");
-  box.style.display = "grid";
-  box.style.gap = "10px";
+  box.className = "sc-block players";
+  const head = document.createElement("h3");
+  head.textContent = "Players";
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent = "Success is % of this player's projected sim (default 100%). 72% on 230 pass yards becomes about 166. Usage shares stay in the fold below if you want to move targets or carries.";
+  box.append(head, hint);
+
+  function projLine(player, pct) {
+    const m = Math.max(0.40, Math.min(1.60, pct / 100));
+    const bits = [];
+    const add = (val, label) => {
+      if (val == null || !Number.isFinite(+val) || +val < 0.5) return;
+      bits.push(Math.round(+val) + " " + label + " → " + Math.round(+val * m));
+    };
+    if (player.pos === "QB") add(player.passYds, "pass yds");
+    else {
+      if (player.pos === "RB") add(player.rushYds, "rush yds");
+      add(player.recYds, "rec yds");
+    }
+    return bits.length ? bits.join("  ·  ") : "";
+  }
+
   ["away", "home"].forEach(key => {
+    const team = game[key];
+    const pack = (model[key] && model[key].usage) || { carries: {}, targets: {}, qbAtt: {}, players: [] };
     const usage = (sc.usage && sc.usage[key]) || emptyUsage();
-    const modelU = (model[key] && model[key].usage) || emptyUsage();
-    const players = ((model[key] && model[key].usage && model[key].usage.players) || []).slice();
-    const details = document.createElement("details");
-    details.className = "usage";
-    details.open = true;
+    const modelU = pack;
+    const players = (pack.players || []).slice();
+    const rank = { QB: 0, RB: 1, WR: 2, TE: 3 };
+    players.sort((a, b) => (rank[a.pos] ?? 9) - (rank[b.pos] ?? 9) || ((b.targets || 0) + (b.carries || 0) + (b.att || 0)) - ((a.targets || 0) + (a.carries || 0) + (a.att || 0)));
+    const teammates = (game.engine[key].players || []);
+
+    const teamBox = document.createElement("details");
+    teamBox.className = "sc-team-list";
+    teamBox.open = true;
     const sum = document.createElement("summary");
-    sum.textContent = game[key] + " usage";
-    details.append(sum);
-    function group(title, list, kind, labelOf) {
-      if (!list.length) return;
-      const pos = document.createElement("details");
-      pos.className = "pos";
-      pos.open = true;
-      const head = document.createElement("summary");
-      head.textContent = title;
-      pos.append(head);
-      list.forEach(player => {
+    paintTeam(sum, team);
+    sum.append(document.createTextNode(" " + team));
+    teamBox.append(sum);
+
+    const list = document.createElement("div");
+    list.className = "sr-list";
+    if (!sc.playerSuccess) sc.playerSuccess = { away: {}, home: {} };
+    if (!sc.playerSuccess[key]) sc.playerSuccess[key] = {};
+    const rates = sc.playerSuccess[key];
+
+    players.forEach(player => {
+      if (!player || !player.name) return;
+      if (player.pos !== "QB" && player.pos !== "RB" && player.pos !== "WR" && player.pos !== "TE") return;
+      if (rates[player.name] == null) rates[player.name] = 100;
+      const row = document.createElement("div");
+      row.className = "sr-player";
+      const lab = document.createElement("div");
+      lab.className = "lab";
+      const strong = document.createElement("strong");
+      const live = document.createElement("span");
+      live.className = "hint sr-live";
+      const paintLab = () => {
+        const pct = Math.round(+rates[player.name] || 100);
+        strong.textContent = player.name + "  ·  " + (player.pos || "") + "  ·  " + pct + "% of sim";
+        live.textContent = projLine(player, pct) || "Model projection";
+      };
+      paintLab();
+      lab.append(strong, live);
+      const range = document.createElement("input");
+      range.type = "range";
+      range.className = "usage sr";
+      range.min = "40";
+      range.max = "160";
+      range.step = "1";
+      range.value = String(Math.round(+rates[player.name] || 100));
+      range.setAttribute("aria-label", player.name + " success percent of projected sim");
+      range.oninput = () => {
+        rates[player.name] = +range.value;
+        sc.playerSuccess[key] = rates;
+        paintLab();
+        saveScenario(game.id, sc);
+      };
+      row.append(lab, range);
+      list.append(row);
+    });
+    teamBox.append(list);
+
+    const shareBox = document.createElement("details");
+    shareBox.className = "sc-advanced usage-shares";
+    const shareSum = document.createElement("summary");
+    shareSum.textContent = "Usage shares  (targets, carries, dropbacks)";
+    shareBox.append(shareSum);
+
+    function group(title, groupPlayers, kind, fmt) {
+      if (!groupPlayers.length) return;
+      if (!usage[kind]) usage[kind] = Object.assign({}, modelU[kind] || {});
+      const pos = document.createElement("div");
+      pos.className = "usage-pos";
+      const h = document.createElement("h4");
+      h.textContent = title;
+      pos.append(h);
+      groupPlayers.forEach(player => {
         const row = document.createElement("div");
-        row.className = "use-row";
+        row.className = "usage-row";
         const lab = document.createElement("div");
         lab.className = "lab";
-        const name = document.createElement("span");
-        const cell = document.createElement("div");
-        cell.className = "player-cell";
-        cell.append(avatarEl({ name: player.name, team: game[key], espn_id: player.espn_id }, "sm"));
-        cell.append(document.createTextNode(player.name));
-        name.append(cell);
-        const hint = document.createElement("span");
-        hint.className = "hint";
-        const live = () => Math.round((+usage[kind][player.name] || 0) * 10) / 10;
-        const modelPct = Math.round((+modelU[kind][player.name] || 0) * 10) / 10;
-        hint.textContent = labelOf(live(), modelPct);
-        lab.append(name, hint);
+        const strong = document.createElement("strong");
+        const modelPct = Math.round(+(modelU[kind] && modelU[kind][player.name]) || 0);
+        const livePct = () => Math.round(+(usage[kind][player.name]) || 0);
+        const hintEl = document.createElement("span");
+        hintEl.className = "hint";
+        const actual = actualUsageText(teammates.find(item => item.name === player.name) || player, teammates, kind);
+        const paintShare = () => {
+          strong.textContent = player.name;
+          hintEl.textContent = fmt(livePct(), modelPct) + (actual ? "  ·  " + actual : "");
+        };
+        paintShare();
+        lab.append(strong, hintEl);
         const range = document.createElement("input");
         range.type = "range";
         range.className = "usage";
         range.min = "0";
-        range.max = "90";
+        range.max = "80";
         range.step = "1";
-        range.value = String(Math.round(live()));
-        range.setAttribute("aria-label", player.name + " " + title);
-        if (kind === "qbAtt" && Object.keys(usage.qbAtt || {}).length < 2) {
-          range.disabled = true;
-          hint.textContent = "Starter 100% of dropbacks";
-        }
+        range.value = String(livePct());
+        range.setAttribute("aria-label", player.name + " " + kind + " share");
         range.oninput = () => {
           bumpShare(usage[kind], player.name, +range.value);
-          range.value = String(Math.round(+usage[kind][player.name] || 0));
-          hint.textContent = labelOf(live(), modelPct);
-          Array.from(pos.querySelectorAll(".use-row")).forEach((node, index) => {
-            const other = list[index];
-            if (!other) return;
-            const otherHint = node.querySelector(".hint.usage-hint") || node.querySelector(".hint");
-            const otherRange = node.querySelector("input[type=range].usage");
-            if (otherHint) otherHint.textContent = labelOf(Math.round((+usage[kind][other.name] || 0) * 10) / 10, Math.round((+modelU[kind][other.name] || 0) * 10) / 10);
-            if (otherRange && other.name !== player.name) otherRange.value = String(Math.round(+usage[kind][other.name] || 0));
+          if (!sc.usage) sc.usage = { away: emptyUsage(), home: emptyUsage() };
+          sc.usage[key] = usage;
+          paintShare();
+          Array.from(pos.querySelectorAll("input.usage")).forEach(el => {
+            const name = el.getAttribute("aria-label").replace(" " + kind + " share", "");
+            if (usage[kind][name] != null) el.value = String(Math.round(+usage[kind][name] || 0));
           });
           saveScenario(game.id, sc);
         };
-        hint.classList.add("usage-hint");
-        const actualLine = actualUsageText(player, players, kind);
-        if (actualLine) {
-          const act = document.createElement("div");
-          act.className = "hint actual-use";
-          act.textContent = actualLine;
-          lab.append(act);
-        }
         row.append(lab, range);
-        if (kind !== "targets" || player.pos !== "RB") {
-          const srBox = document.createElement("div");
-          srBox.className = "sr-row";
-          const srLab = document.createElement("span");
-          srLab.className = "hint";
-          const rates = (sc.playerSuccess && sc.playerSuccess[key]) || {};
-          const modelSr = player.sr != null ? +player.sr : 45;
-          if (rates[player.name] == null) rates[player.name] = modelSr;
-          const modelY = kind === "carries" || player.pos === "RB" ? player.ypc : player.ypt;
-          const unit = kind === "carries" || player.pos === "RB" ? "YPC" : "YPT";
-          const srText = () => {
-            const user = +rates[player.name] || 0;
-            let line = "Success " + Math.round(user) + "%  (model " + Math.round(modelSr) + "%)";
-            if (modelY != null && modelSr > 0) {
-              const user01 = Math.max(0, Math.min(100, user)) / 100;
-              const base01 = modelSr > 1 ? modelSr / 100 : modelSr;
-              const m = Math.max(0.30, Math.min(1.80, Math.pow(Math.max(0.04, user01) / Math.max(0.08, base01), 1.7)));
-              line += "  → " + (modelY * m).toFixed(2) + " " + unit;
-            }
-            return line;
-          };
-          srLab.textContent = srText();
-          const sr = document.createElement("input");
-          sr.type = "range";
-          sr.className = "usage sr";
-          sr.min = "0";
-          sr.max = "100";
-          sr.step = "1";
-          sr.value = String(Math.round(+rates[player.name] || modelSr));
-          sr.setAttribute("aria-label", player.name + " success rate");
-          sr.oninput = () => {
-            rates[player.name] = +sr.value;
-            if (!sc.playerSuccess) sc.playerSuccess = { away: {}, home: {} };
-            sc.playerSuccess[key] = rates;
-            srLab.textContent = srText();
-            saveScenario(game.id, sc);
-          };
-          srBox.append(srLab, sr);
-          row.append(srBox);
-        }
         pos.append(row);
       });
-      details.append(pos);
+      shareBox.append(pos);
     }
     const qbs = players.filter(player => player.pos === "QB");
     const rbs = players.filter(player => player.pos === "RB");
@@ -4076,7 +4154,8 @@ function usagePanel(game, sc, model) {
     group("Quarterbacks", qbs, "qbAtt", (live, modelPct) => live + "% dropbacks (model " + modelPct + "%)");
     group("Running back carries", rbs, "carries", (live, modelPct) => live + "% carries (model " + modelPct + "%)");
     group("Receiving targets", rbs.concat(wrs, tes).filter(player => modelU.targets[player.name] != null || usage.targets[player.name] != null), "targets", (live, modelPct) => live + "% targets (model " + modelPct + "%)");
-    box.append(details);
+    teamBox.append(shareBox);
+    box.append(teamBox);
   });
   return box;
 }
@@ -4281,77 +4360,173 @@ function scenarioCompare(game) {
   scoreline.innerHTML = "<span>Model " + game.away + " " + model.away.score.toFixed(1) + " – " + model.home.score.toFixed(1) + " " + game.home + "</span>"
     + "<span>Scenario " + game.away + " " + scen.away.score.toFixed(1) + " – " + scen.home.score.toFixed(1) + " " + game.home + "</span>";
   card.append(scoreline);
-  const table = document.createElement("table");
-  const head = document.createElement("tr");
-  ["Player", "Car", "Rush yds", "Tgt", "Rec", "Rec yds", "Pass yds", "TDs", "Over vs posted"].forEach(label => {
-    const th = document.createElement("th");
-    th.textContent = label;
-    head.append(th);
-  });
-  table.append(head);
+
+  function sideTotals(side) {
+    const tgt = side.players.reduce((s, p) => s + (p.pos === "QB" ? 0 : (+p.targets || 0)), 0);
+    const car = side.players.reduce((s, p) => s + (+p.carries || 0), 0);
+    return { tgt, car };
+  }
   function index(side) {
     const map = {};
     side.players.forEach(player => { map[player.name] = player; });
     return map;
   }
   const modelMap = Object.assign(index(model.away), index(model.home));
-  const rows = [];
+  const modelTot = { away: sideTotals(model.away), home: sideTotals(model.home) };
+  const scenTot = { away: sideTotals(scen.away), home: sideTotals(scen.home) };
+
+  function pct(part, whole) {
+    if (!whole) return 0;
+    return Math.round((part / whole) * 1000) / 10;
+  }
+  function shareCell(next, prev) {
+    const td = document.createElement("td");
+    td.className = "num";
+    const wrap = document.createElement("div");
+    wrap.className = "share-cell";
+    const now = document.createElement("div");
+    now.textContent = next.toFixed(1) + "%";
+    const was = document.createElement("div");
+    was.className = "base";
+    was.textContent = "model " + prev.toFixed(1) + "%";
+    wrap.append(now, was);
+    const d = next - prev;
+    if (Math.abs(d) >= 0.4) {
+      const delta = document.createElement("div");
+      delta.className = "delta " + (d > 0 ? "up" : "down");
+      delta.textContent = (d > 0 ? "▲" : "▼") + Math.abs(d).toFixed(1);
+      wrap.append(delta);
+    }
+    td.append(wrap);
+    return td;
+  }
+  function statCell(next, prev) {
+    const td = document.createElement("td");
+    td.className = "num";
+    td.append(cmpDelta(next || 0, prev || 0));
+    const was = document.createElement("div");
+    was.className = "base";
+    was.textContent = "model " + (Math.abs(prev) >= 10 ? (prev || 0).toFixed(1) : (prev || 0).toFixed(2));
+    td.append(was);
+    return td;
+  }
+
+  const table = document.createElement("table");
+  const head = document.createElement("tr");
+  ["Player", "Tgt %", "Carry %", "Pass yds", "Rush yds", "Rec yds", "Tgt / Rec", "Car", "TDs", "Over vs posted"].forEach(label => {
+    const th = document.createElement("th");
+    th.textContent = label;
+    if (label !== "Player" && label !== "Over vs posted") th.className = "num";
+    head.append(th);
+  });
+  table.append(head);
+
   ["away", "home"].forEach(key => {
+    const teamRow = document.createElement("tr");
+    teamRow.className = "team-row";
+    const teamCell = document.createElement("td");
+    teamCell.colSpan = 10;
+    const who = document.createElement("div");
+    who.className = "player-cell";
+    who.append(logoEl(game[key], "sm"), document.createTextNode(" " + game[key]));
+    teamCell.append(who);
+    teamRow.append(teamCell);
+    table.append(teamRow);
+
+    const rows = [];
     scen[key].players.forEach(player => {
       const prior = modelMap[player.name];
       if (!prior) return;
       const notable = player.pos === "QB" ? player.att >= 1 || prior.att >= 1
         : player.carries >= 0.8 || prior.carries >= 0.8 || player.targets >= 1 || prior.targets >= 1;
       if (!notable) return;
-      rows.push({ player, prior, team: game[key] });
+      rows.push({ player, prior });
     });
-  });
-  rows.sort((a, b) => {
-    const ra = a.player.pos === "QB" ? 0 : a.player.pos === "RB" ? 1 : 2;
-    const rb = b.player.pos === "QB" ? 0 : b.player.pos === "RB" ? 1 : 2;
-    if (a.team !== b.team) return a.team === game.away ? -1 : 1;
-    return ra - rb || (b.player.att + b.player.carries + b.player.targets) - (a.player.att + a.player.carries + a.player.targets);
-  });
-  rows.forEach(row => {
-    const tr = document.createElement("tr");
-    const name = document.createElement("td");
-    const cell = document.createElement("div");
-    cell.className = "player-cell";
-    cell.append(avatarEl({ name: row.player.name, team: row.team, espn_id: row.player.espn_id }, "sm"));
-    cell.append(document.createTextNode(row.player.name));
-    name.append(cell);
-    tr.append(name);
-    const tds = row.player.pos === "QB" ? row.player.passTd : (row.player.rushTd + row.player.recTd);
-    const priorTds = row.prior.pos === "QB" ? row.prior.passTd : (row.prior.rushTd + row.prior.recTd);
-    [["carries", "carries"], ["rushYds", "rushYds"], ["targets", "targets"], ["rec", "rec"], ["recYds", "recYds"], ["passYds", "passYds"]].forEach(([key]) => {
-      const td = document.createElement("td");
-      td.append(cmpDelta(row.player[key] || 0, row.prior[key] || 0));
-      tr.append(td);
+    rows.sort((a, b) => {
+      const ra = a.player.pos === "QB" ? 0 : a.player.pos === "RB" ? 1 : 2;
+      const rb = b.player.pos === "QB" ? 0 : b.player.pos === "RB" ? 1 : 2;
+      return ra - rb || (b.player.att + b.player.carries + b.player.targets) - (a.player.att + a.player.carries + a.player.targets);
     });
-    const tdCell = document.createElement("td");
-    tdCell.append(cmpDelta(tds, priorTds));
-    tr.append(tdCell);
-    const lineCell = document.createElement("td");
-    const wrap = document.createElement("div");
-    wrap.className = "lines";
-    lineChips(row.player).forEach(text => {
-      const chip = document.createElement("span");
-      chip.className = "line-chip";
-      chip.textContent = text;
-      wrap.append(chip);
+    rows.forEach(row => {
+      const tr = document.createElement("tr");
+      const name = document.createElement("td");
+      const cell = document.createElement("div");
+      cell.className = "player-cell";
+      cell.append(avatarEl({ name: row.player.name, team: game[key], espn_id: row.player.espn_id }, "sm"));
+      cell.append(document.createTextNode(row.player.name + "  " + (row.player.pos || "")));
+      name.append(cell);
+      tr.append(name);
+
+      const isCatcher = row.player.pos !== "QB";
+      const isRusher = row.player.pos === "RB" || (row.player.carries || 0) >= 1 || (row.prior.carries || 0) >= 1;
+      if (isCatcher) {
+        tr.append(shareCell(
+          pct(+row.player.targets || 0, scenTot[key].tgt),
+          pct(+row.prior.targets || 0, modelTot[key].tgt)
+        ));
+      } else {
+        const empty = document.createElement("td");
+        empty.className = "num";
+        empty.textContent = "—";
+        tr.append(empty);
+      }
+      if (isRusher) {
+        tr.append(shareCell(
+          pct(+row.player.carries || 0, scenTot[key].car),
+          pct(+row.prior.carries || 0, modelTot[key].car)
+        ));
+      } else {
+        const empty = document.createElement("td");
+        empty.className = "num";
+        empty.textContent = "—";
+        tr.append(empty);
+      }
+
+      tr.append(statCell(row.player.passYds || 0, row.prior.passYds || 0));
+      tr.append(statCell(row.player.rushYds || 0, row.prior.rushYds || 0));
+      tr.append(statCell(row.player.recYds || 0, row.prior.recYds || 0));
+
+      const vol = document.createElement("td");
+      vol.className = "num";
+      if (isCatcher) {
+        vol.append(cmpDelta(row.player.targets || 0, row.prior.targets || 0));
+        const rec = document.createElement("div");
+        rec.className = "base";
+        rec.textContent = "rec " + (row.player.rec || 0).toFixed(1) + "  (model " + (row.prior.rec || 0).toFixed(1) + ")";
+        vol.append(rec);
+      } else {
+        vol.textContent = "—";
+      }
+      tr.append(vol);
+      tr.append(statCell(row.player.carries || 0, row.prior.carries || 0));
+
+      const tds = row.player.pos === "QB" ? row.player.passTd : (row.player.rushTd + row.player.recTd);
+      const priorTds = row.prior.pos === "QB" ? row.prior.passTd : (row.prior.rushTd + row.prior.recTd);
+      tr.append(statCell(tds, priorTds));
+
+      const lineCell = document.createElement("td");
+      const wrap = document.createElement("div");
+      wrap.className = "lines";
+      lineChips(row.player).forEach(text => {
+        const chip = document.createElement("span");
+        chip.className = "line-chip";
+        chip.textContent = text;
+        wrap.append(chip);
+      });
+      if (!wrap.childNodes.length) wrap.textContent = "—";
+      lineCell.append(wrap);
+      tr.append(lineCell);
+      table.append(tr);
     });
-    if (!wrap.childNodes.length) wrap.textContent = "—";
-    lineCell.append(wrap);
-    tr.append(lineCell);
-    table.append(tr);
   });
   card.append(table);
   const note = document.createElement("p");
   note.className = "hint";
-  note.textContent = "Scenario column is the one in the box scores below. Over % uses your scenario draws against the posted live line.";
+  note.textContent = "Tgt % and carry % are each player's share of that team's scenario volume. Scenario numbers are in the box scores below. Over % uses your scenario draws against the posted live line.";
   card.append(note);
   return card;
 }
+
 
 
 const ALT_OVERS = { receptions: [2, 3, 4], rec_yds: [40, 60], rush_yds: [40, 60] };

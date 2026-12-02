@@ -340,19 +340,21 @@
   function scriptMults(margin, favoredBy, residual) {
     function raw(score) {
       if (score == null) return [1, 1, 1];
-      const trail = Math.max(-14, Math.min(14, -Number(score)));
-      let passM = Math.max(0.90, Math.min(1.12, 1 + trail * 0.007));
-      const rushM = Math.max(0.86, Math.min(1.10, 2 - passM));
-      const rbTgt = Math.max(1, Math.min(1.18, 1 + Math.max(0, passM - 1) * 1.3));
+      // trail > 0 means this team is behind. About +0.8% pass volume per point
+      // of deficit, capped like NFL game script (neutral ~55% pass, down 14 ~62%).
+      const trail = Math.max(-21, Math.min(21, -Number(score)));
+      let passM = Math.max(0.86, Math.min(1.18, 1 + trail * 0.008));
+      const rushM = Math.max(0.84, Math.min(1.16, 2 - passM));
+      const rbTgt = Math.max(0.92, Math.min(1.22, 1 + Math.max(0, passM - 1) * 1.3));
       return [passM, rushM, rbTgt];
     }
     const realized = raw(margin);
     if (!residual) return realized;
     const expected = raw(favoredBy);
     return [
-      Math.max(0.90, Math.min(1.12, realized[0] / expected[0])),
-      Math.max(0.86, Math.min(1.10, realized[1] / expected[1])),
-      Math.max(0.90, Math.min(1.18, realized[2] / expected[2])),
+      Math.max(0.86, Math.min(1.18, realized[0] / expected[0])),
+      Math.max(0.84, Math.min(1.16, realized[1] / expected[1])),
+      Math.max(0.90, Math.min(1.22, realized[2] / expected[2])),
     ];
   }
 
@@ -2650,7 +2652,19 @@
         const ypc = player._ypc != null ? Math.round(+player._ypc * 100) / 100 : null;
         const tgt = Math.max(+player._weight || 0, +player._cal_rec || 0);
         const ypt = tgt > 0 && player._cal_yds != null ? Math.round((+player._cal_yds / tgt) * 100) / 100 : (player._ypr != null ? Math.round(+player._ypr * 100) / 100 : null);
-        return { name: player.name, pos: player.pos, depth: player.depth, espn_id: player.espn_id || "", sr: Math.round(playerBaselineSr(player) * 1000) / 10, ypc: ypc, ypt: ypt, usage_actual: player.usage_actual || null };
+        const rushYds = player._cal_ryd != null ? +player._cal_ryd : ((+player._gadget || +player._carry || 0) * (+player._ypc || 0));
+        return {
+          name: player.name, pos: player.pos, depth: player.depth, espn_id: player.espn_id || "",
+          sr: 100,
+          ypc: ypc, ypt: ypt, usage_actual: player.usage_actual || null,
+          passYds: player._cal_pyd != null ? Math.round(+player._cal_pyd * 10) / 10 : null,
+          rushYds: rushYds ? Math.round(rushYds * 10) / 10 : null,
+          recYds: player._cal_yds != null ? Math.round(+player._cal_yds * 10) / 10 : null,
+          att: player._cal_att != null ? Math.round(+player._cal_att * 10) / 10 : null,
+          carries: Math.round((+player._gadget || +player._carry || 0) * 10) / 10,
+          targets: Math.round(tgt * 10) / 10,
+          rec: player._cal_rec != null ? Math.round(+player._cal_rec * 10) / 10 : null,
+        };
       });
     }
     const qbAtt = {};
@@ -2833,14 +2847,16 @@
     if (player._ypa_abs != null) player._ypa_abs = +player._ypa_abs * m;
     if (player._cal_pyd != null) player._cal_pyd = +player._cal_pyd * m;
     if (player._cal_yds != null) player._cal_yds = +player._cal_yds * m;
-    const catchM = clamp(1 + 0.40 * (m - 1), 0.80, 1.20);
-    if (player._cal_rec != null) player._cal_rec = +player._cal_rec * catchM;
-    if (player._cal_comp != null) player._cal_comp = +player._cal_comp * catchM;
-    if (player._comp != null) player._comp = clamp(+player._comp * clamp(1 + 0.35 * (m - 1), 0.85, 1.15), 0.50, 0.78);
+    // Yards move fully with the success %. Catches, completions and TDs
+    // move most of the way, so 72% yards is not a 72% drop in volume.
+    const volM = clamp(0.55 + 0.45 * m, 0.70, 1.30);
+    if (player._cal_rec != null) player._cal_rec = +player._cal_rec * volM;
+    if (player._cal_comp != null) player._cal_comp = +player._cal_comp * volM;
+    if (player._comp != null) player._comp = clamp(+player._comp * clamp(1 + 0.25 * (m - 1), 0.85, 1.15), 0.50, 0.78);
     if (!scoreLocked) {
-      if (player._lam_rtd) player._lam_rtd = +player._lam_rtd * m;
-      if (player._lam_ctd) player._lam_ctd = +player._lam_ctd * m;
-      if (player._cal_ptd != null) player._cal_ptd = +player._cal_ptd * m;
+      if (player._lam_rtd) player._lam_rtd = +player._lam_rtd * volM;
+      if (player._lam_ctd) player._lam_ctd = +player._lam_ctd * volM;
+      if (player._cal_ptd != null) player._cal_ptd = +player._cal_ptd * volM;
     }
   }
 
@@ -2849,39 +2865,44 @@
     let used = false;
     (side.players || []).forEach(function (player) {
       if (shares[player.name] == null) return;
-      const base = playerBaselineSr(player);
       const user = +shares[player.name];
-      if (!Number.isFinite(user) || Math.abs(user - base * 100) < 0.6) return;
-      const m = successFactor(user, base);
-      if (Math.abs(m - 1) < 0.002) return;
+      if (!Number.isFinite(user)) return;
+      // Slider is % of the model's projected sim, default 100.
+      const m = clamp(user / 100, 0.40, 1.60);
+      if (Math.abs(m - 1) < 0.008) return;
       scalePlayerEfficiency(player, m, scoreLocked);
       used = true;
     });
     return used;
   }
 
-  function applyGradedBlowout(trailer, leader, by) {
+  function applyGradedBlowout(trailer, leader, by, opts) {
     const margin = clamp(+by, 0, 28);
     if (margin < 1) return false;
     const intensity = margin / 28;
-    if (!trailer._splitLocked) {
-      const vol = sideVolume(trailer);
-      if (vol.plays > 0) {
-        const pass = clamp(vol.att / vol.plays + 0.04 + 0.12 * intensity, 0.30, 0.75);
-        applySplitOverride(trailer, (1 - pass) * 100);
-        trailer._splitLocked = false;
+    const splitsDone = !!(opts && opts.splitsDone);
+    // If projected scores already set the pass/run script, only add pace
+    // and late-game sitting. Otherwise move the split here too.
+    if (!splitsDone) {
+      if (!trailer._splitLocked) {
+        const vol = sideVolume(trailer);
+        if (vol.plays > 0) {
+          const pass = clamp(vol.att / vol.plays + 0.04 + 0.12 * intensity, 0.30, 0.75);
+          applySplitOverride(trailer, (1 - pass) * 100);
+          trailer._splitLocked = false;
+        }
+      }
+      if (!leader._splitLocked) {
+        const vol = sideVolume(leader);
+        if (vol.plays > 0) {
+          const pass = clamp(vol.att / vol.plays - 0.03 - 0.10 * intensity, 0.30, 0.75);
+          applySplitOverride(leader, (1 - pass) * 100);
+          leader._splitLocked = false;
+        }
       }
     }
-    if (!leader._splitLocked) {
-      const vol = sideVolume(leader);
-      if (vol.plays > 0) {
-        const pass = clamp(vol.att / vol.plays - 0.03 - 0.10 * intensity, 0.30, 0.75);
-        applySplitOverride(leader, (1 - pass) * 100);
-        leader._splitLocked = false;
-      }
-    }
-    applyPace(trailer, 1 + 0.04 + 0.10 * intensity);
-    applyPace(leader, 1 - 0.03 - 0.08 * intensity);
+    applyPace(trailer, 1 + 0.03 + 0.08 * intensity);
+    applyPace(leader, 1 - 0.02 - 0.06 * intensity);
     if (margin >= 14) {
       const share = clamp(0.06 + 0.12 * ((margin - 14) / 14), 0.06, 0.18);
       shiftBlowoutVolume(leader, share);
@@ -2958,43 +2979,46 @@
     const homeSucc = finiteNum(scenario.homeSuccess);
     if (awaySucc) { if (applySuccessMult(away, awaySucc, awayScore != null)) used = true; }
     if (homeSucc) { if (applySuccessMult(home, homeSucc, homeScore != null)) used = true; }
-    if (awayScore != null) { retargetScore(away, awayScore); used = true; }
-    if (homeScore != null) { retargetScore(home, homeScore); used = true; }
-    const awayRun = finiteNum(scenario.awayRunPct);
-    const homeRun = finiteNum(scenario.homeRunPct);
-    const gradedBlow = !!(scenario.blowoutTrail && finiteNum(scenario.blowoutBy) >= 1);
-    if (awayRun != null) { applySplitOverride(away, awayRun); used = true; }
-    else if (awayScore != null && homeScore != null && !gradedBlow) {
-      applyScriptToMeans(away, away.favored, awayScore - homeScore);
-      used = true;
-    }
-    if (homeRun != null) { applySplitOverride(home, homeRun); used = true; }
-    else if (awayScore != null && homeScore != null && !gradedBlow) {
-      applyScriptToMeans(home, home.favored, homeScore - awayScore);
-      used = true;
-    }
-    const trail = scenario.blowoutTrail;
-    const blowBy = finiteNum(scenario.blowoutBy);
-    if (trail && blowBy && blowBy >= 1) {
-      const trailer = trail === "home" ? home : away;
-      const leader = trail === "home" ? away : home;
-      if (applyGradedBlowout(trailer, leader, blowBy)) used = true;
-    } else if (scenario.blowout) {
-      shiftBlowoutVolume(away, 0.10);
-      shiftBlowoutVolume(home, 0.10);
-      away._blowout = true;
-      home._blowout = true;
-      used = true;
-    }
     if (scenario.usage) {
       if (applyUsage(away, scenario.usage.away)) used = true;
       if (applyUsage(home, scenario.usage.home)) used = true;
     }
     const awayScoreLocked = awayScore != null;
     const homeScoreLocked = homeScore != null;
+    // Success % of the projected sim first, then game script stacks on top.
     if (scenario.playerSuccess) {
       if (applyPlayerSuccess(away, scenario.playerSuccess.away, awayScoreLocked)) used = true;
       if (applyPlayerSuccess(home, scenario.playerSuccess.home, homeScoreLocked)) used = true;
+    }
+    const awayRun = finiteNum(scenario.awayRunPct);
+    const homeRun = finiteNum(scenario.homeRunPct);
+    if (awayRun != null) { applySplitOverride(away, awayRun); used = true; }
+    if (homeRun != null) { applySplitOverride(home, homeRun); used = true; }
+    const scored = awayScore != null && homeScore != null;
+    if (scored) {
+      if (!away._splitLocked) {
+        applyScriptToMeans(away, away.favored, awayScore - homeScore);
+        used = true;
+      }
+      if (!home._splitLocked) {
+        applyScriptToMeans(home, home.favored, homeScore - awayScore);
+        used = true;
+      }
+    }
+    if (awayScore != null) { retargetScore(away, awayScore); used = true; }
+    if (homeScore != null) { retargetScore(home, homeScore); used = true; }
+    const trail = scenario.blowoutTrail;
+    const blowBy = finiteNum(scenario.blowoutBy);
+    if (trail && blowBy && blowBy >= 1) {
+      const trailer = trail === "home" ? home : away;
+      const leader = trail === "home" ? away : home;
+      if (applyGradedBlowout(trailer, leader, blowBy, { splitsDone: scored })) used = true;
+    } else if (scenario.blowout) {
+      shiftBlowoutVolume(away, 0.10);
+      shiftBlowoutVolume(home, 0.10);
+      away._blowout = true;
+      home._blowout = true;
+      used = true;
     }
     return used;
   }

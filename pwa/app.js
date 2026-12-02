@@ -2563,6 +2563,20 @@ function bookStrip(row) {
     const pill = document.createElement("span");
     pill.className = "book " + key + (best ? " best" : "");
     pill.textContent = bookLabel(key, offer, row, best);
+    if (offer.move != null && offer.open != null && Number(offer.move) !== 0) {
+      const mv = document.createElement("span");
+      mv.className = "chip line-move " + (offer.move > 0 ? "up" : "down");
+      const arrow = offer.move > 0 ? "↑" : "↓";
+      mv.textContent = arrow + Math.abs(+offer.move) + " from " + offer.open;
+      mv.append(" ", tipBtn("line_move"));
+      wrap.append(mv);
+    } else if (offer.clv != null) {
+      const mv = document.createElement("span");
+      mv.className = "chip line-move " + (offer.clv > 0 ? "up" : "down");
+      mv.textContent = "CLV " + (offer.clv > 0 ? "+" : "") + offer.clv;
+      mv.append(" ", tipBtn("clv"));
+      wrap.append(mv);
+    }
     wrap.append(pill);
   });
   if (row.edge != null) {
@@ -3289,7 +3303,8 @@ function injuryImpactPanel(game) {
     if (unitLines.length) {
       const sub = document.createElement("h4");
       sub.className = "unit-edges-label";
-      sub.textContent = "Pass rush / Coverage / WR efficiency";
+      sub.textContent = "Pass rush / Coverage / WR efficiency ";
+      sub.append(tipBtn("unit_edge"));
       card.append(sub);
       const unitList = document.createElement("ul");
       unitLines.forEach(function (line) {
@@ -5716,6 +5731,70 @@ function loadSeasonStats(id) {
     .finally(() => { if (timer) clearTimeout(timer); if (state.tab === "stats") render(); });
 }
 
+
+const STAT_GUIDE = {
+  press_rate: { title: "Pressure rate", body: "Pressures divided by the team's dropbacks faced, not per pass-rush snap (that snap count is not in the 2026 file). Higher is better for a rusher. A rate a few points above the league tilts sack rate and the quarterback's pressured splits a little, capped around a couple of points of completion and 0.3 Y/A." },
+  hurry: { title: "Hurries (Hrry)", body: "PFR hurries: the rusher forced a throw without recording a hit or sack. They count toward pressures. More hurries means more disrupted throws, but sacks still move the sim more than hurries do." },
+  qbkd: { title: "QB knockdowns (QBKD)", body: "PFR hits on the quarterback. They count in splash plays with sacks. A rusher who hits the QB a lot grades as a stronger pass-rush threat in the unit-edge matchup." },
+  press_to_sack: { title: "Press-to-sack", body: "Sacks divided by pressures. A high rate means pressures finish. The sim uses this as a secondary pass-rush signal, shrunk when the sample is small." },
+  blitz: { title: "Blitz rate", body: "How often this linebacker (or the defense) sends an extra rusher. Extra blitz versus the league nudges the quarterback's blitz splits: completion, Y/A, sacks and INTs, capped at about 2.5 completion points." },
+  cov_ypt: { title: "Yards/target allowed", body: "Yards the defender allows per target in coverage. Lower is better. Strong coverage (low YPT / rating) can cut opposing WR/TE yards per target by up to about 12% in the unit-edge cap." },
+  cov_rating: { title: "Passer rating allowed", body: "The rating QBs put up when targeting this defender. Lower is better for the defense. Combined with yards/target in the coverage grade." },
+  cov_cmp: { title: "Completion % allowed", body: "Catch rate allowed when this defender is targeted. Lower is better. It is shown on the page; the sim leans more on yards/target and rating." },
+  cpoe: { title: "CPOE", body: "Completion percentage over expected, from the play-by-play model. Positive means the quarterback completes more than the throw difficulty predicts. A strong CPOE can lift pass yards and completion a few percent, shrunk if the sample is thin." },
+  qboe: { title: "QBOE / EPA", body: "Quarterback efficiency over the baseline (EPA per dropback, and CPOE). Positive is good. It modestly lifts that QB's pass efficiency in the sim, capped with the other unit grades." },
+  success: { title: "Success rate", body: "The share of plays that stay on schedule (typically 40/60/100% of needed yards by down). Higher is better. A player's success rate vs the opponent or his own baseline slightly tilts yards in that matchup." },
+  ttt: { title: "Time to throw", body: "NFL Next Gen Stats average time to throw, in seconds. A quick release (well under the league average, around 2.7s) damps how much the pass rush affects this QB — down to about 70% of the usual pressure effect. A long-holding QB can see up to a 15% bump." },
+  yprr: { title: "YPRR", body: "Yards per route run. It is an efficiency stat, not a volume stat. High YPRR supports a stronger yards-per-target assumption when the route volume is already set." },
+  tgt_share: { title: "Target share", body: "The share of his team's targets this player sees. The usage slider moves this, and teammates rebalance. Last-3-week target share versus the season also modestly tilts usage (about ±15%) when the role is changing." },
+  route_pct: { title: "Route %", body: "How often he runs a route on dropbacks. High route participation with a strong TPRR (targets per route) is the main volume input for WR/TE targets." },
+  rz: { title: "Red-zone share", body: "Share of his team's targets or carries inside the 20, and inside the 5 (goal line). If that share is higher than his regular usage, anytime TD odds go up modestly (capped around +35%). This is the biggest TD-specific input besides volume." },
+  unit_edge: { title: "Unit edge", body: "The matchup grade from rushers vs this tackle, coverage vs this offense, and skill efficiency. Each unit is capped near ±12%. It moves sacks, completion, Y/A, and WR/TE yards, not who gets the touches." },
+  clv: { title: "CLV (closing line value)", body: "Whether Kong's pick beat the closing number. For an over, if the line rises after you bet it, you got a better number than the close (positive CLV). We store the first DK/FD line we see each week as the open, the latest as current, and freeze the close at kickoff." },
+  line_move: { title: "Line movement", body: "Current DK or FD number minus the first line we logged this week. A rising yardage line (↑) means the market is going over; a falling line (↓) is going under. This is our own sync history, not a paid steam feed." },
+  snap: { title: "Snap %", body: "Offensive snap share. The last-3-week snap rate versus the season shows whether a role is growing or shrinking. A clear jump tilts usage up a little in the sim." },
+  trend: { title: "Last 3 weeks", body: "Snap, target, and carry share over the last three games versus the season. An up arrow means the recent role is clearly bigger. We blend about a third of that gap into this week's usage, capped." },
+  ol_press: { title: "OL pressures allowed", body: "Free sources do not publish pressures allowed by each LT/LG/C/RG/RT for 2026. The sim uses the team's pressures allowed per dropback, split across the active starting line. A weak individual tackle does not get his own number." },
+  ngs_aggr: { title: "Aggressiveness %", body: "Next Gen Stats share of attempts thrown into a tight window (defender within a yard of the receiver). Higher means more contested shots. A rate well above the league slightly raises INT rate in the sim (about ±10%, capped). It does not change attempt volume." },
+  ngs_cpoe: { title: "CPOE (NGS)", body: "Next Gen Stats completion percentage over expected, in points. Positive means the quarterback completed more than the throw difficulty predicted. The official NGS number is shown here. The unit-edge grade already uses play-by-play CPOE, so this is not stacked on top of that in the sim." },
+  ngs_air: { title: "Intended air yards", body: "Average air yards on intended throws, from Next Gen Stats. A deeper-than-league average slightly lifts yards per attempt (capped around ±8%). A short-game QB tilts the other way. Volume of attempts does not change." },
+  ngs_sep: { title: "Average separation", body: "Yards of space between the receiver and the nearest defender at the catch, from Next Gen Stats. More separation is better. This already feeds the 'open' factor in the sim (with FTN when available), which slightly lifts catch rate and receiving yards. The last-3-week arrow shows whether he is getting more space lately." },
+  ngs_cushion: { title: "Average cushion", body: "Yards of space the defender gives at the snap, from Next Gen Stats. A bigger cushion often means more room to work off the line. It is shown for context and last-3-week trend; the sim already uses separation and the open rate, so cushion is not stacked as a second yards boost." },
+  ngs_yac: { title: "YAC over expected", body: "Yards after the catch versus what Next Gen Stats expected for that play. Positive is better. A receiver clearly above the league gets a small yards-per-reception bump in the sim (capped around ±10%). It does not change target volume." },
+  ngs_catch: { title: "Catch %", body: "Catches divided by targets, from Next Gen Stats. Official catch % over expected is not in the nflverse NGS receiving file (there is no expected catch % column), so this is raw catch rate, not an over-expected number. It is shown on the page and in last-3-week trends; the sim still uses the existing catch and open model." },
+  ngs_ryoe: { title: "Rush yards over expected", body: "Rushing yards per attempt versus Next Gen Stats expectation. Positive is better. A back clearly above the league gets a small yards-per-carry bump in the sim (capped around ±10%). It does not change carry volume." },
+  ngs_eff: { title: "Rushing efficiency", body: "Next Gen Stats path efficiency: distance traveled divided by yards gained. Lower is better (a more direct path). It is shown on the page and as a last-3-week arrow (up means a more efficient path). The sim uses rush yards over expected for the yards tilt, so this is not stacked." },
+  ngs_box8: { title: "% of attempts vs 8+ box", body: "Share of rushes against eight or more defenders in the box, from Next Gen Stats. A high rate means tougher looks, often near the goal line. It is shown as context and a last-3-week trend. The sim already uses rush yards over expected, which accounts for those looks, so this is not applied twice." }
+};
+
+function tipBtn(key) {
+  const info = STAT_GUIDE[key];
+  if (!info) return document.createTextNode("");
+  const wrap = document.createElement("span");
+  wrap.className = "stat-tip";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "stat-tip-btn";
+  btn.setAttribute("aria-label", "What is " + info.title + "?");
+  btn.textContent = "i";
+  btn.onclick = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const open = wrap.classList.contains("open");
+    document.querySelectorAll(".stat-tip.open").forEach(el => { if (el !== wrap) el.classList.remove("open"); });
+    wrap.classList.toggle("open", !open);
+  };
+  const pop = document.createElement("span");
+  pop.className = "stat-tip-pop";
+  const title = document.createElement("strong");
+  title.textContent = info.title;
+  const body = document.createElement("span");
+  body.textContent = info.body;
+  pop.append(title, body);
+  wrap.append(btn, pop);
+  return wrap;
+}
+
 function dossierSection(title) {
   const card = document.createElement("article");
   card.className = "slip dossier-sec";
@@ -5728,10 +5807,12 @@ function dossierSection(title) {
 function dossierDl(card, pairs) {
   const dl = document.createElement("dl");
   dl.className = "dossier-dl";
-  pairs.forEach(([k, v]) => {
+  pairs.forEach((pair) => {
+    const k = pair[0], v = pair[1];
     if (v == null || v === "" || v === "—") return;
     const dt = document.createElement("dt");
     dt.textContent = k;
+    if (pair[2]) dt.append(" ", tipBtn(pair[2]));
     const dd = document.createElement("dd");
     dd.textContent = v;
     dl.append(dt, dd);
@@ -5939,23 +6020,36 @@ function renderStats(app) {
     const unit = (engine && engine.unit) || (player && player.unit) || (board && board.unit) || {};
     const pos = String((who && who.pos) || player.pos || "").toUpperCase().replace(/[\s-]/g, "");
     const rusherPos = /^(DE|DT|NT|OLB|LOLB|ROLB|EDGE|LDE|RDE|DL|IDL)$/.test(pos);
-    const hasRush = rusherPos || unit.press_rate != null || unit.press_pg != null;
-    const qb = player.pos === "QB" || who.pos === "QB" || player.qb_press_comp != null || player.qb_press_faced_pct != null;
-    if (!hasRush && !qb) return;
-    const card = dossierSection(qb && !hasRush ? "Under pressure" : "Pass-rush pressure");
+    const coverPos = /^(CB|S|FS|SS|LB|ILB|MLB|WLB|SAM|MIKE|WILL)$/.test(pos);
+    const hasRush = rusherPos || unit.press_rate != null || unit.press_pg != null || unit.hurries != null;
+    const hasCov = coverPos || unit.cov_tgt != null || unit.cov_ypt != null;
+    const qb = player.pos === "QB" || who.pos === "QB" || player.qb_press_comp != null || player.qb_press_faced_pct != null || player.time_to_throw != null;
+    if (!hasRush && !hasCov && !qb) return;
+    const card = dossierSection(qb && !hasRush && !hasCov ? "Under pressure" : hasCov && !hasRush && !qb ? "Coverage" : "Pass rush / coverage");
     const pairs = [];
     if (hasRush) {
-      if (unit.press_rate != null) pairs.push(["Pressure rate", Math.round(+unit.press_rate * 1000) / 10 + "% of dropbacks faced"]);
-      if (unit.press_pg != null) pairs.push(["Pressures / g", Number(unit.press_pg).toFixed(2)]);
-      if (unit.press != null) pairs.push(["Pressures", String(Math.round(+unit.press)) + (unit.press_db != null ? "  on " + Math.round(+unit.press_db) + " dropbacks faced" : "")]);
-      if (unit.press_to_sack != null) pairs.push(["Press → sack", Math.round(+unit.press_to_sack * 1000) / 10 + "%"]);
-      if (unit.blitz_rate != null) pairs.push(["Blitz rate", Math.round(+unit.blitz_rate * 1000) / 10 + "%"]);
+      if (unit.press_rate != null) pairs.push(["Pressure rate", Math.round(+unit.press_rate * 1000) / 10 + "% of dropbacks faced", "press_rate"]);
+      if (unit.press_pg != null) pairs.push(["Pressures / g", Number(unit.press_pg).toFixed(2), "press_rate"]);
+      if (unit.press != null) pairs.push(["Pressures (Prss)", String(Math.round(+unit.press)) + (unit.press_db != null ? "  on " + Math.round(+unit.press_db) + " dropbacks faced" : ""), "press_rate"]);
+      if (unit.hurries != null || unit.hurries_pg != null) pairs.push(["Hurries (Hrry)", [unit.hurries != null ? Math.round(+unit.hurries) + " season" : null, unit.hurries_pg != null ? Number(unit.hurries_pg).toFixed(2) + "/g" : null].filter(Boolean).join("  ·  "), "hurry"]);
+      if (unit.hits != null || unit.hits_pg != null) pairs.push(["QB knockdowns (QBKD)", [unit.hits != null ? Math.round(+unit.hits) + " season" : null, unit.hits_pg != null ? Number(unit.hits_pg).toFixed(2) + "/g" : null].filter(Boolean).join("  ·  "), "qbkd"]);
+      if (unit.comb != null || unit.comb_pg != null) pairs.push(["Combined tackles", [unit.comb != null ? String(Math.round(+unit.comb)) : null, unit.comb_pg != null ? Number(unit.comb_pg).toFixed(1) + "/g" : null].filter(Boolean).join("  ·  ")]);
+      if (unit.press_to_sack != null) pairs.push(["Press → sack", Math.round(+unit.press_to_sack * 1000) / 10 + "%", "press_to_sack"]);
+      if (unit.blitz_rate != null) pairs.push(["Blitz rate", Math.round(+unit.blitz_rate * 1000) / 10 + "%", "blitz"]);
       const note = document.createElement("p");
       note.className = "hint";
-      note.textContent = "Pressure rate is pressures divided by team dropbacks faced. PFR's 2026 defense file has no individual pass-rush snap count.";
+      note.textContent = "These are the PFR advanced-defense columns (Prss, Hrry, QBKD, Sk, Bltz, Comb). Pressure rate is pressures divided by team dropbacks faced — not per rush snap, which the 2026 file does not publish.";
       card.append(note);
     }
+    if (hasCov) {
+      if (unit.cov_tgt != null) pairs.push(["Targets in coverage", String(Math.round(+unit.cov_tgt))]);
+      if (unit.cov_cmp != null) pairs.push(["Cmp% allowed", Math.round(+unit.cov_cmp * 1000) / 10 + "%", "cov_cmp"]);
+      if (unit.cov_ypt != null) pairs.push(["Yards/tgt allowed", Number(unit.cov_ypt).toFixed(1), "cov_ypt"]);
+      if (unit.cov_rating != null) pairs.push(["Passer rating allowed", Number(unit.cov_rating).toFixed(1), "cov_rating"]);
+      if (unit.cov_td != null) pairs.push(["TDs allowed", String(Math.round(+unit.cov_td))]);
+    }
     if (qb) {
+      if (player.time_to_throw != null) pairs.push(["Time to throw", Number(player.time_to_throw).toFixed(2) + "s" + (player.time_to_throw_n != null ? "  (" + player.time_to_throw_n + " att)" : ""), "ttt"]);
       const faced = player.qb_press_faced_pct;
       if (faced != null) pairs.push(["Pressure % faced", Math.round(+faced * 1000) / 10 + "%" + (player.qb_press_faced_n != null ? "  (" + player.qb_press_faced_n + " pressures)" : "")]);
       const rows = [
@@ -5999,6 +6093,107 @@ function renderStats(app) {
     }
     if (pairs.length) dossierDl(card, pairs);
     app.append(card);
+  })();
+
+  (function renderZoneAndTrend() {
+    const src = engine || player || board || {};
+    const zonePairs = [];
+    const pctShare = (v) => v == null ? null : Math.round(+v * 1000) / 10 + "%";
+    if (src.rz_tgt_share != null) zonePairs.push(["RZ target share", pctShare(src.rz_tgt_share), "rz"]);
+    if (src.rz_car_share != null) zonePairs.push(["RZ carry share", pctShare(src.rz_car_share), "rz"]);
+    if (src.gl_tgt_share != null) zonePairs.push(["Goal-line target share (inside 5)", pctShare(src.gl_tgt_share), "rz"]);
+    if (src.gl_car_share != null) zonePairs.push(["Goal-line carry share (inside 5)", pctShare(src.gl_car_share), "rz"]);
+    if (zonePairs.length) {
+      const card = dossierSection("Red zone / goal line");
+      dossierDl(card, zonePairs);
+      app.append(card);
+    }
+    const trend = src.trend || {};
+    const rows = [];
+    const arrow = (dir) => dir === "up" ? "↑" : dir === "down" ? "↓" : "→";
+    const show = (label, key, tip) => {
+      const blob = trend[key];
+      if (!blob) return;
+      const l3 = Math.round(+blob.l3 * 1000) / 10;
+      const szn = Math.round(+blob.szn * 1000) / 10;
+      rows.push([arrow(blob.dir) + "  " + label, "last 3: " + l3 + "%   season: " + szn + "%", tip]);
+    };
+    show("Snap %", "snap", "snap");
+    show("Route %", "route", "route_pct");
+    show("Target share", "tgt", "tgt_share");
+    show("Carry share", "car", "tgt_share");
+    const ngsRows = [];
+    const fmtNgs = (label, key, tip, kind) => {
+      const blob = trend[key];
+      if (!blob) return;
+      const fmt = (v) => {
+        if (v == null) return "—";
+        if (kind === "pct") return (Math.round(+v * 1000) / 10) + "%";
+        if (kind === "cpoe") return (Number(v) >= 0 ? "+" : "") + Number(v).toFixed(1);
+        if (kind === "sec") return Number(v).toFixed(2) + "s";
+        return (Number(v) >= 0 && kind === "signed" ? "+" : "") + Number(v).toFixed(kind === "eff" ? 2 : 1);
+      };
+      ngsRows.push([arrow(blob.dir) + "  " + label, "last 3: " + fmt(blob.l3) + "   season: " + fmt(blob.szn), tip]);
+    };
+    fmtNgs("Time to throw", "ttt", "ttt", "sec");
+    fmtNgs("Aggressiveness", "aggr", "ngs_aggr", "pct");
+    fmtNgs("CPOE", "cpoe", "ngs_cpoe", "cpoe");
+    fmtNgs("Air yards", "air", "ngs_air", "yd");
+    fmtNgs("Separation", "sep", "ngs_sep", "yd");
+    fmtNgs("Cushion", "cushion", "ngs_cushion", "yd");
+    fmtNgs("YAC over expected", "yac", "ngs_yac", "signed");
+    fmtNgs("Catch %", "catch", "ngs_catch", "pct");
+    fmtNgs("Rush Y over expected", "ryoe", "ngs_ryoe", "signed");
+    fmtNgs("Rush efficiency", "eff", "ngs_eff", "eff");
+    fmtNgs("% vs 8+ box", "box8", "ngs_box8", "pct");
+    if (rows.length || ngsRows.length) {
+      const card = dossierSection("Last 3 weeks vs season");
+      const intro = document.createElement("p");
+      intro.className = "hint";
+      intro.textContent = (trend.games ? trend.games + " recent games. " : "") + "Usage arrows (snap, routes, targets, carries) mean the recent role is clearly bigger. Next Gen arrows use the last three weeks of official NGS values. For time to throw and rushing efficiency, an up arrow means a quicker or more direct path (lower is better).";
+      card.append(intro);
+      intro.append(" ", tipBtn("trend"));
+      if (rows.length) dossierDl(card, rows);
+      if (ngsRows.length) dossierDl(card, ngsRows);
+      app.append(card);
+    }
+    const ngsPairs = [];
+    const pctF = (v) => v == null ? null : Math.round(+v * 1000) / 10 + "%";
+    if (src.time_to_throw != null) ngsPairs.push(["Time to throw", Number(src.time_to_throw).toFixed(2) + "s" + (src.time_to_throw_n != null ? "  (" + src.time_to_throw_n + " att)" : ""), "ttt"]);
+    if (src.ngs_aggr != null) ngsPairs.push(["Aggressiveness", pctF(src.ngs_aggr), "ngs_aggr"]);
+    if (src.ngs_cpoe != null) ngsPairs.push(["CPOE (NGS)", (Number(src.ngs_cpoe) >= 0 ? "+" : "") + Number(src.ngs_cpoe).toFixed(1), "ngs_cpoe"]);
+    if (src.ngs_air_yards != null) ngsPairs.push(["Intended air yards", Number(src.ngs_air_yards).toFixed(1), "ngs_air"]);
+    if (src.ngs_sep != null) ngsPairs.push(["Avg separation", Number(src.ngs_sep).toFixed(1) + " yds", "ngs_sep"]);
+    if (src.ngs_cushion != null) ngsPairs.push(["Avg cushion", Number(src.ngs_cushion).toFixed(1) + " yds", "ngs_cushion"]);
+    if (src.ngs_yac_oe != null) ngsPairs.push(["YAC over expected", (Number(src.ngs_yac_oe) >= 0 ? "+" : "") + Number(src.ngs_yac_oe).toFixed(1), "ngs_yac"]);
+    if (src.ngs_catch_pct != null) ngsPairs.push(["Catch %", pctF(src.ngs_catch_pct), "ngs_catch"]);
+    if (src.ngs_ryoe != null) ngsPairs.push(["Rush yards over expected / att", (Number(src.ngs_ryoe) >= 0 ? "+" : "") + Number(src.ngs_ryoe).toFixed(2), "ngs_ryoe"]);
+    if (src.ngs_rush_eff != null) ngsPairs.push(["Rushing efficiency", Number(src.ngs_rush_eff).toFixed(2) + "  (lower is better)", "ngs_eff"]);
+    if (src.ngs_box8 != null) ngsPairs.push(["% of attempts vs 8+ box", pctF(src.ngs_box8), "ngs_box8"]);
+    if (ngsPairs.length) {
+      const card = dossierSection("Next Gen Stats");
+      dossierDl(card, ngsPairs);
+      const note = document.createElement("p");
+      note.className = "hint";
+      note.textContent = "Official NFL Next Gen Stats via the nflverse extract (the same feed as the NGS trends page). Catch % over expected is not in that receiving file, so raw catch % is shown.";
+      card.append(note);
+      app.append(card);
+    }
+    const olPos = /^(T|G|C|OT|OG|LT|RT|LG|RG|OL|C)$/.test(String((who && who.pos) || player.pos || "").toUpperCase().replace(/[\s-]/g, ""));
+    const side = game && game.engine && (game.engine.away && game.engine.away.team === (who.team || player.team) ? game.engine.away : game.engine.home);
+    const unitOl = (side && side.unit_ol) || {};
+    if (olPos || unitOl.press_allow_note) {
+      const card = dossierSection("Pass blocking");
+      const pairs = [];
+      if (unitOl.press_allow != null) pairs.push(["Team pressures allowed", Math.round(+unitOl.press_allow * 1000) / 10 + "% of dropbacks", "ol_press"]);
+      if (unitOl.sack_allow != null) pairs.push(["Team sacks allowed", Math.round(+unitOl.sack_allow * 1000) / 10 + "% of dropbacks", "ol_press"]);
+      dossierDl(card, pairs);
+      const note = document.createElement("p");
+      note.className = "hint";
+      note.textContent = unitOl.press_allow_note || "Individual pressures allowed by LT/LG/C/RG/RT are not in any free 2026 file. The sim uses the team rate, split across the active starters.";
+      card.append(note);
+      app.append(card);
+    }
   })();
 
   const notes = [];
@@ -6168,6 +6363,14 @@ function renderStats(app) {
 .sz-ctrl .lab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 2px; }
 .sz-ctrl.alt { margin-top: 6px; }
 .sz-subhead { margin: 10px 0 0; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
+.stat-tip { position: relative; display: inline-flex; vertical-align: middle; }
+.stat-tip-btn { width: 18px; height: 18px; border-radius: 50%; border: 1px solid currentColor; background: transparent; color: inherit; font: 700 11px/1 sans-serif; opacity: 0.7; padding: 0; cursor: pointer; }
+.stat-tip-pop { display: none; position: absolute; z-index: 40; left: 0; top: 22px; width: 260px; padding: 10px 12px; border-radius: 10px; background: #111827; color: #f8fafc; box-shadow: 0 8px 24px rgba(0,0,0,.35); font-size: 12px; line-height: 1.4; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.stat-tip-pop strong { display: block; margin-bottom: 4px; font-size: 12px; }
+.stat-tip.open .stat-tip-pop { display: block; }
+.chip.line-move { margin-left: 6px; }
+.chip.line-move.up { color: #4ade80; }
+.chip.line-move.down { color: #f87171; }
 .sz-step {
   display: flex;
   align-items: center;

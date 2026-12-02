@@ -574,6 +574,30 @@
       press_source: player.press_source || null,
       unit: player.unit || null,
       edge_side: player.edge_side || null,
+      time_to_throw: player.time_to_throw == null ? null : +player.time_to_throw,
+      time_to_throw_n: player.time_to_throw_n == null ? null : +player.time_to_throw_n,
+      time_to_throw_source: player.time_to_throw_source || null,
+      rz_tgt_share: player.rz_tgt_share == null ? null : +player.rz_tgt_share,
+      rz_car_share: player.rz_car_share == null ? null : +player.rz_car_share,
+      gl_tgt_share: player.gl_tgt_share == null ? null : +player.gl_tgt_share,
+      gl_car_share: player.gl_car_share == null ? null : +player.gl_car_share,
+      trend: player.trend || null,
+      tgt_share_szn: player.tgt_share_szn == null ? null : +player.tgt_share_szn,
+      tgt_share_l3: player.tgt_share_l3 == null ? null : +player.tgt_share_l3,
+      car_share_szn: player.car_share_szn == null ? null : +player.car_share_szn,
+      car_share_l3: player.car_share_l3 == null ? null : +player.car_share_l3,
+      snap_pct_szn: player.snap_pct_szn == null ? null : +player.snap_pct_szn,
+      snap_pct_l3: player.snap_pct_l3 == null ? null : +player.snap_pct_l3,
+      ngs_aggr: player.ngs_aggr == null ? null : +player.ngs_aggr,
+      ngs_cpoe: player.ngs_cpoe == null ? null : +player.ngs_cpoe,
+      ngs_air_yards: player.ngs_air_yards == null ? null : +player.ngs_air_yards,
+      ngs_sep: player.ngs_sep == null ? null : +player.ngs_sep,
+      ngs_cushion: player.ngs_cushion == null ? null : +player.ngs_cushion,
+      ngs_yac_oe: player.ngs_yac_oe == null ? null : +player.ngs_yac_oe,
+      ngs_catch_pct: player.ngs_catch_pct == null ? null : +player.ngs_catch_pct,
+      ngs_ryoe: player.ngs_ryoe == null ? null : +player.ngs_ryoe,
+      ngs_rush_eff: player.ngs_rush_eff == null ? null : +player.ngs_rush_eff,
+      ngs_box8: player.ngs_box8 == null ? null : +player.ngs_box8,
       qb_man_ypa: player.qb_man_ypa == null ? null : +player.qb_man_ypa,
       qb_zone_ypa: player.qb_zone_ypa == null ? null : +player.qb_zone_ypa,
       qb_man_n: player.qb_man_n == null ? null : +player.qb_man_n,
@@ -706,12 +730,20 @@
       let ypr = +(player.ypr || player.ypt || 11);
       ypr *= clamp(passEff, 0.92, 1.08) * clamp(envMult, 0.94, 1.06);
       player._ypr = clamp(ypr, 8, 14.5);
+      if (player.ngs_yac_oe != null && (player.pos === "WR" || player.pos === "TE")) {
+        const base = league.ngs_yac_oe == null ? 0 : +league.ngs_yac_oe;
+        player._ypr = clamp(player._ypr * clamp(1 + 0.04 * clamp(+player.ngs_yac_oe - base, -2, 2), 0.94, 1.10), 7.5, 15);
+      }
       const rawYpc = +(player.ypc || 4.3) * clamp(runEff, 0.92, 1.08);
       const sample = (player.role_log || []).reduce(function (sum, game) { return sum + (+game.carries || 0); }, 0);
       const ypcWeight = sample < 15 ? 0.20 : 0.35;
       player._ypc = clamp(ypcWeight * rawYpc + (1 - ypcWeight) * 4.35, 3.7, 5.05);
       player._ypc = clamp(player._ypc * clamp(1 + runGap * 0.004, 0.97, 1.03), 3.55, 5.05);
-      player._carry = Math.max(+player.carry || 0, 0);
+      if (player.ngs_ryoe != null) {
+        const base = league.ngs_ryoe == null ? 0 : +league.ngs_ryoe;
+        player._ypc = clamp(player._ypc * clamp(1 + 0.05 * clamp(+player.ngs_ryoe - base, -1.5, 1.5), 0.94, 1.10), 3.4, 5.3);
+      }
+      player._carry = Math.max(+player.carry || 0, 0) * recencyMult(player, "car");
       const coverBase = player.pos === "WR" ? (slotHeavy(player) ? corners.nickel : corners.outside) : (player.pos === "TE" || player.pos === "RB" ? lbMult : covMult);
       const cover = coverBase * (+player.cmp_mult || 1);
       if ((player.pos === "WR" || player.pos === "TE") && player.open_pct != null) {
@@ -722,7 +754,7 @@
       let weight = (+player.route_pct || 0) * (+player.tprr || 0);
       if (weight <= 0) weight = +player.target || 0;
       if (weight < 0.02) weight = 0;
-      player._weight = weight * clamp(hist, 0.94, 1.06);
+      player._weight = weight * clamp(hist, 0.94, 1.06) * recencyMult(player, "tgt");
     });
     restoreDepth(live);
     live.forEach(function (player) {
@@ -1150,6 +1182,32 @@
     flexible.forEach(function (player) { player[calKey] = +player[calKey] * scale; });
   }
 
+  function recencyMult(player, kind) {
+    const trend = (player && player.trend) || {};
+    const blob = trend[kind] || {};
+    let l3 = blob.l3, szn = blob.szn, games = trend.games || 0;
+    if (l3 == null || !szn) {
+      l3 = player[kind === "tgt" ? "tgt_share_l3" : "car_share_l3"];
+      szn = player[kind === "tgt" ? "tgt_share_szn" : "car_share_szn"];
+      games = player.trend_games_l3 || games;
+    }
+    if (l3 == null || !szn || games < 2) return 1;
+    return clamp(1 + 0.35 * clamp(+l3 / +szn - 1, -0.4, 0.5), 0.85, 1.18);
+  }
+
+  function zoneTdMult(player, kind) {
+    const rz = player[kind === "tgt" ? "rz_tgt_share" : "rz_car_share"];
+    const gl = player[kind === "tgt" ? "gl_tgt_share" : "gl_car_share"];
+    let vol = player[kind === "tgt" ? "tgt_share_szn" : "car_share_szn"];
+    if (vol == null) vol = ((player.trend || {})[kind] || {}).szn;
+    if (rz == null && gl == null) return 1;
+    vol = +vol || 0;
+    let lift = 1;
+    if (rz != null) lift += 0.25 * (+rz - vol);
+    if (gl != null) lift += 0.20 * (+gl - vol);
+    return clamp(lift, 0.8, 1.35);
+  }
+
   function setTouchdowns(players, implied) {
     const scale = clamp(+implied / 22.5, 0.72, 1.35);
     const live = [];
@@ -1165,8 +1223,8 @@
       if (player.pos === "QB") recs = 0;
       const rushPer = player.rush_td_per == null ? (+player.rtd || 0) : +player.rush_td_per;
       const recPer = player.rec_td_per == null ? (+player.ptd || 0) : +player.rec_td_per;
-      player._lam_rtd = Math.max(0, carries * rushPer * scale);
-      player._lam_ctd = Math.max(0, recs * recPer * scale);
+      player._lam_rtd = Math.max(0, carries * rushPer * scale) * zoneTdMult(player, "car");
+      player._lam_ctd = Math.max(0, recs * recPer * scale) * zoneTdMult(player, "tgt");
       live.push(player);
     });
     const total = live.reduce(function (sum, player) { return sum + player._lam_rtd + player._lam_ctd; }, 0);
@@ -2131,6 +2189,12 @@
       // Pressure matchup: extra pressure share x this QB's pressured-minus-clean rates.
       let extra = clamp(pressureRate - +league.pressure, -0.1, 0.1) * sampleShrink(opp.pressure_n, 150);
       extra *= league.w_press == null ? 1 : +league.w_press;
+      const ttt = qb.time_to_throw, lgTtt = league.time_to_throw;
+      if (ttt != null && lgTtt) {
+        const damp = clamp(1 - 0.45 * clamp((+lgTtt - +ttt) / 0.4, -0.5, 1), 0.7, 1.15);
+        extra *= damp;
+        qb._ttt_damp = Math.round(damp * 1000) / 1000;
+      }
       const lp = league.press || {}, lc = league.clean || {};
       const qbWeight = league.w_press_qb == null ? 1 : +league.w_press_qb;
       const partWeight = league.w_press_parts || {};
@@ -2157,6 +2221,12 @@
     qb._comp = clamp(+(qb._comp || 0.62) + clamp(compAdj, -0.025, 0.025), 0.54, 0.7);
     qb._ypa_abs = clamp(+(qb._ypa_abs || 6.4) + clamp(ypaAdj, -0.35, 0.35), 5.3, 7.7);
     qb._int = clamp(+(qb._int || 0.022) + clamp(intAdj, -0.004, 0.004), 0.012, 0.045);
+    if (qb.ngs_air_yards != null && league.ngs_air_yards) {
+      qb._ypa_abs = clamp(+(qb._ypa_abs || 6.4) * clamp(1 + 0.05 * clamp((+qb.ngs_air_yards - +league.ngs_air_yards) / 2, -1, 1), 0.94, 1.08), 5.3, 7.9);
+    }
+    if (qb.ngs_aggr != null && league.ngs_aggr) {
+      qb._int = clamp(qb._int * clamp(1 + 0.10 * clamp((+qb.ngs_aggr - +league.ngs_aggr) / 0.10, -1, 1), 0.90, 1.12), 0.012, 0.048);
+    }
     return clamp(sackAdj, -0.015, 0.015);
   }
 

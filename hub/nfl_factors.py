@@ -546,11 +546,13 @@ class Bundle:
                     "temp": row["temp_f"],
                     "date": str(row["gameday"] or "")[:10] or None,
                 }
+        week_cols = {row[1] for row in conn.execute("PRAGMA table_info(nfl_player_weeks)")}
+        sack_sql = ", sacks" if "sacks" in week_cols else ""
         for row in conn.execute(
-            """
+            f"""
             SELECT season, week, team, player_name, position, targets, carries, receptions,
                    rec_yards, rush_yards, pass_yards, pass_attempts, completions,
-                   rec_tds, rush_tds, pass_tds, interceptions, rz_targets, rz_carries
+                   rec_tds, rush_tds, pass_tds, interceptions{sack_sql}, rz_targets, rz_carries
               FROM nfl_player_weeks
              WHERE season < ? OR (season = ? AND week < ?)
             """,
@@ -1315,10 +1317,28 @@ def game_log(rows: list, games: dict, pos: str) -> list[dict]:
         season, week = int(row["season"]), int(row["week"])
         meta = games.get((season, week, row.get("team"))) or {}
         item = {"date": meta.get("date"), "season": season, "week": week, "team": row.get("team"), "opp": meta.get("opp")}
-        num = lambda key: round(float(row.get(key) or 0), 1)
+        def num(*keys):
+            for key in keys:
+                if row.get(key) is None:
+                    continue
+                try:
+                    return round(float(row.get(key) or 0), 1)
+                except (TypeError, ValueError):
+                    continue
+            return 0.0
         if pos == "QB":
-            item.update(comp=num("completions"), att=num("pass_attempts"), yds=num("pass_yards"), td=num("pass_tds"), int=num("interceptions"))
-            item["line"] = f"{int(item['comp'])}/{int(item['att'])}, {int(item['yds'])} yds, {int(item['td'])} TD, {int(item['int'])} INT"
+            item.update(
+                comp=num("completions"),
+                att=num("pass_attempts", "attempts"),
+                yds=num("pass_yards", "passing_yards"),
+                td=num("pass_tds", "passing_tds"),
+                int=num("interceptions", "passing_interceptions"),
+                sacks=num("sacks", "sacks_suffered"),
+            )
+            item["line"] = (
+                f"{int(item['comp'])}/{int(item['att'])}, {int(item['yds'])} yds, "
+                f"{int(item['td'])} TD, {int(item['int'])} INT, {int(item['sacks'])} sacks"
+            )
         elif pos == "RB" and not row.get("targets") and row.get("carries"):
             item.update(att=num("carries"), yds=num("rush_yards"), td=num("rush_tds"))
             item["line"] = f"{int(item['att'])} car, {int(item['yds'])} yds, {int(item['td'])} TD"

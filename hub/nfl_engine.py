@@ -536,6 +536,11 @@ def _matchup_pressure_rate(side: dict, opp: dict, league: dict) -> float | None:
         lg_allow = league["unit"].get("press_allow")
     if allow is not None and lg_allow:
         rate *= _clamp(1 + 0.25 * (float(allow) - float(lg_allow)) / 0.08, 0.94, 1.06)
+    pbwr = ol.get("pbwr")
+    lg_pbwr = league.get("pbwr")
+    if pbwr is not None and lg_pbwr:
+        # Higher pass-block win rate trims pressure. Modest, capped.
+        rate *= _clamp(1 - 0.30 * _clamp((float(pbwr) - float(lg_pbwr)) / 0.08, -1, 1), 0.90, 1.10)
     return rate * (1.0 - cut)
 
 
@@ -772,6 +777,10 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
         if ryoe is not None:
             base = 0.0 if lg_ryoe is None else float(lg_ryoe)
             player["_ypc"] = _clamp(player["_ypc"] * _clamp(1.0 + 0.05 * _clamp(float(ryoe) - base, -1.5, 1.5), 0.94, 1.10), 3.4, 5.3)
+        ol = side.get("unit_ol") or {}
+        rbwr, lg_rbwr = ol.get("rbwr"), league.get("rbwr")
+        if rbwr is not None and lg_rbwr:
+            player["_ypc"] = _clamp(player["_ypc"] * _clamp(1.0 + 0.05 * _clamp((float(rbwr) - float(lg_rbwr)) / 0.08, -1, 1), 0.94, 1.08), 3.4, 5.3)
         player["_carry"] = max(float(player.get("carry") or 0.0), 0.0) * _recency_mult(player, "car")
         open_pct = player.get("open_pct")
         if player["pos"] == "WR":

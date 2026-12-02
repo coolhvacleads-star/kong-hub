@@ -93,6 +93,7 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
     pressure = None
     units = None
     v72 = None
+    v73 = None
     for game in games:
         label = f"{game['away_team']}@{game['home_team']}"
         kick = kickoffs.get((game["away_team"], game["home_team"]), {})
@@ -159,6 +160,14 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
                 apply_v72(fact["engine"], v72["rates"])
             except Exception as exc:
                 print(f"v72 stamp skipped for {fact.get('id')}: {type(exc).__name__}")
+        if v73 is None:
+            v73 = _v73_inputs(data_dir, season, week)
+        if v73.get("rates"):
+            try:
+                from hub.nfl_v73 import apply as apply_v73
+                apply_v73(fact["engine"], v73["rates"])
+            except Exception as exc:
+                print(f"v73 stamp skipped for {fact.get('id')}: {type(exc).__name__}")
         seed = season * 1000 + week * 10 + (sum(ord(ch) for ch in game["game_key"]) % 997)
         from hub.nfl_engine import simulate_matchup
         from hub.sources.sportsbooks import offers_for_week, stamp_engine
@@ -185,6 +194,11 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
         except Exception as exc:
             print(f"referees stamp skipped: {type(exc).__name__}")
         sim = simulate_matchup(fact["engine"], n_sims, seed)
+        try:
+            from hub.nfl_v73 import attach_sim_spread
+            attach_sim_spread(fact, sim)
+        except Exception:
+            pass
         dvp_by_name = {}
         for side in (fact["engine"].get("away"), fact["engine"].get("home")):
             for player in (side or {}).get("players") or [] if isinstance(side, dict) else []:
@@ -343,6 +357,17 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
                 "ol_press_allow_individual": False,
                 "ol_press_allow_note": v72["rates"].get("ol_press_allow_note"),
                 "league": v72["rates"].get("league"),
+            }
+        if v73 and v73.get("rates"):
+            from hub.nfl_v73 import stamp_games
+            line_note = stamp_games(payload, v73["rates"])
+            print("nfllines house/OL:", line_note)
+            payload["v73"] = {
+                "sources": v73["rates"].get("sources"),
+                "missing": v73["rates"].get("missing"),
+                "counts": v73["rates"].get("counts"),
+                "house_note": v73["rates"].get("house_note"),
+                "league": v73["rates"].get("league"),
             }
     except Exception as exc:
         print(f"line history / v72 payload skipped: {type(exc).__name__}: {str(exc)[:200]}")
@@ -816,6 +841,22 @@ def _v72_inputs(data_dir, season: int, week: int) -> dict:
     except Exception as exc:
         print(f"v72 inputs skipped: {type(exc).__name__}: {str(exc)[:200]}")
         return {}
+
+def _v73_inputs(data_dir, season: int, week: int) -> dict:
+    try:
+        from hub.nfl_v73 import build
+        rates = build(season, week, data_dir)
+        print(
+            "v73 nfllines:",
+            (rates.get("counts") or {}),
+            "league PBWR", (rates.get("league") or {}).get("pbwr"),
+            "missing", rates.get("missing"),
+        )
+        return {"rates": rates}
+    except Exception as exc:
+        print(f"v73 inputs failed: {type(exc).__name__}: {str(exc)[:200]}")
+        return {"rates": None, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
+
 
 
 def _pressure_inputs(data_dir, season: int, week: int) -> dict:

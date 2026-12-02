@@ -34,6 +34,7 @@ def main(argv: list[str] | None = None) -> int:
         _model_step()
         from hub.nfl_roll import light_refresh
         print(json.dumps(light_refresh(conn, data), default=str)[:2000])
+        _refs_step(assignments_only=True)
         try:
             from hub.nfl_sunday import refresh_weather
             print(json.dumps({"weather": refresh_weather(ROOT / "pwa" / "data", data)}, default=str)[:1500])
@@ -73,6 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     _model_step()
     refresh(conn, data)
     print(json.dumps(publish(conn, data), default=str)[:2000])
+    _refs_step(assignments_only=True)
     _team_stats_step()
     _review_step("capture")
     return 0
@@ -121,23 +123,28 @@ def _model_step() -> None:
         print(f"model v48 skipped: {type(exc).__name__}: {str(exc)[:200]}")
 
 
-def _refs_step() -> None:
+def _refs_step(*, assignments_only: bool = False) -> None:
     """Referee profiles and week assignments. Never fails the publish.
 
-    Skip a rebuild when the file is less than 12 hours old so a light run
-    does not re-download nflverse. Assignments still refresh if the file is
-    older than that, or when pages_job.py referees is called directly.
+    Skip the heavy nflverse profile rebuild when the file is less than 12
+    hours old, but always refresh this week's Football Zebras assignments
+    so a week rollover or a midweek crew post is not stuck on last week.
     """
     try:
-        path = ROOT / "pwa" / "data" / "referees.json"
-        if path.exists():
-            import time
-            age = time.time() - path.stat().st_mtime
-            if age < 12 * 60 * 60:
-                print(f"referees already fresh ({int(age)}s); skip rerun")
-                return
         from hub.referees import publish as publish_refs
-        print(json.dumps({"referees": publish_refs(ROOT)}, default=str)[:1200])
+        path = ROOT / "pwa" / "data" / "referees.json"
+        only = assignments_only
+        if not only and path.exists():
+            import time
+            try:
+                existing = json.loads(path.read_text())
+            except Exception:
+                existing = {}
+            age = time.time() - path.stat().st_mtime
+            if existing.get("refs") and age < 12 * 60 * 60:
+                only = True
+                print(f"referee profiles fresh ({int(age)}s); refresh assignments only")
+        print(json.dumps({"referees": publish_refs(ROOT, assignments_only=only)}, default=str)[:1200])
     except Exception as exc:
         print(f"referees skipped: {type(exc).__name__}: {str(exc)[:200]}")
 

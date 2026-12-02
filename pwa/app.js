@@ -1896,7 +1896,7 @@ function renderRefs(app) {
   });
   app.append(kpis);
   const heading = document.createElement("h2");
-  heading.textContent = "This week's assignments";
+  heading.textContent = data.week ? ("Week " + data.week + " assignments") : "This week's assignments";
   app.append(heading);
   const source = document.createElement("p");
   source.className = "meta";
@@ -1906,19 +1906,26 @@ function renderRefs(app) {
   grid.className = "refs-grid";
   (data.assignments || []).forEach(row => {
     const card = document.createElement("article");
-    card.className = "slip refs-card";
+    const tba = !row.referee || row.referee === "TBA";
+    card.className = "slip refs-card" + (tba ? " refs-tba" : "");
     const ref = row.ref || {};
     const bias = ref.bias || {};
-    card.innerHTML = "<div class='potw-head'><strong>" + row.away + " @ " + row.home + "</strong><span class='chip'>" + (row.kickoff_ct || row.day || "") + "</span></div>"
-      + "<p class='ref-name'>" + row.referee + " · <span class='ref-conf " + (ref.confidence || "") + "'>" + (ref.confidence || "") + " confidence</span> · " + (ref.games || 0) + " games</p>"
-      + "<div class='refs-split'><span>Flags " + fmtNum(ref.flags_pg, 2) + "/g (" + fmtSigned(bias.flags_pct, 1, "% vs lg") + ")</span>"
-      + "<span>Pen yds " + fmtNum(ref.penalty_yards_pg, 1) + "</span>"
-      + "<span>Over " + fmtPct(ref.over_rate) + " (" + fmtSigned(bias.over_pp, 1, " pp") + ")</span>"
-      + "<span>Home ATS " + fmtPct(ref.home_ats) + " (" + fmtSigned(bias.home_ats_pp, 1, " pp") + ")</span>"
-      + "<span>Home/away flags " + fmtNum(ref.home_flags_pg, 2) + " / " + fmtNum(ref.away_flags_pg, 2) + "</span>"
-      + "<span>Total vs close " + fmtSigned(ref.total_vs_close, 2) + "</span></div>"
-      + "<p class='meta'>" + (data.feeds_sim ? "Sim nudge cap ±2%." : "Info only. No sim adjustment.") + "</p>";
-    card.onclick = () => { state.refName = row.referee; state.tab = "refs"; render(); };
+    if (tba) {
+      card.innerHTML = "<div class='potw-head'><strong>" + row.away + " @ " + row.home + "</strong><span class='chip'>" + (row.kickoff_ct || row.day || "") + "</span></div>"
+        + "<p class='ref-name'>Ref: TBA, assignments post Wed/Thu</p>"
+        + "<p class='meta'>Football Zebras usually posts the crews midweek.</p>";
+    } else {
+      card.innerHTML = "<div class='potw-head'><strong>" + row.away + " @ " + row.home + "</strong><span class='chip'>" + (row.kickoff_ct || row.day || "") + "</span></div>"
+        + "<p class='ref-name'>" + row.referee + " · <span class='ref-conf " + (ref.confidence || "") + "'>" + (ref.confidence || "") + " confidence</span> · " + (ref.games || 0) + " games</p>"
+        + "<div class='refs-split'><span>Flags " + fmtNum(ref.flags_pg, 2) + "/g (" + fmtSigned(bias.flags_pct, 1, "% vs lg") + ")</span>"
+        + "<span>Pen yds " + fmtNum(ref.penalty_yards_pg, 1) + "</span>"
+        + "<span>Over " + fmtPct(ref.over_rate) + " (" + fmtSigned(bias.over_pp, 1, " pp") + ")</span>"
+        + "<span>Home ATS " + fmtPct(ref.home_ats) + " (" + fmtSigned(bias.home_ats_pp, 1, " pp") + ")</span>"
+        + "<span>Home/away flags " + fmtNum(ref.home_flags_pg, 2) + " / " + fmtNum(ref.away_flags_pg, 2) + "</span>"
+        + "<span>Total vs close " + fmtSigned(ref.total_vs_close, 2) + "</span></div>"
+        + "<p class='meta'>" + (data.feeds_sim ? "Sim nudge cap ±2%." : "Info only. No sim adjustment.") + "</p>";
+      card.onclick = () => { state.refName = row.referee; state.tab = "refs"; render(); };
+    }
     grid.append(card);
   });
   app.append(grid);

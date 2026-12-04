@@ -1364,8 +1364,7 @@ button, .pills button, .seg button, .filters select, .filters input, button.ghos
 .calc-hero .who { align-items: flex-start; min-width: 0; flex-wrap: nowrap; }
 .calc-hero .who > div { min-width: 0; flex: 1 1 auto; }
 .sz-chips, .sz-chip { max-width: 100%; white-space: normal; overflow-wrap: break-word; }
-#stamp { overflow-wrap: anywhere; }
-header .titles { min-width: 0; }
+/* v77 stamp/titles rules removed in v78: overflow-wrap:anywhere + min-width:0 collapsed the title */
 
 #kong-back, button.kong-back {
   position: static;
@@ -1383,4 +1382,85 @@ header .titles { min-width: 0; }
   color: #fff;
   font-weight: 700;
   font-size: 15px;
+}
+
+
+/* === v78 header / sliders / coaches === */
+header .top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+#kong-back,
+header .brand,
+#install,
+#refresh {
+  flex: 0 0 auto;
+}
+header .titles {
+  flex: 1 1 100%;
+  order: 5;
+  width: 100%;
+  max-width: 100%;
+  min-width: 100%;
+}
+#title,
+#stamp {
+  max-width: 100%;
+  overflow-wrap: break-word;
+  word-break: normal;
+  white-space: normal;
+}
+#title { line-height: 1.2; }
+#stamp { font-size: 16px; line-height: 1.35; }
+
+.ctrl-row {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, auto) minmax(7rem, 1fr) auto;
+  grid-template-areas: "label slider value" "hint hint hint";
+  gap: 4px 10px;
+  align-items: center;
+}
+.ctrl-label { grid-area: label; }
+.ctrl-slider { grid-area: slider; }
+.ctrl-value,
+.ctrl-value-box { grid-area: value; white-space: nowrap; }
+.ctrl-hint { grid-area: hint; min-width: 0; }
+
+.match-panes {
+  position: sticky;
+  top: calc(72px + env(safe-area-inset-top, 0px));
+  z-index: 17;
+  display: flex;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 8px 0;
+  background: rgba(7, 11, 20, 0.94);
+  backdrop-filter: blur(12px);
+}
+.match-panes button,
+.pane-tab {
+  min-height: 48px;
+  min-width: 132px;
+  padding: 12px 22px;
+  font-size: 18px;
+  font-weight: 800;
+}
+.jump-nav {
+  top: calc(72px + env(safe-area-inset-top, 0px));
+}
+body:has(.match-panes) .jump-nav {
+  top: calc(128px + env(safe-area-inset-top, 0px));
+}
+.jump-nav button.pane-jump {
+  background: linear-gradient(90deg, #06B6D4, #3B82F6);
+  color: #fff;
+  border-color: transparent;
+}
+.jump-target,
+h3.jump-target,
+.slip.jump-target,
+article.jump-target {
+  scroll-margin-top: calc(200px + env(safe-area-inset-top, 0px));
 }

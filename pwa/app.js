@@ -2334,6 +2334,19 @@ function edgeGroup(row) {
   return 3;
 }
 
+function formatUpdatedCt(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  const t = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true
+  }).format(d);
+  return "Updated " + t + " CT";
+}
+
 function render() {
   if (typeof closeAllTips === "function") closeAllTips();
   setTimeout(updateBackBtn, 0);
@@ -2350,7 +2363,7 @@ function render() {
   }
   const when = state.data ? state.data.generated_at : "no file yet";
   document.getElementById("stamp").textContent = state.data
-    ? "Week " + state.data.week + " · " + state.data.n_sims.toLocaleString() + " draws · updated " + when
+    ? "Week " + state.data.week + " · " + (state.data.n_sims ? state.data.n_sims.toLocaleString() + " draws · " : "") + formatUpdatedCt(when)
       + (state.sync ? " · " + state.sync : "")
     : "No published week. Run nfl-publish.";
   const navTab = state.tab === "player" || state.tab === "stats" ? "board" : state.tab === "match" ? "games" : state.tab;
@@ -3386,7 +3399,8 @@ function renderCoaches(app, game) {
     }
     app.append(wrap);
   });
-  insertJumpNav(app, ids, app.querySelector(".match-panes"));
+  const jump = insertJumpNav(app, ids, app.querySelector(".match-panes"));
+  addPaneJump(jump, "sim", "Sim");
 }
 
 
@@ -3403,6 +3417,10 @@ function renderMatch(app) {
   app.append(back);
   if (!state.matchPane) state.matchPane = "sim";
   app.append(matchPaneBar(game));
+  if (state.matchPane === "coaches") {
+    renderCoaches(app, game);
+    return;
+  }
   const head = document.createElement("article");
   head.className = "scoreboard";
   const awayStyle = club(game.away);
@@ -3475,10 +3493,6 @@ function renderMatch(app) {
   if (houseMeta) head.append(houseMeta);
   head.append(row);
   app.append(head);
-  if (state.matchPane === "coaches") {
-    renderCoaches(app, game);
-    return;
-  }
   app.append(weightStrip(game));
   const statsEl = teamStatsPanel(game);
   if (statsEl) app.append(statsEl);
@@ -3523,7 +3537,7 @@ function renderMatch(app) {
       app.append(boxes);
     } catch (err) {}
   }
-  insertJumpNav(app, [
+  const jump = insertJumpNav(app, [
     ["sec-script", "Game script"],
     ["sec-pos-QB", "QB"],
     ["sec-pos-RB", "RB"],
@@ -3538,7 +3552,18 @@ function renderMatch(app) {
     ["sec-refs", "Refs"],
     ["sec-compare", "Scenario"],
     ["sec-box", "Box score"],
-  ], app.querySelector("button.ghost"));
+  ], app.querySelector(".match-panes"));
+  addPaneJump(jump, "coaches", "Coaches");
+}
+
+function addPaneJump(nav, pane, label) {
+  if (!nav) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "pane-jump";
+  btn.textContent = label;
+  btn.onclick = () => { state.matchPane = pane; render(); window.scrollTo(0, 0); };
+  nav.insertBefore(btn, nav.firstChild);
 }
 
 function injuryImpactPanel(game) {

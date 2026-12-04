@@ -1205,3 +1205,31 @@ nav button span { font-size: 8px; }
   padding: 0;
   cursor: pointer;
 }
+
+/* v76: Coaches tab */
+.match-panes {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.match-panes button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.06);
+  font-weight: 800;
+}
+.match-panes button.on {
+  background: color-mix(in srgb, var(--emerald) 28%, transparent);
+  border-color: color-mix(in srgb, var(--emerald) 50%, transparent);
+}
+.coach-team h2 {
+  margin: 16px 0 8px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 1.15rem;
+}
+.coach-card { margin-bottom: 10px; }
+.coach-table { width: 100%; font-variant-numeric: tabular-nums; }
+.coach-table th, .coach-table td { padding: 6px 8px; text-align: left; }
+.coach-table th:not(:first-child), .coach-table td.num { text-align: right; }

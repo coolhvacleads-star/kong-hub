@@ -94,7 +94,7 @@ function paintTeam(node, abbr) {
   node.style.setProperty("--team", style.primary);
   node.style.setProperty("--team2", style.secondary);
 }
-const state = { tab: "board", data: null, meta: null, player: null, stat: "rush_yds", line: 59, odds: "", side: "over", gameId: null, sim: null, simModel: null, modelSplits: null, scenario: null, scenarioActive: false, outs: {}, sort: { key: "name", dir: 1 }, filters: { q: "", game: "", team: "", pos: "", stat: "", min: 0, day: "sunday" }, refs: null, refsLoading: false, refName: "", teamStats: null };
+const state = { tab: "board", data: null, meta: null, player: null, stat: "rush_yds", line: 59, odds: "", side: "over", gameId: null, matchPane: "sim", sim: null, simModel: null, modelSplits: null, scenario: null, scenarioActive: false, outs: {}, sort: { key: "name", dir: 1 }, filters: { q: "", game: "", team: "", pos: "", stat: "", min: 0, day: "sunday" }, refs: null, refsLoading: false, refName: "", teamStats: null };
 
 function fmtLine(n) {
   const x = Number(n);
@@ -3169,6 +3169,215 @@ function openLine(open) {
   return Math.round(open.open_pct * 1000) / 10 + "% Open · " + sep + " yds Sep" + delta + cushion;
 }
 
+
+function matchPaneBar(game) {
+  const bar = document.createElement("div");
+  bar.className = "match-panes";
+  [["sim", "Sim"], ["coaches", "Coaches"]].forEach(([id, label]) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = state.matchPane === id ? "on" : "";
+    btn.textContent = label;
+    btn.onclick = () => { state.matchPane = id; render(); window.scrollTo(0, 0); };
+    bar.append(btn);
+  });
+  return bar;
+}
+
+function fmtCoach(value, kind) {
+  if (value == null || value === "" || (typeof value === "number" && !Number.isFinite(value))) return "—";
+  if (kind === "pct") return (Math.round(+value * 1000) / 10).toFixed(1) + "%";
+  if (kind === "proe") return (value > 0 ? "+" : "") + Number(value).toFixed(1);
+  if (kind === "epa") return (value > 0 ? "+" : "") + Number(value).toFixed(2);
+  if (kind === "n") return String(Math.round(+value));
+  return Number(value).toFixed(1);
+}
+
+function coachTable(title, id, rows, windows, guides) {
+  const card = document.createElement("article");
+  card.className = "slip coach-card";
+  markSection(card, id);
+  const h = document.createElement("h3");
+  h.textContent = title;
+  card.append(h);
+  const table = document.createElement("table");
+  table.className = "box coach-table";
+  const head = document.createElement("thead");
+  const hr = document.createElement("tr");
+  ["Stat", "This season", "Last 3", "All time"].forEach(label => {
+    const th = document.createElement("th");
+    th.textContent = label;
+    hr.append(th);
+  });
+  head.append(hr);
+  table.append(head);
+  const body = document.createElement("tbody");
+  const szn = windows.season || {};
+  const l3 = windows.last3 || {};
+  const all = windows.all || {};
+  rows.forEach(([key, label, kind, guide]) => {
+    const a = szn[key], b = l3[key], c = all[key];
+    if (a == null && b == null && c == null) return;
+    const tr = document.createElement("tr");
+    const name = document.createElement("td");
+    name.textContent = label;
+    if (guide) name.append(" ", tipBtn(guide));
+    tr.append(name);
+    [a, b, c].forEach(val => {
+      const td = document.createElement("td");
+      td.className = "num";
+      td.textContent = fmtCoach(val, kind);
+      tr.append(td);
+    });
+    body.append(tr);
+  });
+  table.append(body);
+  card.append(table);
+  const notes = [];
+  if (all.stint) notes.push("All time is this stint (" + all.stint + "), this team only.");
+  if (all.tenure_note) notes.push(all.tenure_note);
+  if (all.tendency_note) notes.push(all.tendency_note);
+  if (all.coverage_note) notes.push(all.coverage_note);
+  if (all.sample && all.sample !== "current stint with this team only") notes.push(all.sample);
+  if (all.points_from && all.tendency_from) notes.push("Points go back to " + all.points_from + ". Play tendencies start in " + all.tendency_from + ".");
+  if (szn.games != null) notes.push("Sample: " + (szn.games || 0) + " season games, " + (l3.games || 0) + " last-3, " + (all.games || 0) + " all-time.");
+  if (notes.length) {
+    const p = document.createElement("p");
+    p.className = "hint";
+    p.textContent = notes.join(" ");
+    card.append(p);
+  }
+  return card;
+}
+
+const HC_OFF_ROWS = [
+  ["pts_for", "Pts scored / g", null, null],
+  ["yds_pg", "Yards / g", null, null],
+  ["proe", "PROE", "proe", "proe"],
+  ["pass_rate", "Pass rate", "pct", null],
+  ["early_down_pass", "Early-down pass", "pct", "early_down_pass"],
+  ["fourth_agg", "4th-down go rate", "pct", "fourth_agg"],
+  ["plays_pg", "Plays / g", null, "pace"],
+  ["no_huddle", "No-huddle", "pct", "no_huddle"],
+  ["motion", "Motion", "pct", "motion"],
+  ["play_action", "Play action", "pct", "play_action"],
+  ["shotgun", "Shotgun", "pct", "shotgun"],
+  ["rz_pass", "RZ pass", "pct", "rz_pass"],
+  ["epa_play", "EPA / play", "epa", "epa_split"],
+  ["success", "Success rate", "pct", "epa_split"],
+];
+const HC_DEF_ROWS = [
+  ["pts_against", "Pts allowed / g", null, null],
+  ["yds_pg", "Yards allowed / g", "n", null],
+  ["epa_play", "EPA / play allowed", "epa", "epa_split"],
+  ["success", "Success allowed", "pct", "epa_split"],
+  ["epa_pass", "EPA vs pass", "epa", "epa_split"],
+  ["success_pass", "Success vs pass", "pct", "epa_split"],
+  ["ypa", "YPA allowed", null, "epa_split"],
+  ["epa_run", "EPA vs run", "epa", "epa_split"],
+  ["success_run", "Success vs run", "pct", "epa_split"],
+  ["ypc", "YPC allowed", null, "epa_split"],
+];
+const OC_ROWS = [
+  ["proe", "PROE", "proe", "proe"],
+  ["pass_rate", "Pass rate", "pct", null],
+  ["play_action", "Play action", "pct", "play_action"],
+  ["motion", "Motion", "pct", "motion"],
+  ["shotgun", "Shotgun", "pct", "shotgun"],
+  ["rz_pass", "RZ pass", "pct", "rz_pass"],
+  ["personnel", "Top personnel", "raw", null],
+  ["sack_rate", "Sack rate allowed", "pct", "press_allow"],
+  ["pressure", "Pressure allowed", "pct", "press_allow"],
+  ["plays_pg", "Plays / g", null, "pace"],
+  ["epa_play", "EPA / play", "epa", "epa_split"],
+  ["pts_for", "Pts / g", "n", null],
+  ["yds_pg", "Yards / g", null, null],
+];
+const DC_ROWS = [
+  ["blitz", "Blitz rate", "pct", "coach_blitz"],
+  ["rushers", "Rushers / dropback", null, "coach_blitz"],
+  ["plus_rush", "5+ rushers", "pct", "coach_blitz"],
+  ["man", "Man coverage", "pct", "coach_man"],
+  ["zone", "Zone coverage", "pct", "coach_man"],
+  ["pressure", "Pressure rate", "pct", "press_allow"],
+  ["epa_pass", "EPA vs pass", "epa", "epa_split"],
+  ["success_pass", "Success vs pass", "pct", "epa_split"],
+  ["ypa", "YPA allowed", null, "epa_split"],
+  ["epa_run", "EPA vs run", "epa", "epa_split"],
+  ["success_run", "Success vs run", "pct", "epa_split"],
+  ["ypc", "YPC allowed", null, "epa_split"],
+  ["pts_against", "Pts allowed / g", null, null],
+  ["yds_pg", "Yards allowed / g", "n", null],
+];
+
+function fmtPersonnel(value) {
+  if (!value || typeof value !== "object") return "—";
+  return Object.entries(value).slice(0, 3).map(([k, v]) => k + " " + Math.round(+v * 100) + "%").join(" · ") || "—";
+}
+
+function coachTableWithPersonnel(title, id, rows, windows) {
+  const card = coachTable(title, id, rows.filter(r => r[0] !== "personnel"), windows);
+  const szn = (windows.season || {}).personnel;
+  const l3 = (windows.last3 || {}).personnel;
+  const all = (windows.all || {}).personnel;
+  if (!szn && !l3 && !all) return card;
+  const p = document.createElement("p");
+  p.className = "meta";
+  p.textContent = "Personnel  ·  season " + fmtPersonnel(szn) + "  ·  last 3 " + fmtPersonnel(l3) + "  ·  all " + fmtPersonnel(all);
+  card.append(p);
+  return card;
+}
+
+function renderCoaches(app, game) {
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  const meta = (state.data && state.data.v76) || {};
+  const checked = meta.staff_checked ? " Staff table checked " + meta.staff_checked + "." : "";
+  hint.textContent = "Head coaches are from nflverse game files. Coordinators are a curated 2026 table, current stint only." + checked + " Play tendencies start in 2018. Coverage labels are used in the sim only when this season's participation file loaded.";
+  app.append(hint);
+  const ids = [];
+  ["away", "home"].forEach(key => {
+    const side = game.engine && game.engine[key];
+    if (!side) return;
+    const pack = side.coaches || {};
+    const team = side.team || game[key];
+    const wrap = document.createElement("div");
+    wrap.className = "coach-team";
+    const h = document.createElement("h2");
+    h.textContent = team + " coaches";
+    wrap.append(h);
+    const hc = pack.hc || {};
+    const oc = pack.oc || {};
+    const dc = pack.dc || {};
+    const hcId = "sec-coach-" + key + "-hc";
+    const ocId = "sec-coach-" + key + "-oc";
+    const dcId = "sec-coach-" + key + "-dc";
+    ids.push([hcId, team + " HC"], [ocId, team + " OC"], [dcId, team + " DC"]);
+    const hcTitle = (hc.name || "Head coach") + "  ·  Head coach";
+    wrap.append(coachTable(hcTitle + "  ·  offense", hcId, HC_OFF_ROWS, hc.offense || {}, null));
+    wrap.append(coachTable((hc.name || "Head coach") + "  ·  defense", hcId + "-def", HC_DEF_ROWS, hc.defense || {}, null));
+    let ocTitle = (oc.name || "Offensive coordinator") + "  ·  OC";
+    if (oc.since) ocTitle += "  ·  since " + oc.since;
+    if (oc.hc_calls_plays) ocTitle += "  ·  HC calls the offense";
+    else if (oc.calls_plays) ocTitle += "  ·  play-caller";
+    wrap.append(coachTableWithPersonnel(ocTitle, ocId, OC_ROWS, oc.stats || {}));
+    let dcTitle = (dc.name || "Defensive coordinator") + "  ·  DC";
+    if (dc.since) dcTitle += "  ·  since " + dc.since;
+    if (dc.hc_calls_plays) dcTitle += "  ·  HC calls the defense";
+    else if (dc.calls_plays) dcTitle += "  ·  play-caller";
+    wrap.append(coachTable(dcTitle, dcId, DC_ROWS, dc.stats || {}));
+    if (pack.note) {
+      const n = document.createElement("p");
+      n.className = "hint";
+      n.textContent = pack.note;
+      wrap.append(n);
+    }
+    app.append(wrap);
+  });
+  insertJumpNav(app, ids, app.querySelector(".match-panes"));
+}
+
+
 function renderMatch(app) {
   const game = (state.data.games || []).find(item => item.id === state.gameId);
   if (!game || !game.engine) {
@@ -3180,6 +3389,8 @@ function renderMatch(app) {
   back.textContent = "← All matchups";
   back.onclick = () => navTo("games");
   app.append(back);
+  if (!state.matchPane) state.matchPane = "sim";
+  app.append(matchPaneBar(game));
   const head = document.createElement("article");
   head.className = "scoreboard";
   const awayStyle = club(game.away);
@@ -3252,6 +3463,10 @@ function renderMatch(app) {
   if (houseMeta) head.append(houseMeta);
   head.append(row);
   app.append(head);
+  if (state.matchPane === "coaches") {
+    renderCoaches(app, game);
+    return;
+  }
   app.append(weightStrip(game));
   const statsEl = teamStatsPanel(game);
   if (statsEl) app.append(statsEl);
@@ -5812,7 +6027,20 @@ const STAT_GUIDE = {
   pbwr: { title: "Pass block win rate", body: "ESPN pass block win rate, republished by nfllines.com: the share of pass-block snaps the lineman (or the team) wins. Higher is better. Individual rates exist only for the leaderboard (roughly the top 20 tackles and interior). Unlisted starters use the team rate and are marked estimated. A line clearly above the league trims opponent pressure modestly (about ±10%, capped). This is a win rate, not pressures allowed — those still come from the team." },
   rbwr: { title: "Run block win rate", body: "ESPN run block win rate, republished by nfllines.com. Higher is better. Individual rates are only on the run-block leaderboard; everyone else gets the team rate, marked estimated. A stronger line gives a small yards-per-carry bump in the sim (capped around ±8%)." },
   prwr: { title: "Pass rush win rate", body: "ESPN pass rush win rate for edge rushers and tackles, republished by nfllines.com when the defender is on the leaderboard. Higher is better for the defense. It is shown next to the rusher's pressure rate. The sim already uses pressure rate for the matchup; this is the official win-rate companion, not a second stacked pressure boost." },
-  house_line: { title: "House algorithm", body: "nfllines.com's house formula spread, as a second opinion next to Vegas. Their live record is 52.8% ATS for 2023–26 and 50.6% for 2026. Break-even after the juice is 52.4%. The higher replayed number on their site does not count. A flag appears when both the house line and Kong's sim disagree with Vegas by 3 or more points in the same direction." }
+  house_line: { title: "House algorithm", body: "nfllines.com's house formula spread, as a second opinion next to Vegas. Their live record is 52.8% ATS for 2023–26 and 50.6% for 2026. Break-even after the juice is 52.4%. The higher replayed number on their site does not count. A flag appears when both the house line and Kong's sim disagree with Vegas by 3 or more points in the same direction." },
+  proe: { title: "Pass rate over expected (PROE)", body: "How often this offense throws compared with the down, distance and game situation nflverse expected (pass_oe). Positive means more passing than the situation calls for. The sim does not force a game-script change from PROE alone; use the pass/run slider if you want to lock a lean." },
+  early_down_pass: { title: "Early-down pass %", body: "Share of first- and second-down scrimmage plays that are passes. A high rate is a pass-first staff even when they are not forced to throw." },
+  fourth_agg: { title: "4th-down aggressiveness", body: "How often the offense goes for it on 4th down instead of kicking or punting, on 4th-down plays in the sample. This is a raw go-rate, not a 4th-down expected-points model." },
+  pace: { title: "Pace (plays per game)", body: "Scrimmage plays per game in the window. Faster staffs create more volume for skill players; slower staffs shrink the play count." },
+  no_huddle: { title: "No-huddle rate", body: "Share of scrimmage plays run without a huddle. A high rate can tire a defense and also cap substitution patterns." },
+  motion: { title: "Motion rate", body: "Share of plays with pre-snap motion, from nflverse FTN charting when that column is on the file. If the file is missing the column, this row is blank." },
+  play_action: { title: "Play-action rate", body: "Share of pass plays that use play-action, from the pbp or FTN flag when it is present. A high rate usually leans on a credible run threat." },
+  shotgun: { title: "Shotgun rate", body: "Share of scrimmage plays snapped from shotgun. It is a formation tendency, not a good or bad grade." },
+  rz_pass: { title: "Red-zone pass %", body: "Pass rate on scrimmage plays inside the opponent's 20. A pass-heavy red-zone staff tilts toward passing TDs over rushing TDs." },
+  coach_blitz: { title: "Blitz rate (DC)", body: "Share of dropbacks with at least one extra rusher (FTN n_blitzers > 0). This season's DC rate feeds the in-app QB blitz split when the sample is on file, the same way the team blitz rate already did." },
+  coach_man: { title: "Man vs zone (DC)", body: "Share of charted dropbacks tagged man coverage in nflverse participation. 2026 coverage labels are used in the sim only if that season's file loaded. If 2026 participation is missing, the tab will say so and the sim will not guess." },
+  press_allow: { title: "Pressure / sacks allowed (OC)", body: "How often this offense's dropbacks are sacked, and pressured when participation charting is on file. It is a staff protection result, not a single lineman's grade." },
+  epa_split: { title: "EPA and success vs run/pass", body: "Expected points added per play and success rate, split by run and pass, from nflverse play-by-play. For a DC this is yards and EPA allowed; for an OC or HC offense it is produced." }
 };
 
 function closeAllTips() {

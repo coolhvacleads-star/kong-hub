@@ -2194,9 +2194,11 @@
     if (!qb) return 0;
     let compAdj = 0, ypaAdj = 0, sackAdj = 0, intAdj = 0;
     const cut = rushCut(opp);
-    const blitzRate = opp.blitz_rate == null ? null : +opp.blitz_rate * (1 - cut);
-    if (blitzRate != null && league.blitz != null && qb.qb_blitz_comp != null && qb.qb_base_comp != null) {
-      const extra = clamp(blitzRate - +league.blitz, -0.1, 0.1);
+    const rawBlitz = opp.dc_blitz_rate != null ? +opp.dc_blitz_rate : opp.blitz_rate;
+    const blitzRate = rawBlitz == null ? null : +rawBlitz * (1 - cut);
+    const blitzLg = league.dc_blitz != null ? league.dc_blitz : league.blitz;
+    if (blitzRate != null && blitzLg != null && qb.qb_blitz_comp != null && qb.qb_base_comp != null) {
+      const extra = clamp(blitzRate - +blitzLg, -0.1, 0.1);
       const scale = sampleShrink(qb.qb_blitz_n, 80) * (extra ? extra / 0.1 : 0) * (league.w_blitz == null ? 1 : +league.w_blitz);
       compAdj += scale * (+qb.qb_blitz_comp - +qb.qb_base_comp);
       if (qb.qb_blitz_ypa != null && qb.qb_base_ypa != null) ypaAdj += scale * (+qb.qb_blitz_ypa - +qb.qb_base_ypa);
@@ -2234,8 +2236,10 @@
         if (scr != null) qb._scr_add = clamp(extra * scr, -0.02, 0.02);
       }
     }
-    if (opp.man_rate != null && league.man != null && qb.qb_man_ypa != null && qb.qb_zone_ypa != null) {
-      const extra = clamp(+opp.man_rate - +league.man, -0.15, 0.15);
+    const manRate = opp.dc_man_rate != null ? +opp.dc_man_rate : opp.man_rate;
+    const manLg = league.dc_man != null ? +league.dc_man : league.man;
+    if (manRate != null && manLg != null && qb.qb_man_ypa != null && qb.qb_zone_ypa != null) {
+      const extra = clamp(+manRate - +manLg, -0.15, 0.15);
       ypaAdj += sampleShrink(qb.qb_man_n, 80) * (extra ? extra / 0.15 : 0) * (+qb.qb_man_ypa - +qb.qb_zone_ypa) * 0.5;
     }
     qb._comp = clamp(+(qb._comp || 0.62) + clamp(compAdj, -0.025, 0.025), 0.54, 0.7);
@@ -2251,8 +2255,10 @@
   }
 
   function tiltManZone(players, opp, league) {
-    if (opp.man_rate == null || league.man == null) return;
-    const extra = clamp(+opp.man_rate - +league.man, -0.15, 0.15);
+    const manRate = opp.dc_man_rate != null ? +opp.dc_man_rate : opp.man_rate;
+    const manLg = league.dc_man != null ? +league.dc_man : league.man;
+    if (manRate == null || manLg == null) return;
+    const extra = clamp(+manRate - +manLg, -0.15, 0.15);
     if (!extra) return;
     players.forEach(function (player) {
       if ((player.pos !== "WR" && player.pos !== "TE") || player.status === "out") return;

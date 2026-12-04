@@ -53,6 +53,7 @@ PBP_WANT = [
     "shotgun", "no_huddle", "xpass", "pass_oe", "wp",
     "fourth_down_converted", "fourth_down_failed",
     "game_seconds_remaining", "play_action", "offense_personnel",
+    "qb_kneel", "penalty",
 ]
 FTN_WANT = [
     "nflverse_game_id", "nflverse_play_id", "n_blitzers", "n_pass_rushers",
@@ -196,6 +197,33 @@ def _personnel_share(series) -> dict | None:
     return {k: _rnd(v, 3) for k, v in counts.items()}
 
 
+
+def _fourth_down_rate(plays: pd.DataFrame):
+    """Go rate = go / (go + punt + FG attempt) on 4th down.
+
+    Excludes kneels, spikes, no-plays, and other non-opportunity plays.
+    """
+    if plays is None or plays.empty or "down" not in plays.columns or "play_type" not in plays.columns:
+        return None, 0, 0
+    fourth = plays[pd.to_numeric(plays["down"], errors="coerce").eq(4)].copy()
+    typ = fourth["play_type"].astype(str).str.lower()
+    skip = {"no_play", "qb_kneel", "kneel", "qb_spike", "spike", "timeout", "extra_point", "kickoff", "xp_kick"}
+    fourth = fourth[~typ.isin(skip)]
+    if "qb_kneel" in fourth.columns:
+        fourth = fourth[pd.to_numeric(fourth["qb_kneel"], errors="coerce").fillna(0).ne(1)]
+    if fourth.empty:
+        return None, 0, 0
+    typ = fourth["play_type"].astype(str).str.lower()
+    go = typ.isin(["pass", "run"])
+    punt = typ.eq("punt")
+    fg = typ.isin(["field_goal", "fg"])
+    denom = int((go | punt | fg).sum())
+    goes = int(go.sum())
+    if denom <= 0:
+        return None, 0, goes
+    return float(goes / denom), denom, goes
+
+
 def _play_block(plays: pd.DataFrame, side: str) -> dict:
     """side is 'off' or 'def' — plays already filtered to that team as posteam/defteam."""
     if plays is None or plays.empty:
@@ -203,6 +231,11 @@ def _play_block(plays: pd.DataFrame, side: str) -> dict:
     scrim = plays[plays["play_type"].isin(["pass", "run"])].copy() if "play_type" in plays.columns else plays
     n = len(scrim)
     out = {"plays": int(n)}
+    rate, denom, goes = _fourth_down_rate(plays)
+    if denom:
+        out["fourth_agg"] = _rnd(rate, 3)
+        out["fourth_n"] = int(denom)
+        out["fourth_go"] = int(goes)
     if n == 0:
         return out
     is_pass = None
@@ -220,11 +253,6 @@ def _play_block(plays: pd.DataFrame, side: str) -> dict:
         if len(early):
             ep = pd.to_numeric(early["pass"], errors="coerce").fillna(0).eq(1) if "pass" in early.columns else early["play_type"].eq("pass")
             out["early_down_pass"] = _rnd(_rate(ep.astype(int)), 3)
-        fourth = scrim[pd.to_numeric(scrim["down"], errors="coerce").eq(4)]
-        if len(fourth):
-            go = fourth["play_type"].isin(["pass", "run"]) if "play_type" in fourth.columns else pd.Series(True, index=fourth.index)
-            out["fourth_agg"] = _rnd(_rate(go.astype(int)), 3)
-            out["fourth_n"] = int(len(fourth))
     if "shotgun" in scrim.columns:
         out["shotgun"] = _rnd(_mean(pd.to_numeric(scrim["shotgun"], errors="coerce")), 3)
     if "no_huddle" in scrim.columns:

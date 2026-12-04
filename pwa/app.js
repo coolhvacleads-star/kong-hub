@@ -2375,6 +2375,7 @@ function render() {
   else if (state.tab === "refs") renderRefs(app);
   else if (state.tab === "stats") renderStats(app);
   else renderPlayer(app);
+  if (state.tab !== "stats" && !app.querySelector(".jump-nav")) insertJumpNav(app, [], null);
 }
 
 function qPill(player) {
@@ -2998,13 +2999,16 @@ function updateBackBtn() {
     btn = document.createElement("button");
     btn.id = "kong-back";
     btn.type = "button";
+    btn.className = "kong-back";
     btn.textContent = "\u2190 Back";
     btn.setAttribute("aria-label", "Back to previous page");
-    btn.style.cssText = "position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:9999;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(15,18,30,.85);color:#fff;font-weight:700;font-size:15px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.4)";
     btn.onclick = () => { if (history.state && history.state.kong) history.back(); else goBack(); };
-    document.body.appendChild(btn);
+    const top = document.querySelector("header .top");
+    if (top) top.insertBefore(btn, top.firstChild);
+    else document.body.appendChild(btn);
   }
-  btn.style.display = navStack.length ? "block" : "none";
+  btn.hidden = !navStack.length;
+  btn.style.display = navStack.length ? "inline-flex" : "none";
 }
 
 function navTo(tab) {
@@ -3176,7 +3180,7 @@ function matchPaneBar(game) {
   [["sim", "Sim"], ["coaches", "Coaches"]].forEach(([id, label]) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = state.matchPane === id ? "on" : "";
+    btn.className = "pane-tab" + (state.matchPane === id ? " on" : "");
     btn.textContent = label;
     btn.onclick = () => { state.matchPane = id; render(); window.scrollTo(0, 0); };
     bar.append(btn);
@@ -3223,16 +3227,24 @@ function coachTable(title, id, rows, windows, guides) {
     name.textContent = label;
     if (guide) name.append(" ", tipBtn(guide));
     tr.append(name);
-    [a, b, c].forEach(val => {
+    [szn, l3, all].forEach(win => {
+      const val = win[key];
       const td = document.createElement("td");
       td.className = "num";
-      td.textContent = fmtCoach(val, kind);
+      let text = fmtCoach(val, kind);
+      if (key === "fourth_agg" && win.fourth_n) {
+        text += " · " + (win.fourth_go != null ? win.fourth_go + "/" : "") + win.fourth_n;
+      }
+      td.textContent = text;
       tr.append(td);
     });
     body.append(tr);
   });
   table.append(body);
-  card.append(table);
+  const scroll = document.createElement("div");
+  scroll.className = "table-scroll";
+  scroll.append(table);
+  card.append(scroll);
   const notes = [];
   if (all.stint) notes.push("All time is this stint (" + all.stint + "), this team only.");
   if (all.tenure_note) notes.push(all.tenure_note);
@@ -5617,7 +5629,10 @@ function statTable(caption, players, columns, game) {
     tr.style.cursor = "pointer";
     table.append(tr);
   });
-  return table;
+  const wrap = document.createElement("div");
+  wrap.className = "table-scroll";
+  wrap.append(table);
+  return wrap;
 }
 
 function teamFor(game, name) {
@@ -6030,7 +6045,7 @@ const STAT_GUIDE = {
   house_line: { title: "House algorithm", body: "nfllines.com's house formula spread, as a second opinion next to Vegas. Their live record is 52.8% ATS for 2023–26 and 50.6% for 2026. Break-even after the juice is 52.4%. The higher replayed number on their site does not count. A flag appears when both the house line and Kong's sim disagree with Vegas by 3 or more points in the same direction." },
   proe: { title: "Pass rate over expected (PROE)", body: "How often this offense throws compared with the down, distance and game situation nflverse expected (pass_oe). Positive means more passing than the situation calls for. The sim does not force a game-script change from PROE alone; use the pass/run slider if you want to lock a lean." },
   early_down_pass: { title: "Early-down pass %", body: "Share of first- and second-down scrimmage plays that are passes. A high rate is a pass-first staff even when they are not forced to throw." },
-  fourth_agg: { title: "4th-down aggressiveness", body: "How often the offense goes for it on 4th down instead of kicking or punting, on 4th-down plays in the sample. This is a raw go-rate, not a 4th-down expected-points model." },
+  fourth_agg: { title: "4th-down go rate", body: "Goes for it divided by goes plus punts plus field-goal attempts, on 4th down. Kneels, spikes, penalties, and no-plays are left out. The sample size is shown next to the rate. This is a raw go rate, not a 4th-down expected-points model." },
   pace: { title: "Pace (plays per game)", body: "Scrimmage plays per game in the window. Faster staffs create more volume for skill players; slower staffs shrink the play count." },
   no_huddle: { title: "No-huddle rate", body: "Share of scrimmage plays run without a huddle. A high rate can tire a defense and also cap substitution patterns." },
   motion: { title: "Motion rate", body: "Share of plays with pre-snap motion, from nflverse FTN charting when that column is on the file. If the file is missing the column, this row is blank." },
@@ -6429,7 +6444,10 @@ function renderStats(app) {
       [marketLabel(stat), stat === "anytime_td" && block.mean != null ? Math.round(block.mean * 1000) / 10 + "%" : (block.mean != null ? String(Math.round(block.mean * 10) / 10) : "—"), [dk, fd].filter(Boolean).join("  ") || (line ? "line " + line : "—"), over].forEach(v => { const td = document.createElement("td"); td.textContent = v; tr.append(td); });
       table.append(tr);
     });
-    proj.append(table);
+    const wrap = document.createElement("div");
+    wrap.className = "table-scroll";
+    wrap.append(table);
+    proj.append(wrap);
     app.append(proj);
   }
 

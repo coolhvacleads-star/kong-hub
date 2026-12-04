@@ -1,0 +1,279 @@
+{
+  "season": 2026,
+  "checked": "2026-12-04",
+  "sources": [
+    {
+      "name": "Wikipedia: current NFL offensive coordinators",
+      "url": "https://en.wikipedia.org/wiki/List_of_current_NFL_offensive_coordinators",
+      "used_for": "OC names and current-stint start years"
+    },
+    {
+      "name": "Wikipedia: current NFL defensive coordinators",
+      "url": "https://en.wikipedia.org/wiki/List_of_current_NFL_defensive_coordinators",
+      "used_for": "DC names and current-stint start years"
+    },
+    {
+      "name": "League Station 2026 coaches",
+      "url": "https://www.leaguestation.com/coaches",
+      "used_for": "cross-check of 2026 HC/OC/DC names, stats through Week 13"
+    },
+    {
+      "name": "Edgehalla 2026 coordinators",
+      "url": "https://www.edgehalla.com/nfl/coaches",
+      "used_for": "play-caller flags (HC calls offense/defense, OC/DC play-caller)"
+    }
+  ],
+  "note": "Coordinator names are not in nflverse. This table is the 2026 staff and the start year of the current stint only. Prior jobs with other teams are not in the all-time sample. Head coach names on the pack come from nflverse games.home_coach/away_coach when present; the hc field here is a cross-check only.",
+  "teams": {
+    "ARI": {
+      "hc": "Mike LaFleur",
+      "oc": "Nathaniel Hackett",
+      "oc_since": 2026,
+      "dc": "Teryl Austin",
+      "dc_since": 2026
+    },
+    "ATL": {
+      "hc": "Kevin Stefanski",
+      "oc": "Tommy Rees",
+      "oc_since": 2026,
+      "dc": "Jeff Ulbrich",
+      "dc_since": 2025
+    },
+    "BAL": {
+      "hc": "Jesse Minter",
+      "oc": "Declan Doyle",
+      "oc_since": 2026,
+      "dc": "Anthony Weaver",
+      "dc_since": 2026,
+      "oc_calls_plays": true
+    },
+    "BUF": {
+      "hc": "Joe Brady",
+      "oc": "Pete Carmichael Jr.",
+      "oc_since": 2026,
+      "dc": "Jim Leonhard",
+      "dc_since": 2026
+    },
+    "CAR": {
+      "hc": "Dave Canales",
+      "oc": "Brad Idzik",
+      "oc_since": 2024,
+      "dc": "Todd Wash",
+      "dc_since": 2026
+    },
+    "CHI": {
+      "hc": "Ben Johnson",
+      "oc": "Press Taylor",
+      "oc_since": 2026,
+      "dc": "Dennis Allen",
+      "dc_since": 2025
+    },
+    "CIN": {
+      "hc": "Zac Taylor",
+      "oc": "Dan Pitcher",
+      "oc_since": 2024,
+      "dc": "Al Golden",
+      "dc_since": 2025
+    },
+    "CLE": {
+      "hc": "Todd Monken",
+      "oc": "Travis Switzer",
+      "oc_since": 2026,
+      "dc": "Mike Rutenberg",
+      "dc_since": 2026
+    },
+    "DAL": {
+      "hc": "Brian Schottenheimer",
+      "oc": "Klayton Adams",
+      "oc_since": 2025,
+      "dc": "Christian Parker",
+      "dc_since": 2026
+    },
+    "DEN": {
+      "hc": "Sean Payton",
+      "oc": "Davis Webb",
+      "oc_since": 2026,
+      "dc": "Vance Joseph",
+      "dc_since": 2023
+    },
+    "DET": {
+      "hc": "Dan Campbell",
+      "oc": "Drew Petzing",
+      "oc_since": 2026,
+      "dc": "Kelvin Sheppard",
+      "dc_since": 2025
+    },
+    "GB": {
+      "hc": "Matt LaFleur",
+      "oc": "Adam Stenavich",
+      "oc_since": 2022,
+      "dc": "Jonathan Gannon",
+      "dc_since": 2026,
+      "hc_calls_offense": true,
+      "dc_calls_plays": true
+    },
+    "HOU": {
+      "hc": "DeMeco Ryans",
+      "oc": "Nick Caley",
+      "oc_since": 2025,
+      "dc": "Matt Burke",
+      "dc_since": 2023,
+      "oc_calls_plays": true
+    },
+    "IND": {
+      "hc": "Shane Steichen",
+      "oc": "Jim Bob Cooter",
+      "oc_since": 2023,
+      "dc": "Lou Anarumo",
+      "dc_since": 2025
+    },
+    "JAX": {
+      "hc": "Liam Coen",
+      "oc": "Grant Udinski",
+      "oc_since": 2025,
+      "dc": "Anthony Campanile",
+      "dc_since": 2025
+    },
+    "KC": {
+      "hc": "Andy Reid",
+      "oc": "Eric Bieniemy",
+      "oc_since": 2026,
+      "dc": "Steve Spagnuolo",
+      "dc_since": 2019
+    },
+    "LV": {
+      "hc": "Klint Kubiak",
+      "oc": "Andrew Janocko",
+      "oc_since": 2026,
+      "dc": "Rob Leonard",
+      "dc_since": 2026,
+      "hc_calls_offense": true,
+      "dc_calls_plays": true
+    },
+    "LAC": {
+      "hc": "Jim Harbaugh",
+      "oc": "Mike McDaniel",
+      "oc_since": 2026,
+      "dc": "Chris O'Leary",
+      "dc_since": 2026,
+      "oc_calls_plays": true,
+      "dc_calls_plays": true
+    },
+    "LAR": {
+      "hc": "Sean McVay",
+      "oc": "Nathan Scheelhaase",
+      "oc_since": 2026,
+      "dc": "Chris Shula",
+      "dc_since": 2024,
+      "hc_calls_offense": true
+    },
+    "MIA": {
+      "hc": "Jeff Hafley",
+      "oc": "Bobby Slowik",
+      "oc_since": 2026,
+      "dc": "Sean Duggan",
+      "dc_since": 2026,
+      "oc_calls_plays": true
+    },
+    "MIN": {
+      "hc": "Kevin O'Connell",
+      "oc": "Wes Phillips",
+      "oc_since": 2022,
+      "dc": "Brian Flores",
+      "dc_since": 2023
+    },
+    "NE": {
+      "hc": "Mike Vrabel",
+      "oc": "Josh McDaniels",
+      "oc_since": 2025,
+      "dc": "Zak Kuhr",
+      "dc_since": 2026,
+      "oc_calls_plays": true
+    },
+    "NO": {
+      "hc": "Kellen Moore",
+      "oc": "Doug Nussmeier",
+      "oc_since": 2025,
+      "dc": "Brandon Staley",
+      "dc_since": 2025,
+      "hc_calls_offense": true,
+      "dc_calls_plays": true
+    },
+    "NYG": {
+      "hc": "John Harbaugh",
+      "oc": "Matt Nagy",
+      "oc_since": 2026,
+      "dc": "Dennard Wilson",
+      "dc_since": 2026,
+      "oc_calls_plays": true
+    },
+    "NYJ": {
+      "hc": "Aaron Glenn",
+      "oc": "Frank Reich",
+      "oc_since": 2026,
+      "dc": "Brian Duker",
+      "dc_since": 2026,
+      "oc_calls_plays": true
+    },
+    "PHI": {
+      "hc": "Nick Sirianni",
+      "oc": "Sean Mannion",
+      "oc_since": 2026,
+      "dc": "Vic Fangio",
+      "dc_since": 2024,
+      "dc_calls_plays": true
+    },
+    "PIT": {
+      "hc": "Mike McCarthy",
+      "oc": "Brian Angelichio",
+      "oc_since": 2026,
+      "dc": "Patrick Graham",
+      "dc_since": 2026,
+      "hc_calls_offense": true,
+      "dc_calls_plays": true
+    },
+    "SEA": {
+      "hc": "Mike Macdonald",
+      "oc": "Brian Fleury",
+      "oc_since": 2026,
+      "dc": "Aden Durde",
+      "dc_since": 2024,
+      "oc_calls_plays": true,
+      "hc_calls_defense": true
+    },
+    "SF": {
+      "hc": "Kyle Shanahan",
+      "oc": "Klay Kubiak",
+      "oc_since": 2025,
+      "dc": "Raheem Morris",
+      "dc_since": 2026,
+      "hc_calls_offense": true,
+      "dc_calls_plays": true
+    },
+    "TB": {
+      "hc": "Todd Bowles",
+      "oc": "Zac Robinson",
+      "oc_since": 2026,
+      "dc": "Todd Bowles",
+      "dc_since": 2019,
+      "hc_calls_defense": true,
+      "note": "Head coach also serves as defensive coordinator."
+    },
+    "TEN": {
+      "hc": "Robert Saleh",
+      "oc": "Brian Daboll",
+      "oc_since": 2026,
+      "dc": "Gus Bradley",
+      "dc_since": 2026,
+      "oc_calls_plays": true
+    },
+    "WAS": {
+      "hc": "Dan Quinn",
+      "oc": "David Blough",
+      "oc_since": 2026,
+      "dc": "Daronte Jones",
+      "dc_since": 2026,
+      "oc_calls_plays": true
+    }
+  }
+}

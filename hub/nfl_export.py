@@ -94,6 +94,7 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
     units = None
     v72 = None
     v73 = None
+    v76 = None
     for game in games:
         label = f"{game['away_team']}@{game['home_team']}"
         kick = kickoffs.get((game["away_team"], game["home_team"]), {})
@@ -168,6 +169,14 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
                 apply_v73(fact["engine"], v73["rates"])
             except Exception as exc:
                 print(f"v73 stamp skipped for {fact.get('id')}: {type(exc).__name__}")
+        if v76 is None:
+            v76 = _v76_inputs(data_dir, season, week)
+        if v76.get("rates"):
+            try:
+                from hub.nfl_v76 import apply as apply_v76
+                apply_v76(fact["engine"], v76["rates"])
+            except Exception as exc:
+                print(f"v76 stamp skipped for {fact.get('id')}: {type(exc).__name__}")
         seed = season * 1000 + week * 10 + (sum(ord(ch) for ch in game["game_key"]) % 997)
         from hub.nfl_engine import simulate_matchup
         from hub.sources.sportsbooks import offers_for_week, stamp_engine
@@ -369,6 +378,9 @@ def export_week(conn, data_dir, *, season: int = 2026, week: int | None = None, 
                 "house_note": v73["rates"].get("house_note"),
                 "league": v73["rates"].get("league"),
             }
+        if v76 and v76.get("rates"):
+            from hub.nfl_v76 import stamp_payload as stamp_v76
+            stamp_v76(payload, v76["rates"])
     except Exception as exc:
         print(f"line history / v72 payload skipped: {type(exc).__name__}: {str(exc)[:200]}")
     try:
@@ -855,6 +867,23 @@ def _v73_inputs(data_dir, season: int, week: int) -> dict:
         return {"rates": rates}
     except Exception as exc:
         print(f"v73 inputs failed: {type(exc).__name__}: {str(exc)[:200]}")
+        return {"rates": None, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
+
+
+def _v76_inputs(data_dir, season: int, week: int) -> dict:
+    try:
+        from hub.nfl_v76 import build
+        rates = build(season, week, data_dir)
+        teams = rates.get("teams") or {}
+        print(
+            "v76 coaches:",
+            len(teams), "teams,",
+            "coverage years", rates.get("coverage_years"),
+            "missing", rates.get("missing"),
+        )
+        return {"rates": rates}
+    except Exception as exc:
+        print(f"v76 inputs failed: {type(exc).__name__}: {str(exc)[:200]}")
         return {"rates": None, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
 
 

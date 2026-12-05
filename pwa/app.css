@@ -1464,3 +1464,343 @@ h3.jump-target,
 article.jump-target {
   scroll-margin-top: calc(200px + env(safe-area-inset-top, 0px));
 }
+
+/* ===================================================================
+   v79 polish: working sticky bars (WebKit), slim header, readable text,
+   44px targets, one consistent control row, no overlaps.
+   =================================================================== */
+:root { --hdr-h: 64px; --panes-h: 0px; --ink-soft: #CBD5E1; }
+
+/* WebKit only keeps position:sticky alive when body is not its own scroller. */
+html { overflow-x: hidden; }
+body { overflow-x: clip; }
+
+/* Slim, always-reachable button bar. Title + stamp scroll away. */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  padding-bottom: 8px;
+  margin-bottom: 0;
+}
+header .top { flex-wrap: nowrap; gap: 10px; align-items: center; }
+header .brand { gap: 10px; min-width: 0; }
+header .brand strong { font-size: 16px; }
+header .brand em { font-size: 14px; }
+#install, #refresh { white-space: nowrap; min-height: 44px; font-size: 16px; }
+.page-titles { margin: 12px 0 10px; }
+.page-titles #title { margin: 0; font-size: 28px; line-height: 1.15; }
+.page-titles #stamp { margin: 4px 0 0; font-size: 16px; color: var(--ink-soft); }
+
+/* Sticky stack: header, then Sim/Coaches tabs, then jump bar. */
+.match-panes {
+  top: var(--hdr-h);
+  z-index: 38;
+  margin: 0;
+  padding: 6px 0;
+}
+.match-panes button, .pane-tab { min-height: 44px; min-width: 120px; padding: 8px 20px; font-size: 17px; }
+.jump-nav {
+  top: var(--hdr-h);
+  z-index: 36;
+  margin-top: 0;
+  margin-bottom: 12px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+body:has(.match-panes) .jump-nav { top: calc(var(--hdr-h) + var(--panes-h)); }
+.jump-nav button { min-height: 44px; font-size: 16px; }
+.jump-target, h3.jump-target, .slip.jump-target, article.jump-target {
+  scroll-margin-top: calc(var(--hdr-h) + var(--panes-h) + 64px);
+}
+/* A jump bar with only "Top" has nothing to jump to: keep it tiny. */
+.jump-nav:has(> button:only-child) {
+  position: static;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0 0 8px;
+  backdrop-filter: none;
+}
+.jump-nav:has(> button:only-child) button { min-height: 44px; }
+
+/* Info buttons: small round icon, full 44px hit area, never covers text. */
+.stat-tip { display: inline-block; vertical-align: middle; }
+.stat-tip-btn, button.stat-tip-btn, .tip-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 0 0 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, rgba(56, 189, 248, 0.28) 0 12px, rgba(56, 189, 248, 0.9) 12px 13px, transparent 13.5px);
+  color: #E0F2FE;
+  font: 700 15px/1 "Plus Jakarta Sans", sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+}
+#stat-tip-layer { z-index: 200; }
+#stat-tip-layer .stat-tip-pop, .stat-tip-pop { font-size: 16px; line-height: 1.45; color: #F1F5F9; }
+#stat-tip-layer .stat-tip-pop p, .stat-tip-pop p { color: #F1F5F9; font-size: 16px; }
+#stat-tip-layer .stat-tip-pop strong, .stat-tip-pop strong { font-size: 17px; }
+.stat-tip-close { min-width: 44px; min-height: 44px; }
+
+/* One consistent control row: label | slider | value, hint underneath. */
+.ctrl-row {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(9rem, 1fr) 11.5rem;
+  grid-template-areas: "label slider value" "hint hint hint";
+  gap: 2px 14px;
+  align-items: center;
+  padding: 6px 0;
+}
+.ctrl-label { grid-area: label; font-size: 16px; font-weight: 700; line-height: 1.25; }
+.ctrl-slider { grid-area: slider; min-width: 0; }
+.ctrl-value, .ctrl-value-box { grid-area: value; justify-self: end; text-align: right; font-size: 16px; font-weight: 800; white-space: nowrap; }
+.ctrl-value-box { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+/* The stepper already shows the number, so don't print it twice. */
+.ctrl-value-box .ctrl-value { display: none; }
+.ctrl-hint { grid-area: hint; font-size: 15px; line-height: 1.35; color: var(--ink-soft); padding: 0 0 4px; }
+.ctrl-subhead, h4.ctrl-subhead { font-size: 16px; }
+.sz-step { display: flex; align-items: center; gap: 6px; }
+.sz-step button { min-width: 44px; min-height: 44px; font-size: 20px; }
+.sz-step input[type="number"] { width: 84px; min-height: 44px; font-size: 18px; font-weight: 800; text-align: center; }
+.sc-team .lab, .sc-team .lab strong { font-size: 16px; }
+.sc-team .lab .hint, .sc-team .hint { font-size: 15px; color: var(--ink-soft); }
+.scenario input[type="number"], .scenario input[type="text"], .filters input, .filters select, .scenario select { min-height: 44px; font-size: 16px; }
+
+/* Season-average chips and sim lines */
+.sz-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 10px; }
+.sz-chip { font-size: 15px; line-height: 1.25; padding: 6px 10px; }
+.sz-chip em { font-size: 13px; font-style: normal; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); display: block; }
+.sz-chip .sz-sim, .sz-chip .sz-g { font-size: 14px; color: var(--ink-soft); }
+.sz-sim-line { font-size: 16px; }
+.sz-pos { font-size: 14px; }
+.sz-subhead { font-size: 14px; letter-spacing: 0.06em; color: var(--ink-soft); margin: 10px 0 2px; }
+.script-preview, .scenario .hint, .scenario .sc-block > .hint, .sc-hint { font-size: 16px; color: var(--ink-soft); }
+.scenario label, .sc-score label { font-size: 15px; }
+.scenario .hint, span.hint { font-size: 15px; }
+.sc-advanced > summary::before { content: "▸"; margin-right: 8px; color: var(--cyan); font-size: 16px; }
+.sc-advanced[open] > summary::before { content: "▾"; }
+.scenario .sc-advanced > summary { min-height: 48px; font-size: 16px; }
+details > summary { min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 16px; }
+details > summary * { vertical-align: middle; }
+
+/* Scoreboard hero: every line shares the same padding. */
+.scoreboard > .meta, .scoreboard .meta { padding: 0 16px 8px; font-size: 16px; color: var(--ink-soft); }
+.scoreboard .meta.house-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.scoreboard .sim-row { padding: 4px 16px 16px; display: flex; flex-wrap: wrap; gap: 10px; }
+.scoreboard .sim-row button { min-height: 44px; font-size: 16px; }
+
+/* Text floors: sentence text 16px, tags and chips 14px+. */
+.chip, .pos, .market, .fair, .book, .evbadge, .q, .rank, .out-chip, .in-chip, .ref-conf, .lrc-count,
+.unit-edges-label, span.chip, span.chip.dvp, span.chip.line-move, span.chip.house-line, div.k {
+  font-size: 14px;
+  line-height: 1.3;
+}
+.chip, button.chip { min-height: 44px; }
+span.chip, .chip.line-move, .chip.dvp, .chip.house-line, .chip.ref-conf, .card .chip { min-height: 0; }
+.rank, .ranks span { font-size: 14px; padding: 3px 9px; }
+.ts-card dl { font-size: 16px; }
+.ts-card dt { font-size: 14px; color: var(--ink-soft); }
+.ts-card dd { font-size: 16px; }
+.ts-card h3, .ts-card header strong { font-size: 16px; }
+.ts-card .game-log th, .scenario-parlay .parlay-table th { font-size: 14px; }
+table.box, table.box th, table.box td, td, th { font-size: 16px; }
+li, .unit-edges li, .unit-edges-list li, dd, dt { font-size: 16px; }
+dt { color: var(--ink-soft); }
+.asof, p.asof, .meta, p.meta, div.meta, .hint, .muted, .caution { font-size: 15px; line-height: 1.4; }
+.meta { color: var(--ink-soft); }
+h3, summary, label, .lrc-body summary { font-size: 16px; }
+strong, b { font-size: inherit; }
+.avatar.sm, .avatar { font-size: 12px; }
+svg text { font-size: 13px; fill: var(--ink-soft); }
+button, .stats-btn, .pane-jump, .jump-top, #kong-back, .kong-back, .year-chip { font-size: 16px; }
+.year-chip { min-height: 44px; min-width: 64px; padding: 8px 14px; }
+button.stats-btn, .stats-btn { min-height: 44px; }
+.chip.on, .chip { font-size: 15px; }
+input:not([type=range]):not([type=checkbox]):not([type=radio]), select { min-height: 44px; font-size: 16px; }
+.out-chip, .in-chip { padding: 4px 10px; }
+.lrc-count { color: var(--ink-soft); }
+
+/* Bottom nav labels readable, tap targets full height */
+nav button span { font-size: 13px; }
+@media (max-width: 819px) { nav button span { font-size: 12px; } }
+
+/* Bottom of every page clears the floating nav */
+body { padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
+
+/* Tables: scroll inside their own box, never push the page wider */
+.table-scroll, .review-scroll, .scenario-compare { max-width: 100%; }
+td, th { overflow-wrap: break-word; }
+
+/* Phone-ish widths (sanity): stack rows, no side-scroll */
+@media (max-width: 600px) {
+  header .top { flex-wrap: wrap; }
+  header .brand strong, header .brand em { display: none; }
+  #install { display: none; }
+  #refresh { flex: 1 1 auto; min-width: 0; font-size: 15px; padding: 8px 10px; }
+  .page-titles #title { font-size: 24px; }
+  .ctrl-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "label value" "slider slider" "hint hint";
+  }
+  .sz-step input[type="number"] { width: 72px; }
+  .scenario, .sc-block, .scoreboard, .card, .slip, .sz-card, .sc-team { min-width: 0; max-width: 100%; }
+  .scenario *, .sc-block * { min-width: 0; }
+  .sc-score, .score-inputs, .sc-scores { flex-wrap: wrap; }
+  .scenario p, .scenario .hint, .script-preview, .scenario span.hint { overflow-wrap: anywhere; }
+  nav { overflow-x: auto; }
+  nav button { min-width: 64px; flex: 0 0 auto; min-height: 52px; }
+  .sz-chip { font-size: 14px; }
+  .match-panes button, .pane-tab { min-width: 0; flex: 1 1 0; padding: 8px 10px; }
+}
+
+/* v79b: sticky bars are solid so nothing shows through, edges are square, nav labels stay on one line */
+header { background: #070B14; backdrop-filter: none; }
+.match-panes { background: #070B14; backdrop-filter: none; margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; }
+.jump-nav {
+  background: #0B1120;
+  backdrop-filter: none;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 6px 10px -8px rgba(0, 0, 0, 0.8);
+}
+.jump-nav:has(> button:only-child) { background: transparent; box-shadow: none; border-bottom: 0; }
+nav button { padding: 4px 2px; }
+nav button span { white-space: nowrap; }
+
+/* v79c: hard floors (win over older, more specific size rules) */
+.rank, span.rank, .rank.good, .rank.mid, .rank.bad, .ranks span { font-size: 14px !important; }
+div.lrc-count, .lrc-count { font-size: 14px !important; }
+p.asof, .asof { font-size: 14px !important; }
+h3, .ts-card h3, h3.jump-target { font-size: 16px !important; }
+th, .ts-card th, table.box th { font-size: 14px !important; }
+td, table.box td { font-size: 16px !important; }
+.unit-edges li, li { font-size: 16px !important; line-height: 1.4; }
+h4.unit-edges-label, .unit-edges-label { font-size: 14px !important; }
+summary, details > summary, .sc-pos-list > summary { font-size: 16px !important; min-height: 44px; }
+.sz-pos, span.sz-pos { font-size: 14px !important; }
+.sz-chip, span.sz-chip, .sz-chip.low { font-size: 15px !important; }
+.sz-chip em, em { font-size: 14px !important; }
+.sz-subhead, div.sz-subhead { font-size: 14px !important; }
+.sz-chip .sz-sim, .sz-chip .sz-g, span.sz-g, span.sz-sim { font-size: 14px !important; }
+div.k, .k { font-size: 14px !important; }
+strong { font-size: max(16px, 1em); }
+.ctrl-hint, div.ctrl-hint { font-size: 16px !important; }
+p.meta, div.meta, span.meta, .meta, p.hint, span.hint, .hint, p.caution, span.caution, .caution, p.why, .why, b { font-size: 16px !important; }
+.chip, span.chip, button.chip, button.chip.on { font-size: 15px !important; }
+span.chip.dvp, span.chip.line-move, span.chip.house-line, span.chip.ref-conf, .ref-conf, span.ref-conf { font-size: 14px !important; }
+.pos, span.pos, .market, div.market, span.market, div.fair, span.book, .book, .evbadge, span.evbadge, span.q, .q, .out-chip, .in-chip { font-size: 14px !important; }
+.card span:not([class]), .card .donut span, .ring span { font-size: 14px; }
+svg text { font-size: 14px !important; }
+dt, .ts-card dt { font-size: 14px !important; }
+dd, .ts-card dd { font-size: 16px !important; }
+em.week, .brand em, em#week-live { font-size: 14px !important; }
+em { font-style: normal; }
+.avatar, .avatar.sm, span.avatar { font-size: 12px !important; }
+.script-preview, p.script-preview, .scenario label, label { font-size: 16px !important; }
+.stat-tip-btn, button.stat-tip-btn { font-size: 15px !important; }
+button#refresh, #refresh, #install, .stats-btn, .pane-jump, .jump-top, #kong-back { font-size: 16px !important; }
+
+/* v79d */
+.lab > span, .lab span { font-size: 15px !important; }
+.sc-pos-list > summary, .sc-team-list > summary, details > summary { min-height: 44px !important; }
+strong { font-size: max(16px, 1em) !important; }
+.chip strong, .chip b, .evbadge strong { font-size: inherit !important; }
+.sz-chip, span.sz-chip, .sz-chip.low { font-size: 16px !important; }
+p.asof, .asof, span.q, .q, span.chip.weather, .chip.weather { font-size: 16px !important; }
+.game-log th { font-size: 14px !important; }
+@media (max-width: 600px) {
+  #app div, #app p, #app span, #app label, #app li { max-width: 100%; overflow-wrap: anywhere; }
+  #app .table-scroll div, #app .table-scroll span { overflow-wrap: normal; }
+}
+
+/* v79e */
+.pills-inline .chip, .pills-inline span.chip { font-size: 16px !important; }
+.chart .bar span, .chart .bar > span, .refs-kpi span, .refs-kpis span { font-size: 14px !important; }
+.scenario span.hint, .blowout span.hint, .sc-block span.hint { font-size: 16px !important; }
+.lrc-body em, blockquote em, em.quote { font-size: 16px !important; font-style: italic; }
+@media (max-width: 600px) {
+  .sc-score button, .scenario button { min-width: 44px; }
+}
+
+/* v79f */
+.jump-nav button.pane-jump { background: transparent; border: 1px solid var(--cyan); color: #67E8F9; }
+.ctrl-label::first-letter { text-transform: uppercase; }
+.sz-step button { background: #1E293B !important; color: #F8FAFC !important; border: 1px solid rgba(255, 255, 255, 0.28) !important; border-radius: 12px; font-weight: 800; }
+.sz-step button:active { background: #334155 !important; }
+
+/* v79g: phone-width sanity */
+@media (max-width: 600px) {
+  .scoreboard .club { font-size: 0 !important; gap: 0; }
+  .scoreboard .score { font-size: 20px; text-align: center; white-space: nowrap; }
+  .scenario .lab, .sc-team .lab { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .scenario .lab strong { white-space: normal; }
+}
+
+/* v79h */
+table.box caption { position: static; caption-side: top; }
+@media (max-width: 600px) {
+  #app table.box { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #app .table-scroll table.box { display: table; }
+}
+
+/* v79i */
+.dossier-bar button { background: #1E293B !important; color: #F8FAFC !important; border: 1px solid rgba(255, 255, 255, 0.28) !important; font-weight: 700; }
+.dossier-bar button:active { background: #334155 !important; }
+
+/* v79j: sortable sim props table, status-bar mask, bottom clearance */
+.parlay-table th { padding: 0; }
+.parlay-table th .sort-btn {
+  display: flex; align-items: center; justify-content: flex-start; gap: 6px;
+  width: 100%; min-height: 44px; padding: 8px 4px;
+  background: transparent !important; border: 0 !important; border-radius: 0;
+  color: var(--ink-soft); font: 700 14px/1.2 "Plus Jakarta Sans", sans-serif; letter-spacing: 0;
+  cursor: pointer; white-space: nowrap;
+}
+.parlay-table th.sorted .sort-btn { color: #67E8F9; }
+.parlay-table th .sort-arrow { font-size: 12px; opacity: 0.8; }
+.parlay-table th, .parlay-table td { padding-left: 6px; padding-right: 6px; }
+.parlay-table th { padding: 0 2px; }
+.parlay-table th:first-child { width: 28px; }
+.parlay-table .stake-tag { white-space: nowrap; }
+.parlay-table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 8px; }
+
+/* Nothing may scroll under the iOS clock/battery. */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: #070B14;
+  z-index: 300;
+  pointer-events: none;
+}
+header { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+.scoreboard, #app > :first-child { scroll-margin-top: env(safe-area-inset-top, 0px); }
+
+/* The floating tab bar must never cover the last rows. */
+#app::after {
+  content: "";
+  display: block;
+  height: calc(104px + env(safe-area-inset-bottom, 0px));
+}
+html { scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
+.scenario-parlay .parlay-table { min-width: 0; }
+.scenario-parlay .parlay-table td { font-size: 14px; padding: 8px 5px; }
+.scenario-parlay .parlay-table td:nth-child(3) { white-space: normal; min-width: 120px; }
+.scenario-parlay .parlay-table th { top: 0; background: #0B1120; }
+.parlay-table th:nth-child(n+4) .sort-btn { justify-content: flex-end; }
+@media (max-width: 900px) {
+  .scenario-parlay .parlay-table th .sort-btn { font-size: 14px; gap: 3px; }
+  .scenario-parlay .parlay-table td:nth-child(2) { white-space: normal; min-width: 90px; }
+}

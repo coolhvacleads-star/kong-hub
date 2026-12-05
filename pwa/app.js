@@ -573,7 +573,7 @@ function renderWarRoom(app) {
     card.innerHTML = "<strong>Week " + bt.week + " backtest</strong><p class='meta'>" + bt.note + "</p>"
       + "<p class='meta'>Plain sim " + bt.plain_sim.wins + "-" + bt.plain_sim.losses + " " + bt.plain_sim.units + "u. "
       + "War Room gate " + bt.war_room.wins + "-" + bt.war_room.losses + " " + bt.war_room.units + "u. "
-      + "CLV " + (bt.war_room.clv == null ? "null" : bt.war_room.clv) + ".</p>";
+      + "CLV " + (bt.war_room.clv == null ? "not tracked yet" : bt.war_room.clv) + ".</p>";
     app.append(card);
   }
   const night = (data.props || []).find(row => data.bet_of_the_night && row.packet.id === data.bet_of_the_night.id);
@@ -1353,7 +1353,7 @@ function renderWarRoomGrade(app) {
     + "<p class='meta'>Plain sim " + data.plain_sim.wins + "-" + data.plain_sim.losses + ", " + data.plain_sim.units + "u, ROI "
     + Math.round(data.plain_sim.roi * 1000) / 10 + "%. War Room " + data.war_room.wins + "-" + data.war_room.losses + ", "
     + data.war_room.units + "u, ROI " + Math.round((data.war_room.roi || 0) * 1000) / 10
-    + "%. Hit " + Math.round((data.war_room.hit || 0) * 1000) / 10 + "%. CLV " + (data.war_room.clv == null ? "null" : data.war_room.clv) + ".</p>";
+    + "%. Hit " + Math.round((data.war_room.hit || 0) * 1000) / 10 + "%. CLV " + (data.war_room.clv == null ? "not tracked yet" : data.war_room.clv) + ".</p>";
   const parlays = data.parlays;
   if (parlays && parlays.desk) {
     const line = document.createElement("p");
@@ -2389,7 +2389,51 @@ function render() {
   else if (state.tab === "stats") renderStats(app);
   else renderPlayer(app);
   if (state.tab !== "stats" && !app.querySelector(".jump-nav")) insertJumpNav(app, [], null);
+  scrubText(app);
+  syncStickyVars();
 }
+
+// v79: safety net so a stray null/NaN from a data file never shows up as raw text.
+// v79: a few injury notes arrive cut off mid-word at the source; end them cleanly.
+function tidyNote(text) {
+  const t = String(text == null ? "" : text).trim();
+  if (!t || /[.!?…)"”']$/.test(t) || t.length < 90) return t;
+  return t.replace(/\s+\S*$/, "") + "…";
+}
+
+function scrubText(root) {
+  // Bye weeks and missed games leave blank cells in game logs; show a dash instead of a hole.
+  root.querySelectorAll("td").forEach(td => { if (!td.children.length && !td.textContent.trim()) td.textContent = "–"; });
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const hits = [];
+  let node;
+  while ((node = walker.nextNode())) {
+    if (/CLV (is )?null|\bNaN\b|\bundefined\b|\[object Object\]/.test(node.nodeValue)) hits.push(node);
+  }
+  hits.forEach(n => {
+    n.nodeValue = n.nodeValue.replace(/CLV is null/g, "CLV is not tracked yet").replace(/CLV null/g, "CLV not tracked yet").replace(/\bNaN\b|\bundefined\b|\[object Object\]/g, "—");
+  });
+}
+
+// v79: measure the sticky bars so the jump bar and Sim/Coaches tabs stack under the header exactly.
+function syncStickyVars() {
+  const root = document.documentElement.style;
+  const h = document.querySelector("header");
+  const panes = document.querySelector(".match-panes");
+  root.setProperty("--hdr-h", (h ? Math.round(h.getBoundingClientRect().height) : 64) + "px");
+  root.setProperty("--panes-h", (panes ? Math.round(panes.getBoundingClientRect().height) : 0) + "px");
+}
+// v79: the title and update stamp scroll away; only the button bar stays pinned, so the header is slim.
+(function slimHeader() {
+  const hdr = document.querySelector("header");
+  const titles = hdr && hdr.querySelector(".titles");
+  if (hdr && titles && hdr.parentNode) {
+    titles.classList.add("page-titles");
+    hdr.parentNode.insertBefore(titles, hdr.nextSibling);
+  }
+})();
+window.addEventListener("resize", () => { if (typeof syncStickyVars === "function") syncStickyVars(); });
+window.addEventListener("orientationchange", () => setTimeout(syncStickyVars, 250));
 
 function qPill(player) {
   if (player.injury_status !== "Q") return "";
@@ -4642,6 +4686,28 @@ function usagePanel(game, sc, model) {
       group.forEach(player => {
         if (!player || !player.name) return;
         const full = teammates.find(item => item.name === player.name) || player;
+        // v79: the usage pack's "targets" is a relative weight, not a count, which made catch % read 100%.
+        // After a sim run, use the sim's own box-score means. Before one, derive targets from the
+        // projected receptions and the player's own season catch rate so the three numbers add up.
+        const simSide = state.sim && state.sim[key];
+        const simP = simSide && (simSide.players || []).find(item => item.name === player.name);
+        let simTargets, simRec, simComp;
+        if (simP) {
+          simTargets = simP.targets; simRec = simP.rec; simComp = simP.comp;
+        } else {
+          const sAvg = seasonAverages(full) || {};
+          const seasonCatch = +sAvg.tgt_pg > 0 && sAvg.rec_pg != null ? Math.max(0.5, Math.min(0.9, +sAvg.rec_pg / +sAvg.tgt_pg)) : 0.65;
+          simRec = player.rec == null ? null : +player.rec;
+          simTargets = simRec == null ? null : simRec / seasonCatch;
+          const attN = +player.att, rateN = +full.comp;
+          simComp = Number.isFinite(attN) && rateN > 0 && rateN < 1 ? attN * rateN : null;
+        }
+        const chipSrc = Object.assign({}, full, {
+          att: simP ? simP.att : player.att, comp: simComp, passYds: simP ? simP.passYds : player.passYds,
+          carries: simP ? simP.carries : player.carries, rushYds: simP ? simP.rushYds : player.rushYds,
+          targets: simTargets, rec: simRec, recYds: simP ? simP.recYds : player.recYds,
+        });
+        player = Object.assign({}, player, { targets: simTargets, rec: simRec });
         if (rates[player.name] == null) rates[player.name] = 100;
         const modelY = primaryYards(player);
         const kind = player.pos === "QB" ? "qbAtt" : player.pos === "RB" ? "carries" : "targets";
@@ -4667,7 +4733,7 @@ function usagePanel(game, sc, model) {
         id.append(nameBtn, posEl);
         top.append(id);
         card.append(top);
-        card.append(seasonChips(full, modelY, shareKind));
+        card.append(seasonChips(chipSrc, modelY, shareKind));
         if (player.pos === "WR" || player.pos === "TE" || player.pos === "RB") {
           const simLine = targetsRecEl(player.targets, player.rec, "sz-sim-line");
           simLine.style.margin = "4px 0 2px";
@@ -4942,7 +5008,7 @@ function gameLogEl(team, games) {
   scroller.className = "game-log-scroll";
   const table = document.createElement("table");
   const head = document.createElement("tr");
-  ["Wk", "Opp", "", "Score", "Run-Pass", "Run%", "Q1", "Q2", "Q3", "Q4", "OT"].forEach(label => {
+  ["Wk", "Opp", "H/A", "Score", "Run-Pass", "Run%", "Q1", "Q2", "Q3", "Q4", "OT"].forEach(label => {
     const th = document.createElement("th");
     th.textContent = label;
     head.append(th);
@@ -5506,29 +5572,95 @@ function scenarioParlayPanel(game) {
   wrap.className = "parlay-table-wrap";
   const table = document.createElement("table");
   table.className = "parlay-table";
-  table.innerHTML = "<thead><tr><th></th><th>Player</th><th>Bet</th><th>Price</th><th>Scenario</th><th>Model</th><th>Fair</th><th>EV</th></tr></thead>";
+  const betText = (leg) => leg.stat === "anytime_td" ? "Anytime TD"
+    : (leg.alt ? (Math.round(+leg.line + 0.5) + "+ " + (leg.market || "")) : ((leg.side === "under" ? "U" : "O") + leg.line + " " + (leg.market || "")));
+  // American odds -> decimal payout, so Price and Fair sort the same way (bigger payout = higher).
+  const payout = (a) => { const x = Number(a); if (!Number.isFinite(x) || x === 0) return null; return x > 0 ? 1 + x / 100 : 1 + 100 / Math.abs(x); };
+  const SORTS = {
+    name: (leg) => String(leg.name || "").toLowerCase(),
+    bet: (leg) => betText(leg).toLowerCase(),
+    price: (leg) => payout(leg.price),
+    hit: (leg) => (leg.hit == null ? null : +leg.hit),
+    modelHit: (leg) => (leg.modelHit == null ? null : +leg.modelHit),
+    fair: (leg) => payout(leg.fair),
+    ev: (leg) => (leg.ev == null ? null : +leg.ev),
+  };
+  const COLS = [["name", "Player"], ["bet", "Bet"], ["price", "Price"], ["hit", "Scenario"], ["modelHit", "Model"], ["fair", "Fair"], ["ev", "EV"]];
+  const head = document.createElement("thead");
+  const headRow = document.createElement("tr");
+  headRow.append(document.createElement("th"));
   const body = document.createElement("tbody");
-  rows.forEach(leg => {
-    const tr = document.createElement("tr");
-    if (sel.ids.indexOf(leg.id) >= 0) tr.classList.add("picked");
-    if (leg.side === "under") tr.classList.add("under");
-    const bet = leg.stat === "anytime_td" ? "Anytime TD"
-      : (leg.alt ? (Math.round(+leg.line + 0.5) + "+ " + (leg.market || "")) : ((leg.side === "under" ? "U" : "O") + leg.line + " " + (leg.market || "")));
-    const tags = [];
-    if (leg.side === "under") tags.push("<span class='under-tag'>UNDER</span>");
-    if (leg.smallStake) tags.push("<span class='stake-tag'>small stake</span>");
-    if (leg.alt && leg.price == null) tags.push("<span class='alt-tag'>alt</span>");
-    tr.innerHTML = "<td class='check'>" + (sel.ids.indexOf(leg.id) >= 0 ? "✓" : "") + "</td>"
-      + "<td>" + leg.name + "</td>"
-      + "<td>" + bet + " " + tags.join(" ") + "</td>"
-      + "<td>" + (leg.price != null ? (leg.book ? leg.book + " " : "") + priceText(leg.price) : "—") + "</td>"
-      + "<td>" + pct(leg.hit) + "</td>"
-      + "<td>" + pct(leg.modelHit) + "</td>"
-      + "<td>" + priceText(leg.fair) + "</td>"
-      + "<td class='" + (leg.ev != null && leg.ev > 0 ? "up" : (leg.ev != null && leg.ev < 0 ? "down" : "")) + "'>" + evText(leg.ev) + "</td>";
-    tr.onclick = () => toggleParlayLeg(game, leg.id);
-    body.append(tr);
+  const ps = () => state.parlaySort || { key: null, dir: "desc" };
+  function sortedRows() {
+    const cur = ps();
+    if (!cur.key) return rows.slice();
+    const get = SORTS[cur.key];
+    const mul = cur.dir === "asc" ? 1 : -1;
+    return rows.slice().sort((x, y) => {
+      const ax = get(x), ay = get(y);
+      if (ax == null && ay == null) return 0;
+      if (ax == null) return 1;
+      if (ay == null) return -1;
+      if (typeof ax === "string") return ax.localeCompare(ay) * mul;
+      return (ax - ay) * mul;
+    });
+  }
+  function paintHeads() {
+    const cur = ps();
+    COLS.forEach(([key], i) => {
+      const th = headRow.children[i + 1];
+      const on = cur.key === key;
+      th.setAttribute("aria-sort", on ? (cur.dir === "asc" ? "ascending" : "descending") : "none");
+      th.firstChild.querySelector(".sort-arrow").textContent = on ? (cur.dir === "asc" ? "▲" : "▼") : "↕";
+      th.classList.toggle("sorted", on);
+    });
+  }
+  function fillBody() {
+    body.innerHTML = "";
+    sortedRows().forEach(leg => {
+      const tr = document.createElement("tr");
+      if (sel.ids.indexOf(leg.id) >= 0) tr.classList.add("picked");
+      if (leg.side === "under") tr.classList.add("under");
+      const bet = betText(leg);
+      const tags = [];
+      if (leg.side === "under") tags.push("<span class='under-tag'>UNDER</span>");
+      if (leg.smallStake) tags.push("<span class='stake-tag'>small stake</span>");
+      if (leg.alt && leg.price == null) tags.push("<span class='alt-tag'>alt</span>");
+      tr.innerHTML = "<td class='check'>" + (sel.ids.indexOf(leg.id) >= 0 ? "✓" : "") + "</td>"
+        + "<td>" + leg.name + "</td>"
+        + "<td>" + bet + " " + tags.join(" ") + "</td>"
+        + "<td>" + (leg.price != null ? (leg.book ? leg.book + " " : "") + priceText(leg.price) : "—") + "</td>"
+        + "<td>" + pct(leg.hit) + "</td>"
+        + "<td>" + pct(leg.modelHit) + "</td>"
+        + "<td>" + priceText(leg.fair) + "</td>"
+        + "<td class='" + (leg.ev != null && leg.ev > 0 ? "up" : (leg.ev != null && leg.ev < 0 ? "down" : "")) + "'>" + evText(leg.ev) + "</td>";
+      tr.onclick = () => toggleParlayLeg(game, leg.id);
+      body.append(tr);
+    });
+  }
+  COLS.forEach(([key, label]) => {
+    const th = document.createElement("th");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sort-btn";
+    btn.setAttribute("aria-label", "Sort by " + label);
+    btn.innerHTML = "<span>" + label + "</span> <span class='sort-arrow' aria-hidden='true'>↕</span>";
+    btn.onclick = (event) => {
+      event.stopPropagation();
+      const cur = ps();
+      // First tap: high to low (A to Z for names). Second tap flips it.
+      const dir = cur.key === key ? (cur.dir === "desc" ? "asc" : "desc") : (key === "name" || key === "bet" ? "asc" : "desc");
+      state.parlaySort = { key, dir };
+      paintHeads();
+      fillBody();
+    };
+    th.append(btn);
+    headRow.append(th);
   });
+  head.append(headRow);
+  table.append(head);
+  paintHeads();
+  fillBody();
   table.append(body);
   wrap.append(table);
   card.append(wrap);
@@ -6402,7 +6534,7 @@ function renderStats(app) {
     if (status) {
       const chip = document.createElement("span");
       chip.className = "sz-chip" + (String(status).toLowerCase() === "out" || status === "IR" ? " low" : "");
-      chip.textContent = "Injury  " + status + (note ? " · " + note : "");
+      chip.textContent = "Injury  " + status + (note ? " · " + tidyNote(note) : "");
       inj.append(chip);
     }
     if (practice && practice.status) {
@@ -6435,15 +6567,15 @@ function renderStats(app) {
   if (player.pos === "QB") {
     if (s.att != null) totals.push(["Pass att", fmtN(s.att) + "  (" + fmtN(s.att_pg) + "/g)"]);
     if (s.comp != null) totals.push(["Completions", fmtN(s.comp) + "  (" + fmtN(s.comp_pg) + "/g)"]);
-    if (s.pass_yds != null) totals.push(["Pass yds", fmtN(s.pass_yds) + "  /g " + fmtN(s.pass_yds_pg) + (s.pass_yds_high ? "  ·  high " + fmtN(s.pass_yds_high) : "")]);
+    if (s.pass_yds != null) totals.push(["Pass yds", fmtN(s.pass_yds) + "  (" + fmtN(s.pass_yds_pg) + "/g)" + (s.pass_yds_high ? "  ·  high " + fmtN(s.pass_yds_high) : "")]);
     if (s.carries != null) totals.push(["Carries", fmtN(s.carries) + "  (" + fmtN(s.carries_pg) + "/g)" + (s.car_share != null ? "  ·  " + s.car_share + "% share" : "")]);
-    if (s.rush_yds != null) totals.push(["Rush yds", fmtN(s.rush_yds) + "  /g " + fmtN(s.rush_yds_pg) + (s.rush_yds_high ? "  ·  high " + fmtN(s.rush_yds_high) : "")]);
+    if (s.rush_yds != null) totals.push(["Rush yds", fmtN(s.rush_yds) + "  (" + fmtN(s.rush_yds_pg) + "/g)" + (s.rush_yds_high ? "  ·  high " + fmtN(s.rush_yds_high) : "")]);
   } else {
     if (s.carries != null && player.pos === "RB") totals.push(["Carries", fmtN(s.carries) + "  (" + fmtN(s.carries_pg) + "/g)" + (s.car_share != null ? "  ·  " + s.car_share + "% share" : "")]);
-    if (s.rush_yds != null && player.pos === "RB") totals.push(["Rush yds", fmtN(s.rush_yds) + "  /g " + fmtN(s.rush_yds_pg) + (s.rush_yds_high ? "  ·  high " + fmtN(s.rush_yds_high) : "")]);
+    if (s.rush_yds != null && player.pos === "RB") totals.push(["Rush yds", fmtN(s.rush_yds) + "  (" + fmtN(s.rush_yds_pg) + "/g)" + (s.rush_yds_high ? "  ·  high " + fmtN(s.rush_yds_high) : "")]);
     if (s.tgt != null) totals.push(["Targets", fmtN(s.tgt) + "  (" + fmtN(s.tgt_pg) + "/g)" + (s.tgt_share != null ? "  ·  " + s.tgt_share + "% share" : "")]);
     if (s.rec != null) totals.push(["Receptions", fmtN(s.rec) + "  (" + fmtN(s.rec_pg) + "/g)"]);
-    if (s.rec_yds != null) totals.push(["Rec yds", fmtN(s.rec_yds) + "  /g " + fmtN(s.rec_yds_pg) + (s.rec_yds_high ? "  ·  high " + fmtN(s.rec_yds_high) : "")]);
+    if (s.rec_yds != null) totals.push(["Rec yds", fmtN(s.rec_yds) + "  (" + fmtN(s.rec_yds_pg) + "/g)" + (s.rec_yds_high ? "  ·  high " + fmtN(s.rec_yds_high) : "")]);
     if (s.tgt != null && s.rec != null && catchPct(s.tgt, s.rec) != null) totals.push(["Catch %", catchPct(s.tgt, s.rec).toFixed(1) + "%"]);
   }
   if (s.routes_pg != null) totals.push(["Routes/g", fmtN(s.routes_pg) + (s.route_pct != null ? "  ·  " + Math.round(+s.route_pct * 1000) / 10 + "% of dropbacks" : "")]);
@@ -6540,7 +6672,7 @@ function renderStats(app) {
       const faced = player.qb_press_faced_pct;
       if (faced != null) pairs.push(["Pressure % faced", Math.round(+faced * 1000) / 10 + "%" + (player.qb_press_faced_n != null ? "  (" + player.qb_press_faced_n + " pressures)" : "")]);
       const rows = [
-        ["", "Pressured", "Clean pocket"],
+        ["Stat", "Pressured", "Clean pocket"],
         ["Comp %", player.qb_press_comp, player.qb_clean_comp],
         ["Y/A", player.qb_press_ypa, player.qb_clean_ypa],
         ["Sack rate", player.qb_press_sack, player.qb_clean_sack],

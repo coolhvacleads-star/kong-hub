@@ -2427,11 +2427,63 @@ function render() {
 }
 
 // v79: safety net so a stray null/NaN from a data file never shows up as raw text.
-// v79: a few injury notes arrive cut off mid-word at the source; end them cleanly.
-function tidyNote(text) {
-  const t = String(text == null ? "" : text).trim();
-  if (!t || /[.!?…)"”']$/.test(t) || t.length < 90) return t;
-  return t.replace(/\s+\S*$/, "") + "…";
+// Injury/news notes: never cut mid-word. Older week files were capped at 80
+// characters in the pipeline; tidy the stump. After the next publish the
+// full ESPN recap is stored, and long notes get a more/less toggle.
+const NOTE_CLAMP = 150;
+function tidyNote(text, cap) {
+  const t = String(text == null ? "" : text).replace(/\s+/g, " ").trim();
+  if (!t) return "";
+  const limit = cap == null ? Infinity : cap;
+  const unfinished = !/[.!?…)"”']$/.test(t);
+  let out = t;
+  if (out.length > limit) {
+    const slice = out.slice(0, limit);
+    const cut = slice.replace(/\s+\S*$/, "").trim() || slice.trim();
+    out = cut;
+  } else if (unfinished && /\s\S+$/.test(out)) {
+    // Source was sliced mid-word (often at 80 chars). Drop the stump.
+    out = out.replace(/\s+\S+$/, "").trim();
+  }
+  if (out.length < t.length && !/[.!?…]$/.test(out)) out += "…";
+  return out;
+}
+function noteBlock(text, longText) {
+  const short = String(text == null ? "" : text).replace(/\s+/g, " ").trim();
+  const longer = String(longText == null ? "" : longText).replace(/\s+/g, " ").trim();
+  const full = longer && longer.length > short.length ? (short && longer.indexOf(short) !== 0 ? short + " " + longer : longer) : short;
+  const wrap = document.createElement("span");
+  wrap.className = "note-block";
+  if (!full) return wrap;
+  const body = document.createElement("span");
+  body.className = "note-body";
+  // Need a more/less only when we actually have more text to show.
+  const needsToggle = full.length > NOTE_CLAMP && tidyNote(full, NOTE_CLAMP) !== full;
+  if (!needsToggle) {
+    body.textContent = tidyNote(full);
+    wrap.append(body);
+    return wrap;
+  }
+  let open = false;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "note-more";
+  const paint = () => {
+    body.textContent = open ? full : tidyNote(full, NOTE_CLAMP);
+    btn.textContent = open ? "less" : "more";
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  btn.onclick = (event) => { event.preventDefault(); event.stopPropagation(); open = !open; paint(); };
+  paint();
+  wrap.append(body, " ", btn);
+  return wrap;
+}
+function fillNote(el, prefix, text, longText) {
+  el.textContent = "";
+  if (prefix) el.append(document.createTextNode(prefix));
+  const block = noteBlock(text, longText);
+  if (block.textContent) el.append(block);
+  return el;
 }
 
 function scrubText(root) {
@@ -2470,7 +2522,7 @@ window.addEventListener("orientationchange", () => setTimeout(syncStickyVars, 25
 
 function qPill(player) {
   if (player.injury_status !== "Q") return "";
-  return " <span class='q'>Q" + (player.injury_note ? " " + player.injury_note : "") + "</span>";
+  return " <span class='q'>Q" + (player.injury_note ? " " + tidyNote(player.injury_note, NOTE_CLAMP) : "") + "</span>";
 }
 
 function renderBoard(app) {
@@ -2570,7 +2622,7 @@ function propCard(row) {
   if (row.player.injury_status === "Q") {
     const q = document.createElement("span");
     q.className = "q";
-    q.textContent = "Q" + (row.player.injury_note ? " · " + row.player.injury_note : "");
+    fillNote(q, "Q · ", row.player.injury_note);
     chips.append(q);
   }
   id.append(title, chips);
@@ -6567,7 +6619,7 @@ function renderStats(app) {
     if (status) {
       const chip = document.createElement("span");
       chip.className = "sz-chip" + (String(status).toLowerCase() === "out" || status === "IR" ? " low" : "");
-      chip.textContent = "Injury  " + status + (note ? " · " + tidyNote(note) : "");
+      fillNote(chip, "Injury  " + status + (note ? " · " : ""), note, engine && engine.note_long);
       inj.append(chip);
     }
     if (practice && practice.status) {
@@ -6864,7 +6916,7 @@ function renderStats(app) {
     notes.forEach(text => {
       const pEl = document.createElement("p");
       pEl.className = "meta";
-      pEl.textContent = text;
+      fillNote(pEl, "", text);
       card.append(pEl);
     });
     app.append(card);

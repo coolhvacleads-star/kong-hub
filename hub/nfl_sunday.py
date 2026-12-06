@@ -340,15 +340,18 @@ def _injuries(data_dir) -> list[dict]:
             if not name:
                 continue
             details = item.get("details") if isinstance(item.get("details"), dict) else {}
-            note = details.get("detail") or item.get("shortComment") or item.get("longComment") or ""
-            if isinstance(note, dict):
-                note = note.get("description") or ""
+            def _plain(value):
+                if isinstance(value, dict):
+                    value = value.get("description") or ""
+                return " ".join(str(value or "").split()).strip()
+            # shortComment is the recap; longComment is the writeup. Never mid-word slice.
+            note = _plain(item.get("shortComment")) or _plain(item.get("longComment")) or _plain(details.get("detail"))
             rows.append({
                 "name": name,
                 "team": club,
                 "espn_id": str(athlete.get("id") or ""),
                 "status": item.get("status") or "",
-                "note": str(note)[:80],
+                "note": note,
             })
     return rows
 

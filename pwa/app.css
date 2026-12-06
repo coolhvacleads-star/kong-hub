@@ -2039,3 +2039,17 @@ html { scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
     background: #0B1120;
   }
 }
+
+/* v81: injury/news notes wrap on a word, with a more/less control when long. */
+.note-block { white-space: normal; overflow-wrap: break-word; word-break: normal; }
+.note-body { white-space: inherit; }
+button.note-more {
+  display: inline-flex; align-items: center; justify-content: center;
+  margin: 0 0 0 6px; padding: 2px 10px; min-height: 32px;
+  border-radius: 999px; border: 1px solid rgba(103, 232, 249, 0.45);
+  background: rgba(8, 20, 36, 0.85); color: #67E8F9;
+  font: 700 14px/1 "Plus Jakarta Sans", sans-serif;
+  cursor: pointer; vertical-align: middle;
+}
+button.note-more:active { background: #1E293B; }
+.sz-chip .note-block, .q .note-block { display: inline; }

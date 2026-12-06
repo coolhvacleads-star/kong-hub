@@ -1002,8 +1002,11 @@
     } catch (err) {
       unitImp = { lines: [] };
     }
+    const guardLog = enforcePassingGuardrails(live, activeQb, side.team || "");
+    if (guardLog.length && typeof console !== "undefined" && console.debug) console.debug("sim guard:", guardLog.join("; "));
     const wxVol = sideVolume({ players: live, qb: activeQb });
     return {
+      guard_log: guardLog,
       players: live,
       qb: activeQb,
       catchers: aimed,
@@ -1898,6 +1901,268 @@
     });
   }
 
+  // Passing-game guardrails. The QB's line is the reference; receivers split it up and never add to it.
+  // Python twin: hub/sim_guard.py. Keep the bands identical.
+  const GUARD_KEEP = 0.94;
+  const GUARD_SHARE_SD = 0.6;
+  // The mean-level fit stays inside each band by this much; per-game noise moves simulated averages a little.
+  const GUARD_YPR_MARGIN = 0.5;
+  const GUARD_CATCH_MARGIN = 0.02;
+  const GUARD_SLACK_YPR = 1.5;
+  const GUARD_SLACK_CATCH = 0.08;
+  const GUARD_YPR = { WR: [8, 17], TE: [7, 14], RB: [4, 11] };
+  const GUARD_CATCH = { WR: [0.55, 0.82], TE: [0.58, 0.85], RB: [0.65, 0.92] };
+  const GUARD_COMP = [0.55, 0.75];
+  const GUARD_YPC = [8, 14];
+  const GUARD_PASS = [120, 420];
+  const GUARD_CARRIES = [18, 35];
+  const GUARD_TGT = [0.92, 0.96];
+  const GUARD_POS = { WR: 1, TE: 1, RB: 1 };
+
+  function guardBand(table, pos) { return table[pos] || table.WR; }
+  function guardInner(table, pos) {
+    const band = guardBand(table, pos);
+    return table === GUARD_CATCH ? [band[0] + GUARD_CATCH_MARGIN, band[1]] : [band[0], band[1] - GUARD_YPR_MARGIN];
+  }
+  function guardNum(value, fallback) {
+    const n = +value;
+    return value == null || value === "" || !isFinite(n) ? fallback : n;
+  }
+
+  function enforcePassingGuardrails(live, qb, label) {
+    const log = [];
+    if (!qb || qb._cal_att == null) return log;
+    const att = +qb._cal_att;
+    if (!(att > 0)) return log;
+    let comp = guardNum(qb._cal_comp, att * 0.645);
+    const rate = comp / att;
+    if (rate < GUARD_COMP[0] || rate > GUARD_COMP[1]) {
+      const fixed = att * clamp(rate, GUARD_COMP[0], GUARD_COMP[1]);
+      log.push(label + " QB comp " + comp.toFixed(1) + "/" + att.toFixed(1) + " outside band -> " + fixed.toFixed(1));
+      comp = fixed;
+    }
+    let pyd = guardNum(qb._cal_pyd, comp * 11.5);
+    const ypc = comp > 0 ? pyd / comp : 0;
+    if (comp > 0 && (ypc < GUARD_YPC[0] || ypc > GUARD_YPC[1])) {
+      const fixed = comp * clamp(ypc, GUARD_YPC[0], GUARD_YPC[1]);
+      log.push(label + " QB yds/comp " + ypc.toFixed(1) + " outside band -> pass yds " + fixed.toFixed(1));
+      pyd = fixed;
+    }
+    if (pyd < GUARD_PASS[0] || pyd > GUARD_PASS[1]) {
+      const fixed = clamp(pyd, GUARD_PASS[0], GUARD_PASS[1]);
+      log.push(label + " QB pass yds " + pyd.toFixed(1) + " -> " + fixed.toFixed(1));
+      pyd = fixed;
+    }
+    qb._cal_comp = comp;
+    qb._cal_pyd = pyd;
+    const pool = (live || []).filter(function (player) {
+      return GUARD_POS[player.pos] && !isOut(player) && (+player._weight > 0 || +player._cal_rec > 0);
+    });
+    if (pool.length) fitReceivers(pool, qb, att, comp, pyd, label, log);
+    guardCarries(live, qb, label, log);
+    return log;
+  }
+
+  function fitReceivers(pool, qb, att, comp, pyd, label, log) {
+    const budget = att * GUARD_KEEP;
+    let weights = pool.map(function (player) {
+      let w = +player._weight || 0;
+      if (!(w > 0)) w = (+player._cal_rec || 0) / Math.max(0.5, guardNum(player.catch, 0.64));
+      return Math.max(0, w);
+    });
+    const totalW = weights.reduce(function (a, b) { return a + b; }, 0);
+    if (!(totalW > 0)) return;
+    weights = weights.map(function (w) { return w * budget / totalW; });
+    const catches = pool.map(function (player) {
+      const band = guardInner(GUARD_CATCH, player.pos);
+      return clamp(guardNum(player.catch, 0.64), band[0], band[1]);
+    });
+    let scale = 1;
+    let recs = weights.map(function (w, i) { return w * catches[i]; });
+    for (let pass = 0; pass < 8; pass++) {
+      let raw = 0;
+      weights.forEach(function (w, i) { raw += w * catches[i]; });
+      raw *= scale;
+      if (!(raw > 0)) break;
+      scale *= comp / raw;
+      recs = weights.map(function (w, i) {
+        const band = guardInner(GUARD_CATCH, pool[i].pos);
+        return clamp(w * catches[i] * scale, w * band[0], w * band[1]);
+      });
+      const got = recs.reduce(function (a, b) { return a + b; }, 0);
+      if (Math.abs(got - comp) < 1e-3) break;
+      scale *= comp / got;
+    }
+    const gotRec = recs.reduce(function (a, b) { return a + b; }, 0);
+    if (Math.abs(gotRec - comp) > 0.05) {
+      log.push(label + " receptions " + gotRec.toFixed(1) + " cannot reach completions " + comp.toFixed(1));
+      comp = gotRec;
+      qb._cal_comp = comp;
+    }
+    const basis = pool.map(function (player) {
+      const band = guardInner(GUARD_YPR, player.pos);
+      const calRec = +player._cal_rec || 0;
+      const calYds = +player._cal_yds || 0;
+      const fromCal = calRec > 0.05 && calYds > 0 ? clamp(calYds / calRec, band[0], band[1]) : null;
+      const model = clamp(guardNum(player._ypr, 11), band[0], band[1]);
+      return fromCal == null ? model : clamp(0.5 * fromCal + 0.5 * model, band[0], band[1]);
+    });
+    let sy = 1;
+    let yprs = basis.slice();
+    for (let pass = 0; pass < 8; pass++) {
+      let raw = 0;
+      recs.forEach(function (r, i) { raw += r * basis[i]; });
+      raw *= sy;
+      if (!(raw > 0)) break;
+      sy *= pyd / raw;
+      yprs = basis.map(function (b, i) {
+        const band = guardInner(GUARD_YPR, pool[i].pos);
+        return clamp(b * sy, band[0], band[1]);
+      });
+      let got = 0;
+      recs.forEach(function (r, i) { got += r * yprs[i]; });
+      if (Math.abs(got - pyd) < 1e-2) break;
+      sy *= pyd / got;
+    }
+    let gotY = 0;
+    recs.forEach(function (r, i) { gotY += r * yprs[i]; });
+    if (Math.abs(gotY - pyd) > 0.5) {
+      log.push(label + " receiver yards " + gotY.toFixed(1) + " cannot reach QB pass yards " + pyd.toFixed(1));
+      qb._cal_pyd = gotY;
+    }
+    let before = 0;
+    pool.forEach(function (player) { before += +player._cal_yds || 0; });
+    if (Math.abs(before - pyd) > 0.06 * pyd) log.push(label + " receiver yards " + Math.round(before) + " vs QB " + Math.round(pyd) + ": normalized");
+    pool.forEach(function (player, i) {
+      player._weight = weights[i];
+      player._cal_rec = recs[i];
+      player._cal_yds = recs[i] * yprs[i];
+    });
+  }
+
+  function guardCarries(live, qb, label, log) {
+    const backs = (live || []).filter(function (player) { return player.pos === "RB" && !isOut(player); });
+    const qbRush = +(qb && qb._gadget) || 0;
+    const rb = backs.reduce(function (sum, player) { return sum + (+player._gadget || 0); }, 0);
+    const team = rb + qbRush;
+    if (!(rb > 0) || (team >= GUARD_CARRIES[0] && team <= GUARD_CARRIES[1])) return;
+    const want = clamp(team, GUARD_CARRIES[0], GUARD_CARRIES[1]);
+    const scale = Math.max(0.05, (want - qbRush) / rb);
+    log.push(label + " team carries " + team.toFixed(1) + " -> " + want.toFixed(1));
+    backs.forEach(function (player) { if (player._gadget) player._gadget = +player._gadget * scale; });
+  }
+
+  function apportionInt(total, weights) {
+    const out = weights.map(function () { return 0; });
+    if (!(total > 0) || !weights.length) return out;
+    let pool = weights.reduce(function (a, b) { return a + b; }, 0);
+    if (!(pool > 0)) { weights = weights.map(function () { return 1; }); pool = weights.length; }
+    const exact = weights.map(function (w) { return total * w / pool; });
+    let left = total;
+    exact.forEach(function (v, i) { out[i] = Math.floor(v); left -= out[i]; });
+    const order = exact.map(function (v, i) { return i; }).sort(function (a, b) {
+      const fa = exact[a] - Math.floor(exact[a]);
+      const fb = exact[b] - Math.floor(exact[b]);
+      return fb - fa || a - b;
+    });
+    for (let k = 0; k < left; k++) out[order[k]] += 1;
+    return out;
+  }
+
+  // Make one simulated game add up: receptions to completions, yards to the QB, targets to attempts.
+  function reconcileReceivingTrial(skill, qb, trial, rng) {
+    if (!qb || !skill.length || !qb.box) return;
+    const comp = Math.round(qb.box.comp[trial]);
+    const pyd = qb.box.pyd[trial];
+    const att = Math.round(qb.box.att[trial]);
+    const means = skill.map(function (player) { return Math.max(0, +player._cal_rec || 0); });
+    // Who catches the ball this game: each player's share moves around his own mean.
+    const shares = means.map(function (mean) {
+      const z = Math.sqrt(-2 * Math.log(Math.max(1e-12, rng()))) * Math.cos(2 * Math.PI * rng());
+      return mean * Math.exp(GUARD_SHARE_SD * z - 0.5 * GUARD_SHARE_SD * GUARD_SHARE_SD);
+    });
+    const sumShare = shares.reduce(function (a, b) { return a + b; }, 0);
+    const newRec = apportionInt(comp, sumShare > 0 ? shares : means);
+    let yds = skill.map(function (player, i) {
+      const count = newRec[i];
+      if (count <= 0) return 0;
+      const calRec = +player._cal_rec || 0;
+      const ypr = calRec > 0.05 ? (+player._cal_yds || 0) / calRec : 11;
+      const sd = 0.55 / Math.sqrt(Math.max(1, count));
+      const z = Math.sqrt(-2 * Math.log(Math.max(1e-12, rng()))) * Math.cos(2 * Math.PI * rng());
+      return count * ypr * Math.exp(sd * z - 0.5 * sd * sd);
+    });
+    let totalY = yds.reduce(function (a, b) { return a + b; }, 0);
+    if (!(totalY > 0) && pyd > 0 && comp > 0) {
+      yds = newRec.map(function (v) { return v; });
+      totalY = yds.reduce(function (a, b) { return a + b; }, 0);
+    }
+    const scale = totalY > 0 ? pyd / totalY : 0;
+    const misses = Math.max(0, Math.round(att * GUARD_KEEP) - comp);
+    const missW = skill.map(function (player, i) {
+      const w = +player._weight || 0, r = +player._cal_rec || 0;
+      const c = w > 0 && r > 0 ? clamp(r / w, 0.3, 0.95) : 0.62;
+      return newRec[i] * (1 - c) / c + 0.05 * Math.max(0, w - r) + 1e-6;
+    });
+    const extra = skill.map(function () { return 0; });
+    if (misses) {
+      const pool = missW.reduce(function (a, b) { return a + b; }, 0);
+      for (let k = 0; k < misses; k++) {
+        const pick = rng() * pool;
+        let acc = 0;
+        let chosen = skill.length - 1;
+        for (let i = 0; i < missW.length; i++) {
+          acc += missW[i];
+          if (pick <= acc) { chosen = i; break; }
+        }
+        extra[chosen] += 1;
+      }
+    }
+    skill.forEach(function (player, i) {
+      player.box.rec[trial] = newRec[i];
+      player.box.cyd[trial] = yds[i] * scale;
+      player.box.tgt[trial] = newRec[i] + extra[i];
+    });
+  }
+
+  function validateSim(sim, label) {
+    const bad = [];
+    ["away", "home"].forEach(function (key) {
+      const side = (sim || {})[key] || {};
+      const tag = ((label || "") + " " + key).trim();
+      const players = side.players || [];
+      const qbs = players.filter(function (player) { return player.pos === "QB"; });
+      const qb = qbs.sort(function (a, b) { return (b.att || 0) - (a.att || 0); })[0];
+      if (!qb || (qb.att || 0) < 5) return;
+      const att = +qb.att, comp = +qb.comp, pyd = +qb.passYds;
+      const skill = players.filter(function (player) { return GUARD_POS[player.pos]; });
+      let tgt = 0, rec = 0, yds = 0, car = 0;
+      skill.forEach(function (player) { tgt += +player.targets || 0; rec += +player.rec || 0; yds += +player.recYds || 0; });
+      players.forEach(function (player) { if (player.pos === "RB" || player.pos === "QB") car += +player.carries || 0; });
+      if (Math.abs(yds - pyd) > Math.max(3, 0.03 * pyd)) bad.push(tag + ": receivers " + yds.toFixed(1) + " yds vs QB " + pyd.toFixed(1));
+      if (Math.abs(rec - comp) > Math.max(0.3, 0.03 * comp)) bad.push(tag + ": receptions " + rec.toFixed(1) + " vs completions " + comp.toFixed(1));
+      const ratio = att ? tgt / att : 0;
+      if (ratio < GUARD_TGT[0] - 0.02 || ratio > GUARD_TGT[1] + 0.02) bad.push(tag + ": targets " + tgt.toFixed(1) + " / attempts " + att.toFixed(1) + " = " + ratio.toFixed(3));
+      if (pyd < GUARD_PASS[0] || pyd > GUARD_PASS[1]) bad.push(tag + ": pass yards " + pyd.toFixed(1));
+      if (car < GUARD_CARRIES[0] - 0.5 || car > GUARD_CARRIES[1] + 0.5) bad.push(tag + ": carries " + car.toFixed(1));
+      skill.forEach(function (player) {
+        const r = +player.rec || 0, t = +player.targets || 0, y = +player.recYds || 0;
+        if (r >= 1) {
+          const band = guardBand(GUARD_YPR, player.pos);
+          const ypr = y / r;
+          if (ypr < band[0] - GUARD_SLACK_YPR || ypr > band[1] + GUARD_SLACK_YPR) bad.push(tag + ": " + player.name + " " + player.pos + " " + ypr.toFixed(1) + " yds/rec");
+        }
+        if (t >= 1.5) {
+          const band = guardBand(GUARD_CATCH, player.pos);
+          const cr = r / t;
+          if (cr < band[0] - GUARD_SLACK_CATCH || cr > band[1] + GUARD_SLACK_CATCH) bad.push(tag + ": " + player.name + " " + player.pos + " catch " + Math.round(cr * 100) + "%");
+        }
+      });
+    });
+    return bad;
+  }
+
+
   function redrawMarkets(side, rng, trials, teamPass, ownScore, oppScore, favoredBy, total, snapVolume) {
     const players = side.players || [];
     const qb = side.qb;
@@ -1940,7 +2205,7 @@
         qb.box.pyd[trial] = gained;
       }
       if (qb._cal_att == null) qb.box.att[trial] = Math.max(qb.box.att[trial], qb.box.comp[trial]);
-      else qb.box.att[trial] = Math.max(qb.box.comp[trial], nbDraw(rng, +qb._cal_att, ATT_R));
+      else qb.box.att[trial] = qb.box.comp[trial] + nbDraw(rng, Math.max(0.5, +qb._cal_att - (+qb._cal_comp || 0)), ATT_R / 2.5);
       if (qb._cal_ptd != null) qb.box.ptd[trial] = poisson(rng, +qb._cal_ptd);
       if (snapVolume !== false) {
         const margin = (ownScore && oppScore) ? (+ownScore[trial] - +oppScore[trial]) : null;
@@ -1954,6 +2219,7 @@
         scaleTrial(players, fracs, trial, expected);
       }
       clampDepthTrial(players, trial);
+      if (ownPass) reconcileReceivingTrial(skill.filter(function (player) { return GUARD_POS[player.pos]; }), qb, trial, rng);
       teamPass[trial] = qb.box.pyd[trial];
     }
   }
@@ -3625,6 +3891,22 @@
     });
   }
 
+  // A user scenario that changes receivers (success, usage, rec volume) changes the QB's line with them,
+  // so the receivers still add up to the QB. Yard pins are applied last and stay exact.
+  function syncQbToReceivers(side) {
+    const qb = side.qb;
+    if (!qb || qb._cal_comp == null) return;
+    const pool = (side.players || []).filter(function (player) {
+      return GUARD_POS[player.pos] && !isOut(player) && (+player._cal_rec > 0 || +player._cal_yds > 0);
+    });
+    if (!pool.length) return;
+    let rec = 0, yds = 0;
+    pool.forEach(function (player) { rec += +player._cal_rec || 0; yds += +player._cal_yds || 0; });
+    if (rec > 0.5) qb._cal_comp = rec;
+    if (yds > 20 && !hasYardPin(qb, "pyd")) qb._cal_pyd = yds;
+    if (qb._cal_att != null && qb._cal_comp > 0.75 * +qb._cal_att) qb._cal_att = qb._cal_comp / 0.72;
+  }
+
   function applyUserScenario(scenario, away, home, env, spec) {
     if (!scenario || typeof scenario !== "object") return false;
     let used = false;
@@ -3802,6 +4084,7 @@
     const home = prepareSide(spec.home || {}, spec.away || {}, spec, env, true);
     const scenario = spec.scenario || null;
     applyUserScenario(scenario, away, home, env, spec);
+    if (scenario) { syncQbToReceivers(away); syncQbToReceivers(home); }
     const sides = [away, home];
     const score = [new Float64Array(trials), new Float64Array(trials)];
     const teamPass = [new Float64Array(trials), new Float64Array(trials)];
@@ -4291,5 +4574,5 @@
     return board;
   }
 
-  return { simulateMatchup: simulateMatchup, inspectMatchup: inspectMatchup, mulberry32: mulberry32, successFactor: successFactor, successYardsMonotonic: successYardsMonotonic, injuryImpact: injuryImpact, unitImpact: unitImpact, buildParlayBoard: buildParlayBoard, jointParlayRate: jointParlayRate, legsContradict: legsContradict, autoParlays: autoParlays, attachModelHits: attachModelHits, rebuildAutos: rebuildAutos, parlayLabel: parlayLabel, parlayAmerican: parlayAmerican, parlayEv: parlayEv };
+  return { simulateMatchup: simulateMatchup, validateSim: validateSim, inspectMatchup: inspectMatchup, mulberry32: mulberry32, successFactor: successFactor, successYardsMonotonic: successYardsMonotonic, injuryImpact: injuryImpact, unitImpact: unitImpact, buildParlayBoard: buildParlayBoard, jointParlayRate: jointParlayRate, legsContradict: legsContradict, autoParlays: autoParlays, attachModelHits: attachModelHits, rebuildAutos: rebuildAutos, parlayLabel: parlayLabel, parlayAmerican: parlayAmerican, parlayEv: parlayEv };
 });

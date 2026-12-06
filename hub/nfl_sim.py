@@ -1198,70 +1198,137 @@ def fill_rush_target(backs: list[dict], players: list[dict], rush_target: float)
             left -= take
 
 
-def fill_target_budget(players: list[dict], pass_plays: float, untargeted_rate) -> None:
-    """Repair a collapsed target pool after a skill-player injury. Do not top every offense up."""
-    if not pass_plays:
-        return
-    from hub.role_cap import vacated_kind, skill_outs
+def _roster_tgt_rate(row: dict) -> float:
+    unit = (row or {}).get("unit") or {}
+    games = max(0.0, _num(unit.get("g")))
+    tgts = max(0.0, _num(unit.get("tgt_n")))
+    return tgts / games if games > 0 and tgts > 0 else 0.0
 
-    modest = any(
-        _num(p.get("role_targets")) >= 2 or _num(p.get("tgt_pg")) >= 2 or _num(p.get("target")) >= 0.08
-        for p in skill_outs(players)
-    )
-    if not vacated_kind(players, "targets") and not modest:
+
+def adopt_roster_catchers(side: dict | None, live: list[dict]) -> None:
+    if not side:
         return
+    players = side.get("players") or []
+    have = {name_key(p.get("name") or "") for p in players}
+    for row in side.get("roster") or []:
+        if not row or row.get("status") == "out":
+            continue
+        if row.get("pos") not in {"WR", "TE", "RB"}:
+            continue
+        key = name_key(row.get("name") or "")
+        if not key or key in have:
+            continue
+        rate = _roster_tgt_rate(row)
+        games = _num((row.get("unit") or {}).get("g"))
+        tgts = _num((row.get("unit") or {}).get("tgt_n"))
+        if games < 4 and tgts < 20:
+            continue
+        if rate < 1.5:
+            continue
+        share = min(0.08, rate / 32.0)
+        player = {
+            "name": row.get("name"),
+            "pos": row.get("pos"),
+            "status": row.get("status") or "active",
+            "depth": 4,
+            "target": share,
+            "tgt_pg": rate or None,
+            "catch": 0.62,
+            "_ypr": 10.0,
+            "_open": 1.0,
+            "_weight": 0.0,
+            "from_roster": True,
+        }
+        players.append(player)
+        live.append(player)
+        have.add(key)
+
+
+def catcher_share(player: dict) -> float:
+    share = max(0.0, _num(player.get("target")))
+    route = _num(player.get("route_pct")) * _num(player.get("tprr"))
+    if route > share:
+        share = route
+    if share < 0.01 and _num(player.get("tgt_pg")) > 0:
+        share = max(share, _num(player.get("tgt_pg")) / 32.0)
+    if share < 0.005 and _num(player.get("_weight")) > 0:
+        share = max(share, _num(player.get("_weight")) / 32.0)
+    return share
+
+
+def target_attempt_budget(qb: dict | None, pass_plays: float, throwaway) -> float:
+    att = _num(qb.get("_cal_att")) if qb and qb.get("_cal_att") is not None else _num(pass_plays)
+    if att <= 0:
+        return 0.0
+    raw = 0.06 if throwaway is None else float(throwaway)
+    if 0 < raw < 0.12:
+        keep = max(0.93, min(0.95, 1.0 - raw))
+    else:
+        keep = 0.94
+    return att * keep
+
+
+def anchor_team_targets(players: list[dict], live: list[dict], side: dict | None, qb: dict | None, pass_plays: float, throwaway) -> None:
+    """Set team targets to ~0.93–0.95 of the QB's projected attempts and split by share."""
+    adopt_roster_catchers(side, live)
     skill = [
-        p for p in (players or [])
+        p for p in (live or [])
         if p.get("pos") in {"RB", "WR", "TE"} and p.get("status") != "out"
     ]
     if not skill:
         return
-    allocated = sum(_num(p.get("_weight")) for p in skill)
-    rate = 0.109 if untargeted_rate is None else max(0.0, min(0.4, float(untargeted_rate)))
-    budget = float(pass_plays) * (1.0 - rate)
-    if not vacated_kind(players, "targets") and allocated >= 14:
+    budget = target_attempt_budget(qb, pass_plays, throwaway)
+    if budget <= 0:
         return
-    if allocated >= 14 and allocated >= 0.50 * float(pass_plays):
-        return
-    vacated_vol = 0.0
-    for player in skill_outs(players):
-        from_share = _num(player.get("target")) * float(pass_plays)
-        vacated_vol += max(_num(player.get("tgt_pg")), from_share, 0.0)
-    want = min(budget * 0.80, max(16.0, allocated + vacated_vol))
-    if allocated >= want - 0.4:
-        return
-    left = want - allocated
-    roomy = sorted(skill, key=lambda p: -_num(p.get("_weight")))
+    weights = [catcher_share(p) for p in skill]
+    total = sum(weights)
+    if total <= 0:
+        weights = [1.0 if p.get("pos") == "WR" else 0.6 if p.get("pos") == "TE" else 0.3 for p in skill]
+        total = sum(weights)
+    for player, weight in zip(skill, weights):
+        next_w = budget * weight / total
+        prev = _num(player.get("_weight"))
+        ratio = next_w / prev if prev > 0.15 else None
+        player["_weight"] = next_w
+        catch_rate = max(0.45, min(0.85, _num(player.get("catch"), 0.64) or 0.64))
+        if ratio is not None:
+            if player.get("_cal_rec") is not None:
+                player["_cal_rec"] = max(0.0, _num(player.get("_cal_rec")) * ratio)
+            if player.get("_cal_yds") is not None:
+                player["_cal_yds"] = max(0.0, _num(player.get("_cal_yds")) * ratio)
+        else:
+            if player.get("_cal_rec") is None or _num(player.get("_cal_rec")) < 0.05:
+                player["_cal_rec"] = next_w * catch_rate
+            if player.get("_cal_yds") is None or _num(player.get("_cal_yds")) < 0.5:
+                player["_cal_yds"] = _num(player.get("_cal_rec")) * (_num(player.get("_ypr") or player.get("ypr"), 11.0) or 11.0)
+        if player.get("_cal_rec") is not None:
+            player["_cal_rec"] = min(_num(player.get("_cal_rec")), next_w * catch_rate)
+        if player.get("_cal_yds") is not None and _num(player.get("_cal_rec")) > 0:
+            ypr = _num(player.get("_cal_yds")) / max(0.2, _num(player.get("_cal_rec")))
+            player["_cal_yds"] = _num(player.get("_cal_rec")) * max(4.0, min(18.0, ypr or 11.0))
 
-    def cap_for(player: dict) -> float:
-        if player.get("pos") == "RB":
-            return 5.0
-        if player.get("pos") == "TE":
-            return 10.0
-        return 12.0
 
-    for _pass in range(2):
-        if left <= 0.05:
-            break
-        eligible = []
-        for player in roomy:
-            cur = _num(player.get("_weight"))
-            if _pass == 0 and cur < 0.2:
-                continue
-            if cur < cap_for(player):
-                eligible.append(player)
-        if not eligible:
-            continue
-        base = sum(max(_num(p.get("_weight")), 0.4) for p in eligible)
-        for player in eligible:
-            if left <= 0.05:
-                break
-            share = left * max(_num(player.get("_weight")), 0.4) / base
-            take = min(share, cap_for(player) - _num(player.get("_weight")))
-            if take <= 0:
-                continue
-            player["_weight"] = _num(player.get("_weight")) + take
-            left -= take
+def clamp_team_carries(players: list[dict], rush_target: float) -> None:
+    live = [p for p in (players or []) if p.get("status") != "out"]
+    backs = [p for p in live if p.get("pos") == "RB"]
+    qb_rush = sum(_num(p.get("_gadget")) for p in live if p.get("pos") == "QB" and p.get("_qbStarter"))
+    rb = sum(_num(p.get("_gadget")) for p in backs)
+    team = rb + qb_rush
+    if team > 32 and rb > 0:
+        scale = max(0.05, (31.9 - qb_rush) / rb)
+        for player in backs:
+            if player.get("_gadget"):
+                player["_gadget"] = _num(player.get("_gadget")) * scale
+        return
+    floor = max(20.0, min(32.0, float(rush_target or 20)))
+    if team < 20 and backs:
+        fill_rush_target(backs, live, floor)
+
+
+def fill_target_budget(players: list[dict], pass_plays: float, untargeted_rate, live=None, side=None, qb=None) -> None:
+    """Back-compat wrapper. Prefer anchor_team_targets after means are set."""
+    anchor_team_targets(players, live or players, side, qb, pass_plays, untargeted_rate)
+
 
 
 def blend_market_role(players: list[dict], *, pass_plays: float, rush_target: float, qb: dict | None, sack: float = 0.055, team_rush_ypg: float | None = None, run_gap: float = 0.0) -> None:

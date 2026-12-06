@@ -846,18 +846,19 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
     apply_high_usage_cap(players)
     for player in live:
         player["_base_tgt"] = float(player.get("_weight") or 0.0)
-    from hub.nfl_sim import fill_target_budget, pull_receiving_yards
+    from hub.nfl_sim import pull_receiving_yards
     pull_receiving_yards(live)
-    fill_target_budget(players, pass_plays, qb_rate)
     _set_market_means(live, qb)
     apply_env_means(live, qb, env)
     apply_script_means(live, qb, favored)
     clamp_depth_carries(live)
     _tilt_man_zone(live, opp, league)
-    from hub.nfl_sim import apply_qb_rush
+    from hub.nfl_sim import apply_qb_rush, anchor_team_targets, clamp_team_carries
     apply_qb_rush(players)
     if qb is not None and qb.get("_scr_add") and qb.get("_qbStarter"):
         qb["_gadget"] = max(0.0, float(qb.get("_gadget") or 0.0) + _clamp(float(qb["_scr_add"]) * pass_plays, -0.8, 0.8))
+    clamp_team_carries(live, rush_target)
+    anchor_team_targets(players, live, side, qb, pass_plays, throwaway)
     _set_touchdowns(live, implied)
     catchers = [player for player in live if player["pos"] != "QB" and player["_weight"] > 0]
     rushers = [player for player in live if player["_carry"] > 0]

@@ -814,7 +814,6 @@
     applyHighUsageCap(players);
     live.forEach(function (player) { player._base_tgt = +player._weight || 0; });
     pullReceivingYards(live);
-    fillTargetBudget(players, passPlays, activeQb && activeQb.untargeted_rate);
     setMarketMeans(live, activeQb);
     applyEnvMeans(live, activeQb, env);
     applyScriptMeans(live, activeQb, favored);
@@ -822,6 +821,8 @@
     tiltManZone(live, opp, league);
     applyQbRush(players);
     if (activeQb && activeQb._scr_add && activeQb._qbStarter) activeQb._gadget = Math.max(0, (+activeQb._gadget || 0) + clamp(activeQb._scr_add * passPlays, -0.8, 0.8));
+    clampTeamCarries(live, rushTarget);
+    anchorTeamTargets(players, live, side, activeQb, passPlays, throwaway);
     setTouchdowns(live, implied);
     const aimed = live.filter(function (player) { return player.pos !== "QB" && player._weight > 0; });
     const inj = injuryImpact(side, opp);
@@ -1122,55 +1123,126 @@
     }
   }
 
-  function fillTargetBudget(players, passPlays, untargetedRate) {
-    // Only repair a collapsed target pool after an injury. Do not top every
-    // offense up to ~90% of dropbacks — book/role yards already set a realistic
-    // team total around 16-22 targets for most clubs.
-    if (!(+passPlays > 0)) return;
-    const modestVacancy = skillOuts(players).some(function (player) {
-      return (+player.role_targets || 0) >= 2 || (+player.tgt_pg || 0) >= 2 || (+player.target || 0) >= 0.08;
+  function rosterTgtRate(row) {
+    const unit = (row && row.unit) || {};
+    const games = Math.max(0, +unit.g || 0);
+    const tgts = Math.max(0, +unit.tgt_n || 0);
+    if (games > 0 && tgts > 0) return tgts / games;
+    return 0;
+  }
+
+  function adoptRosterCatchers(side, live) {
+    const players = (side && side.players) || [];
+    const have = {};
+    players.forEach(function (player) { have[normName(player.name)] = true; });
+    (side && side.roster || []).forEach(function (row) {
+      if (!row || row.status === "out") return;
+      if (row.pos !== "WR" && row.pos !== "TE" && row.pos !== "RB") return;
+      if (have[normName(row.name)]) return;
+      const rate = rosterTgtRate(row);
+      const games = +((row.unit || {}).g || 0);
+      const tgts = +((row.unit || {}).tgt_n || 0);
+      if (games < 4 && tgts < 20) return;
+      if (rate < 1.5) return;
+      const share = Math.min(0.08, rate / 32);
+      const player = {
+        name: row.name,
+        pos: row.pos,
+        status: row.status || "active",
+        depth: 4,
+        target: share,
+        tgt_pg: rate || null,
+        catch: 0.62,
+        _ypr: 10,
+        _open: 1,
+        _weight: 0,
+        from_roster: true,
+      };
+      players.push(player);
+      live.push(player);
+      have[normName(player.name)] = true;
     });
-    if (!vacatedKind(players, "targets") && !modestVacancy) return;
-    const skill = (players || []).filter(function (player) {
+  }
+
+  function catcherShare(player) {
+    let share = Math.max(0, +player.target || 0);
+    const route = (+player.route_pct || 0) * (+player.tprr || 0);
+    if (route > share) share = route;
+    if (share < 0.01 && +player.tgt_pg > 0) share = Math.max(share, +player.tgt_pg / 32);
+    if (share < 0.005 && +player._weight > 0) share = Math.max(share, +player._weight / 32);
+    return share;
+  }
+
+  function targetAttemptBudget(qb, passPlays, throwaway) {
+    const att = qb && qb._cal_att != null ? +qb._cal_att : +passPlays;
+    if (!(att > 0)) return 0;
+    // Attempts already exclude sacks. Hold back typical throwaways so team
+    // targets land at 0.93–0.95 of the QB's projected attempts.
+    const raw = throwaway == null ? 0.06 : +throwaway;
+    const keep = clamp(raw > 0 && raw < 0.12 ? 1 - raw : 0.94, 0.93, 0.95);
+    return att * keep;
+  }
+
+  function anchorTeamTargets(players, live, side, qb, passPlays, throwaway) {
+    // Team targets follow the QB's projected attempts (attempts minus
+    // throwaways, about 0.93–0.95 of attempts). Book receiving yards must
+    // not shrink the pool below that.
+    adoptRosterCatchers(side, live);
+    const skill = (live || []).filter(function (player) {
       return (player.pos === "RB" || player.pos === "WR" || player.pos === "TE") && player.status !== "out";
     });
     if (!skill.length) return;
-    const allocated = skill.reduce(function (sum, player) { return sum + (+player._weight || 0); }, 0);
-    const rate = untargetedRate == null ? 0.109 : clamp(+untargetedRate, 0, 0.4);
-    const budget = +passPlays * (1 - rate);
-    // Modest vacancies only repair a clearly collapsed pool (TB Gainwell, etc.).
-    if (!vacatedKind(players, "targets") && allocated >= 14) return;
-    if (allocated >= 14 && allocated >= 0.50 * +passPlays) return;
-    let vacatedVol = 0;
-    skillOuts(players).forEach(function (player) {
-      const fromShare = (+player.target || 0) * +passPlays;
-      vacatedVol += Math.max(+player.tgt_pg || 0, fromShare, 0);
-    });
-    const want = Math.min(budget * 0.80, Math.max(16, allocated + vacatedVol));
-    if (allocated >= want - 0.4) return;
-    let left = want - allocated;
-    const roomy = skill.slice().sort(function (a, b) { return (+b._weight || 0) - (+a._weight || 0); });
-    function capFor(player) {
-      if (player.pos === "RB") return 5;
-      if (player.pos === "TE") return 10;
-      return 12;
+    const budget = targetAttemptBudget(qb, passPlays, throwaway);
+    if (!(budget > 0)) return;
+    const weights = skill.map(catcherShare);
+    let total = weights.reduce(function (sum, value) { return sum + value; }, 0);
+    if (total <= 0) {
+      skill.forEach(function (player, index) {
+        weights[index] = player.pos === "WR" ? 1 : player.pos === "TE" ? 0.6 : 0.3;
+      });
+      total = weights.reduce(function (sum, value) { return sum + value; }, 0);
     }
-    for (let pass = 0; pass < 2 && left > 0.05; pass++) {
-      const eligible = roomy.filter(function (player) {
-        const cur = +player._weight || 0;
-        if (pass === 0 && cur < 0.2) return false;
-        return cur < capFor(player);
+    skill.forEach(function (player, index) {
+      const next = budget * weights[index] / total;
+      const prev = +player._weight || 0;
+      const ratio = prev > 0.15 ? next / prev : null;
+      player._weight = next;
+      const catchRate = Math.max(0.45, Math.min(0.85, +(player.catch || 0.64)));
+      if (ratio) {
+        if (player._cal_rec != null) player._cal_rec = Math.max(0, +player._cal_rec * ratio);
+        if (player._cal_yds != null) player._cal_yds = Math.max(0, +player._cal_yds * ratio);
+      } else {
+        if (player._cal_rec == null || +player._cal_rec < 0.05) player._cal_rec = next * catchRate;
+        if (player._cal_yds == null || +player._cal_yds < 0.5) player._cal_yds = (+player._cal_rec || 0) * +(player._ypr || player.ypr || 11);
+      }
+      if (player._cal_rec != null) player._cal_rec = Math.min(+player._cal_rec, next * catchRate);
+      if (player._cal_yds != null && +player._cal_rec > 0) {
+        const ypr = +player._cal_yds / Math.max(0.2, +player._cal_rec || next * catchRate);
+        player._cal_yds = (+player._cal_rec) * Math.max(4, Math.min(18, ypr || +(player._ypr || 11)));
+      }
+    });
+  }
+
+  function clampTeamCarries(players, rushTarget) {
+    const live = (players || []).filter(function (player) { return player.status !== "out"; });
+    const backs = live.filter(function (player) { return player.pos === "RB"; });
+    let qbRush = 0;
+    live.forEach(function (player) {
+      if (player.pos === "QB" && (player._qbStarter || player === live.find(function (row) { return row.pos === "QB" && row._qbStarter; }))) {
+        if (player._qbStarter) qbRush += +player._gadget || 0;
+      }
+    });
+    let rb = backs.reduce(function (sum, player) { return sum + (+player._gadget || 0); }, 0);
+    let team = rb + qbRush;
+    if (team > 32 && rb > 0) {
+      const scale = Math.max(0.05, (31.9 - qbRush) / rb);
+      backs.forEach(function (player) {
+        if (player._gadget) player._gadget = +player._gadget * scale;
       });
-      if (!eligible.length) continue;
-      const base = eligible.reduce(function (sum, player) { return sum + Math.max(+player._weight || 0, 0.4); }, 0);
-      eligible.forEach(function (player) {
-        if (left <= 0.05) return;
-        const share = left * Math.max(+player._weight || 0, 0.4) / base;
-        const take = Math.min(share, capFor(player) - (+player._weight || 0));
-        if (take <= 0) return;
-        player._weight = (+player._weight || 0) + take;
-        left -= take;
-      });
+    }
+    const floor = Math.max(20, Math.min(32, +rushTarget || 20));
+    if (team < 20 && backs.length) {
+      fillRushTarget(backs, live, floor);
     }
   }
 
@@ -2911,7 +2983,7 @@
     });
     const qbs = players.filter(function (player) { return player.pos === "QB"; });
     const carTot = rbs.reduce(function (sum, player) { return sum + (+player._gadget || 0); }, 0);
-    const tgtTot = catchers.reduce(function (sum, player) { return sum + Math.max(+player._weight || 0, +player._cal_rec || 0); }, 0);
+    const tgtTot = catchers.reduce(function (sum, player) { return sum + (+player._weight || 0); }, 0);
     const attTot = qbs.reduce(function (sum, player) { return sum + (player === side.qb ? (+player._cal_att || 0) : 0); }, 0);
     function shares(list, total, get) {
       const map = {};
@@ -2923,7 +2995,7 @@
     function meta(list) {
       return list.map(function (player) {
         const ypc = player._ypc != null ? Math.round(+player._ypc * 100) / 100 : null;
-        const tgt = Math.max(+player._weight || 0, +player._cal_rec || 0);
+        const tgt = +player._weight || 0;
         const ypt = tgt > 0 && player._cal_yds != null ? Math.round((+player._cal_yds / tgt) * 100) / 100 : (player._ypr != null ? Math.round(+player._ypr * 100) / 100 : null);
         const rushYds = player._cal_ryd != null ? +player._cal_ryd : ((+player._gadget || +player._carry || 0) * (+player._ypc || 0));
         return {
@@ -2950,7 +3022,7 @@
     });
     return {
       carries: shares(rbs, carTot, function (player) { return +player._gadget || 0; }),
-      targets: shares(catchers, tgtTot, function (player) { return Math.max(+player._weight || 0, +player._cal_rec || 0); }),
+      targets: shares(catchers, tgtTot, function (player) { return +player._weight || 0; }),
       qbAtt: qbAtt,
       qbRush: qbRush,
       players: meta(players),

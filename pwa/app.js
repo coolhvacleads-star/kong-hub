@@ -213,38 +213,69 @@ function renderStreaks(app) {
   const game = document.createElement("select");
   game.innerHTML = "<option value=''>All games</option>" + (data.games || []).map(item => "<option value='" + item.id + "'>" + item.id + "</option>").join("");
   game.value = f.game;
-  game.onchange = () => { f.game = game.value; render(); };
   const market = document.createElement("select");
   market.innerHTML = "<option value=''>All markets</option><option value='pass_yds'>Pass yds</option><option value='rush_yds'>Rush yds</option><option value='rec_yds'>Rec yds</option><option value='receptions'>Receptions</option><option value='rush_rec_yds'>Rush+rec</option>";
   market.value = f.market;
-  market.onchange = () => { f.market = market.value; render(); };
   const min = document.createElement("select");
   min.innerHTML = "<option value='5'>5+ straight</option><option value='8'>8+ straight</option><option value='10'>10+ straight</option><option value='15'>15+ straight</option>";
   min.value = f.min;
-  min.onchange = () => { f.min = min.value; render(); };
   const value = document.createElement("button");
   value.type = "button";
   value.textContent = f.value ? "Value only" : "All prices";
   value.className = f.value ? "on" : "";
-  value.onclick = () => { f.value = !f.value; render(); };
+  const bindFilter = (el, ev, fn) => {
+    // Update the list in place so iOS does not tear down the open <select>.
+    el.addEventListener(ev, () => { fn(); paintStreakResults(); });
+  };
+  bindFilter(game, "change", () => { f.game = game.value; });
+  bindFilter(game, "input", () => { f.game = game.value; });
+  bindFilter(market, "change", () => { f.market = market.value; });
+  bindFilter(market, "input", () => { f.market = market.value; });
+  bindFilter(min, "change", () => { f.min = String(min.value); });
+  bindFilter(min, "input", () => { f.min = String(min.value); });
+  value.addEventListener("click", () => { f.value = !f.value; value.textContent = f.value ? "Value only" : "All prices"; value.className = f.value ? "on" : ""; paintStreakResults(); });
   filters.append(game, market, min, value);
-  app.append(filters);
-  const blocked = streakBlocked();
-  const shown = (data.rows || []).filter(row => {
-    if (blocked.has(normPerson(row.player))) return false;
-    if (row.streak < Number(f.min || 8)) return false;
-    if (f.game && row.game !== f.game) return false;
-    if (f.market && row.market !== f.market) return false;
-    if (f.value && row.state !== "value") return false;
-    return true;
-  }).slice().sort((a, b) => (b.edge == null ? -9 : b.edge) - (a.edge == null ? -9 : a.edge) || b.streak - a.streak);
+  const toolbar = document.createElement("div");
+  toolbar.className = "streak-toolbar";
   const count = document.createElement("p");
-  count.className = "meta";
-  count.textContent = shown.length + " rungs · " + (data.counts ? data.counts.eight_plus : 0) + " at 8+ before filters";
-  app.append(count);
-  shown.slice(0, 80).forEach(row => app.append(streakCard(row)));
-  const picks = (data.rows || []).filter(row => state.streakPicks.includes(row.id));
-  if (picks.length) app.append(streakParlay(picks));
+  count.className = "meta streak-count";
+  toolbar.append(filters, count);
+  app.append(toolbar);
+  const results = document.createElement("div");
+  results.id = "streak-results";
+  app.append(results);
+  function filteredStreaks() {
+    const blocked = streakBlocked();
+    const minN = Number(f.min);
+    const floor = Number.isFinite(minN) && minN > 0 ? minN : 8;
+    return (data.rows || []).filter(row => {
+      if (blocked.has(normPerson(row.player))) return false;
+      if ((+row.streak || 0) < floor) return false;
+      if (f.game && row.game !== f.game) return false;
+      if (f.market && row.market !== f.market) return false;
+      if (f.value && row.state !== "value") return false;
+      return true;
+    }).slice().sort((a, b) => (b.edge == null ? -9 : b.edge) - (a.edge == null ? -9 : a.edge) || b.streak - a.streak);
+  }
+  function paintStreakResults() {
+    const shown = filteredStreaks();
+    const floor = Number(f.min) > 0 ? Number(f.min) : 8;
+    results.innerHTML = "";
+    const eight = data.counts ? data.counts.eight_plus : 0;
+    count.textContent = shown.length + " rungs at " + floor + "+ straight · " + eight + " at 8+ on the board";
+    if (!shown.length) {
+      const empty = document.createElement("p");
+      empty.className = "meta";
+      empty.textContent = f.value
+        ? "No priced value streaks at " + floor + "+ with the current filters."
+        : "No streaks at " + floor + "+ with the current filters.";
+      results.append(empty);
+    }
+    shown.slice(0, 80).forEach(row => results.append(streakCard(row)));
+    const picks = (data.rows || []).filter(row => state.streakPicks.includes(row.id));
+    if (picks.length) results.append(streakParlay(picks));
+  }
+  paintStreakResults();
 }
 
 function streakCard(row) {
@@ -254,8 +285,10 @@ function streakCard(row) {
   head.type = "button";
   head.className = "home-streak";
   const who = document.createElement("div");
+  who.className = "streak-who";
   who.append(avatarEl({ name: row.player, team: row.team, espn_id: row.espn_id }));
   const name = document.createElement("strong");
+  name.className = "streak-name";
   name.textContent = " " + row.player + " · " + row.team + (row.home ? " vs " : " @ ") + row.opp;
   who.append(name);
   const meta = document.createElement("div");

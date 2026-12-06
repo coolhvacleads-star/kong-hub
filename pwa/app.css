@@ -1804,3 +1804,238 @@ html { scroll-padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
   .scenario-parlay .parlay-table th .sort-btn { font-size: 14px; gap: 3px; }
   .scenario-parlay .parlay-table td:nth-child(2) { white-space: normal; min-width: 90px; }
 }
+
+/* v80: iPhone layout only. iPad 820/1180 stays on the v79 rules above. */
+@media (max-width: 600px) {
+  /* Streak cards: left-aligned, avatar + name + spark on one row, meta under. */
+  .streak-card .home-streak {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 88px;
+    grid-template-areas: "av name spark" "av meta spark";
+    align-items: center;
+    justify-items: start;
+    text-align: left;
+    gap: 4px 10px;
+    width: 100%;
+  }
+  .streak-card .streak-who { display: contents; }
+  .streak-card .home-streak .avatar {
+    grid-area: av;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    align-self: start;
+    margin: 0;
+  }
+  .streak-card .streak-name,
+  .streak-card .home-streak strong {
+    grid-area: name;
+    text-align: left;
+    justify-self: start;
+    font-size: 16px;
+    line-height: 1.25;
+    max-width: 100%;
+  }
+  .streak-card .home-streak .meta {
+    grid-area: meta;
+    text-align: left;
+    justify-self: stretch;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .streak-card .spark {
+    grid-area: spark;
+    width: 88px;
+    height: 28px;
+    justify-self: end;
+  }
+  .streak-card > p.meta,
+  .streak-card .streak-who + p,
+  .streak-count {
+    text-align: left;
+    overflow-wrap: break-word;
+  }
+
+  /* Don't let the global wrap-anywhere rule blow up tables or nav labels. */
+  #app table, #app table * { max-width: none; overflow-wrap: normal; word-break: normal; }
+  #app nav, #app nav * { max-width: none; overflow-wrap: normal; }
+
+  /* Player game log: reserved sticky week column, solid bg, scroll inside the box. */
+  .table-scroll,
+  .gamelog-scroll,
+  .ts-card .game-log-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+  #app .table-scroll table.box,
+  #app .gamelog-scroll table.box,
+  #app table.box.season,
+  #app table.box.gamelog {
+    display: table;
+    width: max-content;
+    min-width: 560px;
+    max-width: none;
+  }
+  .table-scroll table.box th:first-child,
+  .table-scroll table.box td:first-child,
+  table.box.season th:first-child,
+  table.box.season td:first-child,
+  table.box.gamelog th:first-child,
+  table.box.gamelog td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    width: 48px;
+    min-width: 48px;
+    max-width: 52px;
+    box-sizing: border-box;
+    background: #0B1120;
+    box-shadow: 1px 0 0 #1E293B;
+  }
+  .table-scroll table.box tr:first-child th:first-child,
+  table.box.season tr:first-child th:first-child,
+  table.box.gamelog thead th:first-child {
+    z-index: 3;
+    background: #0B1120;
+  }
+  .table-scroll table.box th:nth-child(2),
+  .table-scroll table.box td:nth-child(2),
+  table.box.season th:nth-child(2),
+  table.box.season td:nth-child(2) {
+    padding-left: 10px;
+  }
+
+  /* Model vs scenario player list: keep rows short, numbers fully visible, scroll sideways. */
+  .scenario-compare {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .scenario-compare table {
+    display: table;
+    width: max-content;
+    min-width: 860px;
+    max-width: none;
+  }
+  .scenario-compare th,
+  .scenario-compare td,
+  .scenario-compare .player-cell,
+  .scenario-compare .delta,
+  .scenario-compare .base,
+  .scenario-compare .share-cell,
+  .scenario-compare .lines {
+    max-width: none;
+    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+  .scenario-compare td,
+  .scenario-compare th { vertical-align: middle; }
+  .scenario-compare td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #0B1120;
+    box-shadow: 1px 0 0 #1E293B;
+  }
+
+  /* Bottom tab bar: scroll sideways so War Room and the rest stay readable. */
+  nav {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    left: max(8px, env(safe-area-inset-left, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
+  }
+  nav::-webkit-scrollbar { display: none; }
+  nav button {
+    flex: 0 0 auto;
+    min-width: 68px;
+    padding: 4px 8px;
+  }
+  nav button span {
+    font-size: 11px !important;
+    white-space: nowrap;
+    overflow: visible;
+  }
+
+  /* Same treatment for the in-page jump / section chip row. */
+  .jump-nav,
+  .match-panes {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+  .jump-nav::-webkit-scrollbar,
+  .match-panes::-webkit-scrollbar { display: none; }
+  .jump-nav button,
+  .match-panes button {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Keep the first stat column fully on screen; swipe for the rest. */
+  .scenario-compare td:first-child,
+  .scenario-compare th:first-child {
+    width: 148px !important;
+    min-width: 148px !important;
+    max-width: 148px !important;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .scenario-compare .player-cell {
+    gap: 6px;
+    max-width: 148px;
+    white-space: normal;
+    overflow: hidden;
+    align-items: center;
+  }
+  .scenario-compare .player-cell .player-link,
+  .scenario-compare td:first-child {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .scenario-compare .player-cell .sz-pos { flex: none; }
+  .scenario-compare th.num,
+  .scenario-compare td.num {
+    min-width: 72px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  /* Filters + count stay visible so changing 15+ / 8+ is obvious. */
+  .streak-toolbar {
+    position: sticky;
+    top: calc(var(--hdr-h, 72px) + env(safe-area-inset-top, 0px));
+    z-index: 20;
+    background: #070B14;
+    padding: 8px 0 6px;
+  }
+  .streak-count { font-weight: 700; color: #E2E8F0; margin: 4px 0 0; }
+  .streak-card { scroll-margin-top: calc(var(--hdr-h, 72px) + env(safe-area-inset-top, 0px) + 200px); }
+  #streak-results { padding-top: 6px; }
+
+  /* Keep game-log column titles visible while the box scrolls. */
+  .table-scroll table.box tr:first-child th,
+  .table-scroll table.box thead th,
+  table.box.season tr:first-child th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #0B1120;
+  }
+  .table-scroll table.box tr:first-child th:first-child,
+  table.box.season tr:first-child th:first-child {
+    z-index: 4;
+    left: 0;
+    background: #0B1120;
+  }
+}

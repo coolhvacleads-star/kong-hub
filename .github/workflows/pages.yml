@@ -110,6 +110,14 @@ jobs:
           else
             python scripts/pages_job.py light
           fi
+      - name: Sanity gate (receiving math must add up before anything ships)
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then export KONG_REQUIRE_WEEK=1; fi
+          if ls pwa/data/week-[0-9][0-9][0-9][0-9]-[0-9][0-9].json >/dev/null 2>&1 || [ -n "$KONG_REQUIRE_WEEK" ]; then
+            python -m pytest tests/test_week_sim_sanity.py -q -p no:cacheprovider
+          else
+            echo "no week file on this light run; gate skipped"
+          fi
       - name: War Room
         id: wr
         continue-on-error: true

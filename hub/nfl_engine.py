@@ -167,6 +167,7 @@ def simulate_matchup(spec: dict, n: int = 10000, seed: int = 1, legs: list[dict]
         "homeWin": sum(1 for t in range(trials) if score[1][t] > score[0][t]) / trials,
         "total": _mean([score[0][t] + score[1][t] for t in range(trials)]),
         "weather_adj": env.get("weather_adj") or "",
+        "guard_log": list(away.get("guard_log") or []) + list(home.get("guard_log") or []),
     }
     if legs:
         away["team"] = (spec.get("away") or {}).get("team")
@@ -1005,6 +1006,10 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
         sack = apply_unit_impact(live, qb, unit, sack, league=league)
     except Exception:
         unit = {"lines": []}
+    from hub.sim_guard import enforce_passing_guardrails
+    guard_log = enforce_passing_guardrails(live, qb, str(side.get("team") or ""))
+    if guard_log:
+        print("sim guard:", "; ".join(guard_log), flush=True)
     wx_att = float((qb or {}).get("_cal_att") or 0.0)
     wx_car = sum(float(p.get("_gadget") or 0.0) for p in live if p.get("pos") == "RB" and str(p.get("status") or "") != "out")
     wx_plays = wx_att + wx_car
@@ -1016,6 +1021,7 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
         "pass_rate": (wx_att / wx_plays) if wx_plays > 0 else pass_plays / total_plays,
         "plays": (wx_plays if wx_plays > 0 else total_plays) / 11.0,
         "weather_rush_add": weather_rush,
+        "guard_log": guard_log,
         "sack": _clamp(sack, 0.035, 0.085),
         "throwaway": throwaway,
         "p_td": p_td,
@@ -1707,7 +1713,9 @@ def _redraw_markets(side: dict, rng, trials: int, team_pass: list[float], own_sc
         if att is None:
             qb["box"]["att"][trial] = float(max(qb["box"]["att"][trial], qb["box"]["comp"][trial]))
         else:
-            qb["box"]["att"][trial] = float(max(int(qb["box"]["comp"][trial]), nb_draw(rng, float(att), ATT_R)))
+            # Draw the misses on top of the completions so the mean stays on the attempts line.
+            gap = max(0.5, float(att) - float(qb.get("_cal_comp") or 0.0))
+            qb["box"]["att"][trial] = float(int(qb["box"]["comp"][trial]) + nb_draw(rng, gap, ATT_R / 2.5))
         ptd = qb.get("_cal_ptd")
         # Keep the drive-loop total when no prior exists. Never force a starter to 0 TDs.
         if ptd is not None:
@@ -1724,6 +1732,9 @@ def _redraw_markets(side: dict, rng, trials: int, team_pass: list[float], own_sc
             scale_trial(players, fracs, trial, qb=qb, expected=expected)
         from hub.role_cap import clamp_depth_trial
         clamp_depth_trial(players, trial)
+        if qb is not None and own_pass:
+            from hub.sim_guard import SKILL, reconcile_receiving_trial
+            reconcile_receiving_trial([player for player in skill if player.get("pos") in SKILL], qb, trial, rng)
         team_pass[trial] = qb["box"]["pyd"][trial] if qb and qb.get("box") and qb["box"].get("pyd") else team_pass[trial]
 
 

@@ -2053,3 +2053,12 @@ button.note-more {
 }
 button.note-more:active { background: #1E293B; }
 .sz-chip .note-block, .q .note-block { display: inline; }
+
+/* v84: visible weather adjustment on the sim card */
+.scoreboard .meta.weather-adj {
+  color: #FBBF24;
+  font-weight: 700;
+  padding-top: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

@@ -58,6 +58,20 @@ function toneClass(hit) {
   if (hit >= 0.45) return "tone-warm";
   return "tone-cold";
 }
+function attachEngineWeather(spec, game) {
+  if (!spec || !game) return spec;
+  const w = game.weather;
+  if (w && typeof w === "object") {
+    spec.weather = w;
+    if (spec.wind_mph == null && w.wind_mph != null) spec.wind_mph = w.wind_mph;
+    if (spec.wind_late_mph == null && w.wind_late_mph != null) spec.wind_late_mph = w.wind_late_mph;
+    if (spec.gust_mph == null && w.gust_mph != null) spec.gust_mph = w.gust_mph;
+    if (spec.gust_late_mph == null && w.gust_late_mph != null) spec.gust_late_mph = w.gust_late_mph;
+    if (w.hours) spec.hours = w.hours;
+  }
+  return spec;
+}
+
 function weatherBadge(game) {
   const roof = String((game && game.roof) || "");
   const indoor = /indoor|dome|canopy|closed/i.test(roof);
@@ -3590,6 +3604,13 @@ function renderMatch(app) {
     + " · Total " + (simmed ? state.sim.total.toFixed(1) : (game.total ?? "—"))
     + " · " + weatherBadge(game)
     + (simmed ? " · Home win " + homePct + "% · " + state.sim.n.toLocaleString() + " draws" : " · Vegas implied");
+  const weatherAdj = simmed ? (state.sim && state.sim.weather_adj) : (state.modelSplits && state.modelSplits.gameId === game.id && state.modelSplits.weather_adj);
+  let wxAdj = null;
+  if (weatherAdj) {
+    wxAdj = document.createElement("div");
+    wxAdj.className = "meta weather-adj";
+    wxAdj.textContent = weatherAdj;
+  }
   let houseMeta = null;
   if (game.house_label) {
     houseMeta = document.createElement("div");
@@ -3608,6 +3629,7 @@ function renderMatch(app) {
     row.append(btn);
   });
   head.append(split, tug, meta);
+  if (wxAdj) head.append(wxAdj);
   const refInfo = (game.engine && game.engine.ref) || game.ref;
   if (refInfo) {
     const refEl = document.createElement("div");
@@ -3904,7 +3926,7 @@ function ensureInspect(game) {
   };
   let split = fallback;
   try {
-    const spec = applyOuts(JSON.parse(JSON.stringify(game.engine)));
+    const spec = attachEngineWeather(applyOuts(JSON.parse(JSON.stringify(game.engine))), game);
     if (typeof KongSim !== "undefined" && typeof KongSim.inspectMatchup === "function") {
       split = KongSim.inspectMatchup(spec) || fallback;
     }
@@ -5757,7 +5779,7 @@ function scenarioParlayPanel(game) {
 }
 
 function runSim(game, n) {
-  const spec = applyOuts(JSON.parse(JSON.stringify(game.engine)));
+  const spec = attachEngineWeather(applyOuts(JSON.parse(JSON.stringify(game.engine))), game);
   const modelSplit = ensureInspect(game);
   const sc = ensureScenario(game);
   const payload = scenarioPayload(game, sc, modelSplit);

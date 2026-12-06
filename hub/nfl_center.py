@@ -81,8 +81,9 @@ def refresh(conn, data_dir, *, seasons: tuple[int, ...] = SEASONS) -> dict:
     from hub.nfl_tracking import refresh as refresh_tracking
     tracking = refresh_tracking(conn, data_dir, seasons=seasons)
     try:
+        from hub.nfl_sim import current_week
         from hub.sources.sportsbooks import refresh as refresh_books
-        books = refresh_books(conn, data_dir)
+        books = refresh_books(conn, data_dir, season=2026, week=current_week(conn, 2026))
     except Exception as exc:
         books = {"error": type(exc).__name__ + ": " + str(exc)}
     return {

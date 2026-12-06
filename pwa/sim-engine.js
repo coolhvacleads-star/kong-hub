@@ -2005,7 +2005,7 @@
       const calYds = +player._cal_yds || 0;
       const fromCal = calRec > 0.05 && calYds > 0 ? clamp(calYds / calRec, band[0], band[1]) : null;
       const model = clamp(guardNum(player._ypr, 11), band[0], band[1]);
-      return fromCal == null ? model : clamp(0.5 * fromCal + 0.5 * model, band[0], band[1]);
+      return fromCal == null ? model : clamp(0.8 * model + 0.2 * fromCal, band[0], band[1]);
     });
     let sy = 1;
     let yprs = basis.slice();

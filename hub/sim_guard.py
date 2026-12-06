@@ -134,6 +134,8 @@ def _fit_receivers(pool: list[dict], qb: dict, att: float, comp: float, pyd: flo
         comp = got
         qb["_cal_comp"] = comp
 
+    # Yards per catch start from each player's own rate. The calibrated yards were stretched by the
+    # target rescale upstream, so they only nudge it.
     basis = []
     for player, rec in zip(pool, recs):
         lo, hi = _inner(YPR_BAND, player.get("pos"), YPR_MARGIN)
@@ -141,7 +143,7 @@ def _fit_receivers(pool: list[dict], qb: dict, att: float, comp: float, pyd: flo
         cal_yds = _num(player.get("_cal_yds"))
         from_cal = _clamp(cal_yds / cal_rec, lo, hi) if cal_rec > 0.05 and cal_yds > 0 else None
         model = _clamp(_num(player.get("_ypr"), 11.0), lo, hi)
-        basis.append(model if from_cal is None else _clamp(0.5 * from_cal + 0.5 * model, lo, hi))
+        basis.append(model if from_cal is None else _clamp(0.8 * model + 0.2 * from_cal, lo, hi))
     sy = 1.0
     yprs = list(basis)
     for _ in range(8):

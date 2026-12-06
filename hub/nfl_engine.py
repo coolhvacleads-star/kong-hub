@@ -837,17 +837,18 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
     total_plays = pass_plays + rush_target
     from hub.nfl_sim import blend_market_role, anchor_targets
     blend_market_role(
-        live, pass_plays=pass_plays, rush_target=rush_target, qb=qb,
+        players, pass_plays=pass_plays, rush_target=rush_target, qb=qb,
         sack=0.07 if drop else 0.055, team_rush_ypg=side.get("team_rush_ypg"), run_gap=run_gap,
     )
     qb_rate = None if qb is None else qb.get("untargeted_rate")
     throwaway = anchor_targets(players, pass_plays, qb_rate)
     from hub.role_cap import apply_env_means, apply_high_usage_cap, apply_script_means, clamp_depth_carries
-    apply_high_usage_cap(live)
+    apply_high_usage_cap(players)
     for player in live:
         player["_base_tgt"] = float(player.get("_weight") or 0.0)
-    from hub.nfl_sim import pull_receiving_yards
+    from hub.nfl_sim import fill_target_budget, pull_receiving_yards
     pull_receiving_yards(live)
+    fill_target_budget(players, pass_plays, qb_rate)
     _set_market_means(live, qb)
     apply_env_means(live, qb, env)
     apply_script_means(live, qb, favored)

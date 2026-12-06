@@ -1032,6 +1032,15 @@ def restore_depth_chart(players: list[dict]) -> None:
                 starter[key], other[key] = other[key], starter[key]
 
 
+def _num(value, default: float = 0.0) -> float:
+    try:
+        if value is None or value == "":
+            return default
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def _recent_rate(player: dict) -> float:
     if player.get("rush_recent") is not None:
         return max(0.0, float(player["rush_recent"]))
@@ -1058,9 +1067,10 @@ def _return_ramp(player: dict) -> float:
 def assign_rb_carries(players: list[dict], rush_target: float, team_rush_ypg: float | None = None, run_gap: float = 0.0) -> None:
     """Each back's yards are his own carries times yards per carry, blended with his line.
 
-    Counts are not scaled up to a full team rush script. A vacated back's carries
-    stay vacant. The sum of rush yards cannot exceed the team's 2026 average,
-    adjusted a little for the line edge.
+    After that baseline, leftover team rush attempts (rush_target minus QB rushes)
+    are given to the remaining backs, mostly the active lead, so a starter being
+    out does not shrink the team to 10 carries. The sum of rush yards still cannot
+    exceed the team's 2026 average, adjusted a little for the line edge.
     """
     backs = [player for player in players if player.get("pos") == "RB" and player.get("status") != "out"]
     backs.sort(key=lambda player: (_depth(player), -_recent_rate(player)))
@@ -1134,6 +1144,124 @@ def assign_rb_carries(players: list[dict], rush_target: float, team_rush_ypg: fl
         # Keep the shrunk prior YPC. Never rebake from yards that had other multipliers.
         if not player.get("_ypc"):
             player["_ypc"] = max(3.55, min(5.05, yards / carries))
+    fill_rush_target(backs, players, rush_target)
+
+
+def _qb_rush_estimate(players: list[dict]) -> float:
+    n = 0.0
+    for player in players or []:
+        if player.get("pos") != "QB" or player.get("status") == "out":
+            continue
+        if player.get("_qbStarter") is False:
+            continue
+        if player.get("_qbStarter") or player.get("qb_rush_pg") is not None:
+            n = max(n, _num(player.get("qb_rush_pg")))
+    return n
+
+
+def fill_rush_target(backs: list[dict], players: list[dict], rush_target: float) -> None:
+    """Give vacated / missing backfield volume to the remaining active backs."""
+    if not backs or not rush_target:
+        return
+    need = max(0.0, float(rush_target) - _qb_rush_estimate(players))
+    total = sum(_num(p.get("_gadget")) for p in backs)
+    deficit = need - total
+    if deficit <= 0.75:
+        return
+    from hub.role_cap import vacated_kind
+    team = total + _qb_rush_estimate(players)
+    if not vacated_kind(players, "carries") and team >= 20 and deficit < 6:
+        return
+
+    def cap_for(index: int) -> float:
+        if index == 0:
+            return 22.0
+        if index == 1:
+            return 12.0
+        return 6.0
+
+    left = deficit
+    lead_add = min(left * 0.8, max(0.0, cap_for(0) - _num(backs[0].get("_gadget"))))
+    backs[0]["_gadget"] = _num(backs[0].get("_gadget")) + lead_add
+    left -= lead_add
+    for _pass in range(2):
+        if left <= 0.05:
+            break
+        for i, player in enumerate(backs):
+            if left <= 0.05:
+                break
+            room = max(0.0, cap_for(i) - _num(player.get("_gadget")))
+            if room <= 0:
+                continue
+            take = min(room, left if _pass or i == 0 else left / max(1, len(backs) - i))
+            player["_gadget"] = _num(player.get("_gadget")) + take
+            left -= take
+
+
+def fill_target_budget(players: list[dict], pass_plays: float, untargeted_rate) -> None:
+    """Repair a collapsed target pool after a skill-player injury. Do not top every offense up."""
+    if not pass_plays:
+        return
+    from hub.role_cap import vacated_kind, skill_outs
+
+    modest = any(
+        _num(p.get("role_targets")) >= 2 or _num(p.get("tgt_pg")) >= 2 or _num(p.get("target")) >= 0.08
+        for p in skill_outs(players)
+    )
+    if not vacated_kind(players, "targets") and not modest:
+        return
+    skill = [
+        p for p in (players or [])
+        if p.get("pos") in {"RB", "WR", "TE"} and p.get("status") != "out"
+    ]
+    if not skill:
+        return
+    allocated = sum(_num(p.get("_weight")) for p in skill)
+    rate = 0.109 if untargeted_rate is None else max(0.0, min(0.4, float(untargeted_rate)))
+    budget = float(pass_plays) * (1.0 - rate)
+    if not vacated_kind(players, "targets") and allocated >= 14:
+        return
+    if allocated >= 14 and allocated >= 0.50 * float(pass_plays):
+        return
+    vacated_vol = 0.0
+    for player in skill_outs(players):
+        from_share = _num(player.get("target")) * float(pass_plays)
+        vacated_vol += max(_num(player.get("tgt_pg")), from_share, 0.0)
+    want = min(budget * 0.80, max(16.0, allocated + vacated_vol))
+    if allocated >= want - 0.4:
+        return
+    left = want - allocated
+    roomy = sorted(skill, key=lambda p: -_num(p.get("_weight")))
+
+    def cap_for(player: dict) -> float:
+        if player.get("pos") == "RB":
+            return 5.0
+        if player.get("pos") == "TE":
+            return 10.0
+        return 12.0
+
+    for _pass in range(2):
+        if left <= 0.05:
+            break
+        eligible = []
+        for player in roomy:
+            cur = _num(player.get("_weight"))
+            if _pass == 0 and cur < 0.2:
+                continue
+            if cur < cap_for(player):
+                eligible.append(player)
+        if not eligible:
+            continue
+        base = sum(max(_num(p.get("_weight")), 0.4) for p in eligible)
+        for player in eligible:
+            if left <= 0.05:
+                break
+            share = left * max(_num(player.get("_weight")), 0.4) / base
+            take = min(share, cap_for(player) - _num(player.get("_weight")))
+            if take <= 0:
+                continue
+            player["_weight"] = _num(player.get("_weight")) + take
+            left -= take
 
 
 def blend_market_role(players: list[dict], *, pass_plays: float, rush_target: float, qb: dict | None, sack: float = 0.055, team_rush_ypg: float | None = None, run_gap: float = 0.0) -> None:

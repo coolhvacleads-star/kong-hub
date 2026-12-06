@@ -4,6 +4,10 @@ A 'high' flag used to be display-only. When a back or receiver is over 160% of h
 last 2–3 active games (weighted toward the latest, and pulled toward the snap-share
 trend), carries and targets are capped to that role. Excess stays on the team.
 New-club games only: a mid-season arrival is judged on the new team, not the old one.
+
+Exception: if a teammate at that role is out, the last-3 "role" is a backup workload.
+Do not cap the replacements back to that backup rate — vacated carries and targets
+would vanish and the team total would collapse.
 """
 
 from __future__ import annotations
@@ -214,13 +218,43 @@ def _weights_for(mates: list[dict], kind: str) -> list[float]:
     return out
 
 
+def skill_outs(players: list[dict]) -> list[dict]:
+    return [
+        p for p in (players or [])
+        if p.get("status") == "out" and p.get("pos") in {"RB", "WR", "TE"}
+    ]
+
+
+def vacated_kind(players: list[dict], kind: str) -> bool:
+    for player in skill_outs(players):
+        if kind == "carries":
+            if player.get("pos") != "RB":
+                continue
+            if _num(player.get("role_carries")) >= 4 or _num(player.get("rush_recent")) >= 5 or _num(player.get("carry")) >= 0.12:
+                return True
+        elif _num(player.get("role_targets")) >= 4 or _num(player.get("tgt_pg")) >= 4 or _num(player.get("target")) >= 0.12:
+            return True
+    return False
+
+
 def apply_high_usage_cap(players: list[dict]) -> list[dict]:
-    """Cap flagged players' _gadget (carries) and _weight (targets). Preserve team totals."""
-    live = [p for p in players if p.get("status") != "out"]
+    """Cap flagged players' _gadget (carries) and _weight (targets). Preserve team totals.
+
+    Pass the full side list, including out players, so injury replacements are not
+    capped at their backup-role last-3 usage.
+    """
+    all_players = players or []
+    live = [p for p in all_players if p.get("status") != "out"]
+    skip_car = vacated_kind(all_players, "carries")
+    skip_tgt = vacated_kind(all_players, "targets")
     changes = []
 
     def cap_group(group: list[dict], field: str, role_key: str, kind: str, ypc_key: str | None) -> None:
         if not group:
+            return
+        if kind == "carries" and skip_car:
+            return
+        if kind == "targets" and skip_tgt:
             return
         before = {id(p): _num(p.get(field)) for p in group}
         cuts = []

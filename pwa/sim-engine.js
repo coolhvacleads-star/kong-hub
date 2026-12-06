@@ -284,10 +284,33 @@
     return Math.max(0.05, 0.4 * Math.max(snap, 0) * 20 + 0.6 * Math.max(touch, 0));
   }
 
+  function skillOuts(players) {
+    return (players || []).filter(function (player) {
+      return player.status === "out" && (player.pos === "RB" || player.pos === "WR" || player.pos === "TE");
+    });
+  }
+
+  function vacatedKind(players, kind) {
+    return skillOuts(players).some(function (player) {
+      if (kind === "carries") {
+        if (player.pos !== "RB") return false;
+        return (+player.role_carries || 0) >= 4 || (+player.rush_recent || 0) >= 5 || (+player.carry || 0) >= 0.12;
+      }
+      return (+player.role_targets || 0) >= 4 || (+player.tgt_pg || 0) >= 4 || (+player.target || 0) >= 0.12;
+    });
+  }
+
   function applyHighUsageCap(players) {
-    const live = (players || []).filter(function (p) { return p.status !== "out"; });
+    const all = players || [];
+    const live = all.filter(function (p) { return p.status !== "out"; });
+    const skipCar = vacatedKind(all, "carries");
+    const skipTgt = vacatedKind(all, "targets");
     function capGroup(group, field, roleKey, kind) {
       if (!group.length) return;
+      // Last-3 "role" is the backup workload. When a teammate at that role is out,
+      // do not slice the replacement back down and let the vacated carries vanish.
+      if (kind === "carries" && skipCar) return;
+      if (kind === "targets" && skipTgt) return;
       const before = new Map();
       group.forEach(function (p) { before.set(p, +p[field] || 0); });
       const cuts = [];
@@ -786,11 +809,12 @@
     const rushTarget = clamp(25 + favored * 0.28, 24, 29);
     const passPlays = clamp(teamPlays * baseRate, 30, 37);
     const totalPlays = passPlays + rushTarget;
-    blendMarketRole(live, passPlays, rushTarget, activeQb, drop ? 0.07 : 0.055, side.team_rush_ypg, runGap);
+    blendMarketRole(players, passPlays, rushTarget, activeQb, drop ? 0.07 : 0.055, side.team_rush_ypg, runGap);
     const throwaway = anchorTargets(players, passPlays, activeQb && activeQb.untargeted_rate);
-    applyHighUsageCap(live);
+    applyHighUsageCap(players);
     live.forEach(function (player) { player._base_tgt = +player._weight || 0; });
     pullReceivingYards(live);
+    fillTargetBudget(players, passPlays, activeQb && activeQb.untargeted_rate);
     setMarketMeans(live, activeQb);
     applyEnvMeans(live, activeQb, env);
     applyScriptMeans(live, activeQb, favored);
@@ -1055,6 +1079,99 @@
       player._gadget = Math.min(plan[1], 22);
       if (!player._ypc) player._ypc = Math.max(3.55, Math.min(5.05, plan[2] / plan[1]));
     });
+    fillRushTarget(backs, players, rushTarget);
+  }
+
+  function qbRushEstimate(players) {
+    let n = 0;
+    (players || []).forEach(function (player) {
+      if (player.pos !== "QB" || player.status === "out") return;
+      if (player._qbStarter === false) return;
+      if (player._qbStarter || player.qb_rush_pg != null) n = Math.max(n, +player.qb_rush_pg || 0);
+    });
+    return n;
+  }
+
+  function fillRushTarget(backs, players, rushTarget) {
+    if (!backs || !backs.length || !(+rushTarget > 0)) return;
+    const need = Math.max(0, +rushTarget - qbRushEstimate(players));
+    const total = backs.reduce(function (sum, player) { return sum + (+player._gadget || 0); }, 0);
+    const deficit = need - total;
+    if (deficit <= 0.75) return;
+    const team = total + qbRushEstimate(players);
+    // Always repair a collapsed backfield. Otherwise only refill when a real
+    // RB role was vacated (including backs who never made the skill list's share).
+    if (!vacatedKind(players, "carries") && team >= 20 && deficit < 6) return;
+    function capFor(index) {
+      if (index === 0) return 22;
+      if (index === 1) return 12;
+      return 6;
+    }
+    let left = deficit;
+    const leadAdd = Math.min(left * 0.8, Math.max(0, capFor(0) - (+backs[0]._gadget || 0)));
+    backs[0]._gadget = (+backs[0]._gadget || 0) + leadAdd;
+    left -= leadAdd;
+    for (let pass = 0; pass < 2 && left > 0.05; pass++) {
+      for (let i = 0; i < backs.length && left > 0.05; i++) {
+        const room = Math.max(0, capFor(i) - (+backs[i]._gadget || 0));
+        if (room <= 0) continue;
+        const take = Math.min(room, pass === 0 && i > 0 ? left / Math.max(1, backs.length - i) : left);
+        backs[i]._gadget = (+backs[i]._gadget || 0) + take;
+        left -= take;
+      }
+    }
+  }
+
+  function fillTargetBudget(players, passPlays, untargetedRate) {
+    // Only repair a collapsed target pool after an injury. Do not top every
+    // offense up to ~90% of dropbacks — book/role yards already set a realistic
+    // team total around 16-22 targets for most clubs.
+    if (!(+passPlays > 0)) return;
+    const modestVacancy = skillOuts(players).some(function (player) {
+      return (+player.role_targets || 0) >= 2 || (+player.tgt_pg || 0) >= 2 || (+player.target || 0) >= 0.08;
+    });
+    if (!vacatedKind(players, "targets") && !modestVacancy) return;
+    const skill = (players || []).filter(function (player) {
+      return (player.pos === "RB" || player.pos === "WR" || player.pos === "TE") && player.status !== "out";
+    });
+    if (!skill.length) return;
+    const allocated = skill.reduce(function (sum, player) { return sum + (+player._weight || 0); }, 0);
+    const rate = untargetedRate == null ? 0.109 : clamp(+untargetedRate, 0, 0.4);
+    const budget = +passPlays * (1 - rate);
+    // Modest vacancies only repair a clearly collapsed pool (TB Gainwell, etc.).
+    if (!vacatedKind(players, "targets") && allocated >= 14) return;
+    if (allocated >= 14 && allocated >= 0.50 * +passPlays) return;
+    let vacatedVol = 0;
+    skillOuts(players).forEach(function (player) {
+      const fromShare = (+player.target || 0) * +passPlays;
+      vacatedVol += Math.max(+player.tgt_pg || 0, fromShare, 0);
+    });
+    const want = Math.min(budget * 0.80, Math.max(16, allocated + vacatedVol));
+    if (allocated >= want - 0.4) return;
+    let left = want - allocated;
+    const roomy = skill.slice().sort(function (a, b) { return (+b._weight || 0) - (+a._weight || 0); });
+    function capFor(player) {
+      if (player.pos === "RB") return 5;
+      if (player.pos === "TE") return 10;
+      return 12;
+    }
+    for (let pass = 0; pass < 2 && left > 0.05; pass++) {
+      const eligible = roomy.filter(function (player) {
+        const cur = +player._weight || 0;
+        if (pass === 0 && cur < 0.2) return false;
+        return cur < capFor(player);
+      });
+      if (!eligible.length) continue;
+      const base = eligible.reduce(function (sum, player) { return sum + Math.max(+player._weight || 0, 0.4); }, 0);
+      eligible.forEach(function (player) {
+        if (left <= 0.05) return;
+        const share = left * Math.max(+player._weight || 0, 0.4) / base;
+        const take = Math.min(share, capFor(player) - (+player._weight || 0));
+        if (take <= 0) return;
+        player._weight = (+player._weight || 0) + take;
+        left -= take;
+      });
+    }
   }
 
   function pullReceivingYards(players) {

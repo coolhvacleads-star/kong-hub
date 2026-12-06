@@ -427,14 +427,14 @@
   }
 
   function applyEnvMeans(players, qb, env) {
+    // Efficiency only (YPA, catch rate, deep-ball, passing TDs). Attempt
+    // and carry volume is applied later in applyWeatherVolume so the lost
+    // dropbacks can actually move onto the ground game.
     const boost = +(env && env.pass_boost) || 1;
     const compPen = +(env && env.comp_pen) || 0;
-    const runNudge = +(env && env.run_nudge) || 0;
-    const deep = 1 - Math.min(0.08, Math.max(0, (1 - boost) * 0.5 + compPen * 0.4));
-    const attM = 1 - Math.min(0.06, Math.max(0, runNudge));
-    const recM = 1 - Math.min(0.05, Math.max(0, compPen * 0.6));
+    const deep = 1 - Math.min(0.10, Math.max(0, (1 - boost) * 0.5 + compPen * 0.4));
+    const recM = 1 - Math.min(0.06, Math.max(0, compPen * 0.6));
     if (qb) {
-      if (qb._cal_att != null) qb._cal_att = Math.max(24, Math.min(42, +qb._cal_att * attM));
       if (qb._cal_comp != null) qb._cal_comp = +qb._cal_comp * recM;
       if (qb._cal_pyd != null) qb._cal_pyd = +qb._cal_pyd * boost * deep;
       if (qb._cal_ptd != null) qb._cal_ptd = +qb._cal_ptd * boost;
@@ -442,54 +442,220 @@
     }
     (players || []).forEach(function (player) {
       const adot = player.adot == null ? 10 : +player.adot;
-      const extra = 1 - Math.min(0.08, Math.max(0, (adot - 8) / 20) * Math.max(0, 1 - deep) * 2);
+      const extra = 1 - Math.min(0.10, Math.max(0, (adot - 8) / 20) * Math.max(0, 1 - deep) * 2);
       if (player._cal_yds != null) player._cal_yds = +player._cal_yds * boost * extra;
       if (player._cal_rec != null) player._cal_rec = +player._cal_rec * recM;
-      if (player._gadget && player.pos === "RB") player._gadget = +player._gadget * (1 + Math.min(0.06, Math.max(0, runNudge)));
     });
   }
 
-  function environment(spec) {
-    const roof = String(spec.roof || "");
-    const indoor = /indoor|dome|canopy|closed|retractable/i.test(roof);
-    let wind = indoor ? 0 : +(spec.wind_game != null ? spec.wind_game : spec.wind) || 0;
-    const gust = indoor ? 0 : +spec.gust || 0;
-    const precip = indoor ? 0 : +spec.precip || 0;
-    const precipIn = indoor ? 0 : +spec.precip_in || 0;
-    if (!indoor && gust > wind) wind = Math.max(wind, 0.55 * wind + 0.45 * Math.min(gust, wind + 22));
-    const altitude = indoor ? 0 : +spec.altitude || 0;
-    let boost = indoor ? 1.025 : 1;
+  function wxNum() {
+    for (let i = 0; i < arguments.length; i++) {
+      const n = +arguments[i];
+      if (arguments[i] != null && isFinite(n)) return n;
+    }
+    return 0;
+  }
+
+  function wxObject(spec) {
+    const raw = spec && spec.weather;
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) return raw;
+    return {};
+  }
+
+  function hoursSlice(hours, startFrac, endFrac) {
+    if (!hours || !hours.length) return null;
+    const start = Math.floor(startFrac * hours.length);
+    const end = Math.max(start + 1, Math.ceil(endFrac * hours.length));
+    const slice = hours.slice(start, end);
+    if (!slice.length) return null;
+    function avg(key) {
+      return slice.reduce(function (sum, row) { return sum + (+row[key] || 0); }, 0) / slice.length;
+    }
+    function mx(key) {
+      return slice.reduce(function (sum, row) { return Math.max(sum, +row[key] || 0); }, 0);
+    }
+    return {
+      wind: avg("wind_mph"),
+      gust: mx("gust_mph"),
+      precip: avg("precip_probability") || avg("precip"),
+      precipIn: avg("precip_in"),
+    };
+  }
+
+  function readWeatherHalf(spec, which) {
+    const wx = wxObject(spec);
+    const hours = wx.hours || spec.hours || [];
+    const early = hoursSlice(hours, 0, 0.5);
+    const late = hoursSlice(hours, 0.5, 1);
+    let wind = wxNum(spec.wind_mph, wx.wind_mph, spec.wind_game, wx.wind_game_mph, spec.wind);
+    let gust = wxNum(spec.gust_mph, wx.gust_mph, spec.gust);
+    // Prefer the first-hour gust when the card says G28 but the game max is 33.
+    if (early && early.gust > 0 && !(spec.gust_mph != null || wx.gust_mph != null && which === "h2")) {
+      if (which === "h1") gust = early.gust || gust;
+    }
+    if (which === "h1" && early && early.gust > 0) gust = early.gust;
+    let precip = wxNum(spec.precip, wx.precip_probability, wx.precip);
+    let precipIn = wxNum(spec.precip_in, wx.precip_in);
+    const wet = !!(spec.wet || wx.wet);
+    if (which === "h2") {
+      wind = wxNum(spec.wind_late_mph, wx.wind_late_mph, wind);
+      gust = wxNum(spec.gust_late_mph, wx.gust_late_mph, gust);
+      if (late) {
+        if (late.precipIn || late.precip) {
+          precipIn = late.precipIn;
+          if (late.precip) precip = late.precip;
+        }
+      }
+    } else if (which === "h1" && early && early.precipIn > precipIn && precipIn <= 0) {
+      precipIn = early.precipIn;
+      if (early.precip) precip = early.precip;
+    }
+    return { wind: wind, gust: gust, precip: precip, precipIn: precipIn, wet: wet };
+  }
+
+  function weatherFactors(half, altitude, snow) {
+    const sus = Math.max(0, +half.wind || 0);
+    const gust = Math.max(0, +half.gust || 0);
+    const eff = gust > sus ? sus + 0.40 * Math.min(gust - sus, 20) : sus;
+    let prob = +half.precip || 0;
+    if (prob > 1) prob = prob / 100;
+    prob = Math.max(0, Math.min(1, prob));
+    const precipIn = Math.max(0, +half.precipIn || 0);
+    const wet = !!half.wet || precipIn >= 0.02 || prob >= 0.50;
+
+    let windCut = 0;
+    if (eff >= 12) {
+      windCut = Math.min(0.10, 0.005 * (eff - 12) + (eff >= 15 ? 0.02 : 0));
+    }
+    let rainCut = 0;
+    if (precipIn >= 0.015 || wet || prob >= 0.40) {
+      const intensity = Math.min(1, precipIn / 0.18);
+      rainCut = (0.02 + 0.06 * intensity) * Math.max(prob, wet && precipIn >= 0.05 ? 0.70 : prob);
+    }
+    if (snow) rainCut += 0.04;
+    rainCut = Math.min(0.12, rainCut);
+
+    let passCut = 1 - (1 - windCut) * (1 - rainCut);
+    passCut = Math.min(0.16, Math.max(0, passCut));
+
+    // Split the pass-yard cut between fewer attempts and shorter YPA so the
+    // product lands in the 8–15% range for 17 G28 + heavy rain.
+    const attM = 1 - Math.min(0.12, 0.55 * passCut + (eff >= 18 || gust >= 25 ? 0.025 : 0) + (rainCut >= 0.05 ? 0.015 : 0));
+    const ypaM = 1 - Math.min(0.08, 0.40 * passCut);
+    let boost = ypaM;
     if (altitude >= 3000) boost *= 1 + Math.min(0.03, 0.01 * (altitude - 3000) / 1000);
-    let compPen = 0;
-    let fgPen = 0;
-    let runNudge = 0;
-    if (wind >= 15) {
-      boost *= Math.max(0.9, 1 - 0.004 * (wind - 15));
-      compPen += Math.min(0.06, 0.004 * (wind - 15));
-      fgPen += Math.min(0.18, 0.012 * (wind - 15));
-      runNudge += Math.min(0.06, 0.003 * (wind - 15));
+
+    const compPen = Math.min(0.05, Math.max(0, 0.003 * Math.max(0, eff - 12) + 0.03 * rainCut / 0.08));
+    const fgPen = Math.min(0.28,
+      (eff >= 12 ? 0.01 * (eff - 12) : 0) + (gust >= 22 ? 0.04 : 0) + (gust >= 30 ? 0.03 : 0) + rainCut * 0.6
+    );
+    const runNudge = Math.max(0, 1 - attM);
+    const paceM = 1 - Math.min(0.025, passCut * 0.15);
+    const passYdsM = attM * boost;
+    const fumbleMult = wet || precipIn >= 0.02 || prob >= 0.50 ? 1.25 : 1;
+    return {
+      wind: +eff.toFixed(2),
+      gust: gust,
+      pass_boost: +boost.toFixed(4),
+      att_m: +attM.toFixed(4),
+      pace_m: +paceM.toFixed(4),
+      pass_yds_m: +passYdsM.toFixed(4),
+      comp_pen: +compPen.toFixed(4),
+      fg_pen: +fgPen.toFixed(4),
+      run_nudge: +runNudge.toFixed(4),
+      fumble_mult: fumbleMult,
+      pass_cut: +passCut.toFixed(4),
+    };
+  }
+
+  function mixWeatherHalves(a, b) {
+    const keys = ["wind", "gust", "pass_boost", "att_m", "pace_m", "pass_yds_m", "comp_pen", "fg_pen", "run_nudge", "fumble_mult", "pass_cut"];
+    const out = {};
+    keys.forEach(function (key) {
+      out[key] = ((+a[key] || 0) + (+b[key] || 0)) / 2;
+    });
+    return out;
+  }
+
+  function formatWeatherAdj(env, rushAdd) {
+    if (!env || env.indoor || !env.applied) return "";
+    const cut = Math.round((1 - (env.pass_yds_m || env.pass_boost || 1)) * 100);
+    const rush = +rushAdd || 0;
+    if (cut < 2 && Math.abs(rush) < 0.4) return "";
+    const rushTxt = (rush >= 0 ? "+" : "") + (Math.round(rush * 10) / 10);
+    return "Weather adj: pass −" + cut + "%, rush " + rushTxt + " carries";
+  }
+
+  function teamRushVolume(players, qb) {
+    let rush = 0;
+    (players || []).forEach(function (player) {
+      if (player.status === "out") return;
+      if (player.pos === "RB") rush += +player._gadget || 0;
+      else if (player.pos === "QB" && (player._qbStarter || (qb && player === qb))) rush += +player._gadget || 0;
+    });
+    return rush;
+  }
+
+  function applyWeatherVolume(players, qb, env) {
+    if (!env || env.indoor) return 0;
+    const attM = env.att_m != null ? +env.att_m : 1;
+    const paceM = env.pace_m != null ? +env.pace_m : 1;
+    if (Math.abs(1 - attM) < 0.004 && Math.abs(1 - paceM) < 0.002) return 0;
+    const attBefore = qb && qb._cal_att != null ? +qb._cal_att : 0;
+    const rushBefore = teamRushVolume(players, qb);
+    if (qb) {
+      if (qb._cal_att != null) qb._cal_att = Math.max(18, Math.min(42, +qb._cal_att * attM));
+      if (qb._cal_comp != null) qb._cal_comp = +qb._cal_comp * attM;
+      if (qb._cal_pyd != null) qb._cal_pyd = +qb._cal_pyd * attM;
+      if (qb._cal_ptd != null) qb._cal_ptd = +qb._cal_ptd * attM;
     }
-    if (gust >= 22) {
-      fgPen += 0.04;
-      compPen += 0.01;
+    const attAfter = qb && qb._cal_att != null ? +qb._cal_att : attBefore * attM;
+    const totalAfter = (attBefore + rushBefore) * paceM;
+    const rushAfter = Math.max(0, totalAfter - attAfter);
+    const rushAdd = rushAfter - rushBefore;
+    const backs = (players || []).filter(function (player) {
+      return player.pos === "RB" && player.status !== "out";
+    });
+    const rbBefore = backs.reduce(function (sum, player) { return sum + (+player._gadget || 0); }, 0);
+    if (backs.length && Math.abs(rushAdd) >= 0.05) {
+      const basis = rbBefore > 0.2 ? rbBefore : backs.length;
+      backs.forEach(function (player) {
+        const share = rbBefore > 0.2 ? (+player._gadget || 0) / basis : 1 / backs.length;
+        player._gadget = Math.max(0, (+player._gadget || 0) + rushAdd * share);
+      });
+      const qbRush = rushBefore - rbBefore;
+      const rbNow = backs.reduce(function (sum, player) { return sum + (+player._gadget || 0); }, 0);
+      if (rbNow + qbRush > 34 && rbNow > 0) {
+        const scale = Math.max(0.05, (34 - qbRush) / rbNow);
+        backs.forEach(function (player) { player._gadget = +player._gadget * scale; });
+      }
     }
-    if (precip >= 40 || precipIn >= 0.05) {
-      boost *= 0.97;
-      compPen += 0.015;
+    return rushAfter - rushBefore > -0.01 ? teamRushVolume(players, qb) - rushBefore : rushAdd;
+  }
+
+  function environment(spec) {
+    const roof = String((spec && spec.roof) || "");
+    const indoor = /indoor|dome|canopy|closed|retractable/i.test(roof);
+    const wx = wxObject(spec);
+    const altitude = indoor ? 0 : wxNum(spec && spec.altitude, wx.altitude);
+    const snow = !indoor && !!(spec && (spec.snow || wx.snow || /snow/i.test(String(spec.wx || wx.precip_type || spec.precip_type || ""))));
+    if (indoor) {
+      let boost = 1.025;
+      if (altitude >= 3000) boost *= 1 + Math.min(0.03, 0.01 * (altitude - 3000) / 1000);
+      return {
+        indoor: true, wind: 0, gust: 0, pass_boost: boost, att_m: 1, pace_m: 1, pass_yds_m: boost,
+        comp_pen: 0, fg_pen: 0, run_nudge: 0, fumble_mult: 1, applied: false, weather_adj: "", h1: null, h2: null,
+      };
     }
-    if (precipIn >= 0.10) {
-      boost *= 0.98;
-      compPen += 0.01;
-      runNudge += 0.01;
-    }
-    let fumbleMult = 1;
-    if (!indoor && (spec.wet || precipIn >= 0.02 || precip >= 50)) {
-      boost *= 0.96;
-      compPen += 0.02;
-      runNudge += 0.03;
-      fumbleMult = 1.25;
-    }
-    return { indoor: indoor, wind: wind, pass_boost: boost, comp_pen: compPen, fg_pen: fgPen, run_nudge: runNudge, fumble_mult: fumbleMult };
+    const h1 = weatherFactors(readWeatherHalf(spec, "h1"), altitude, snow);
+    const h2 = weatherFactors(readWeatherHalf(spec, "h2"), altitude, snow);
+    const mixed = mixWeatherHalves(h1, h2);
+    mixed.indoor = false;
+    mixed.h1 = h1;
+    mixed.h2 = h2;
+    mixed.applied = mixed.pass_yds_m < 0.985 || mixed.att_m < 0.99;
+    mixed.weather_adj = "";
+    return mixed;
   }
 
   function copyPlayer(player) {
@@ -800,6 +966,7 @@
     }
     const sackAdj = qbCoverage(activeQb, opp, league, side);
     let sack = (drop ? 0.07 : 0.055) + clamp(-passGap * 0.0015, -0.012, 0.012) + sackAdj;
+    ensureLiveUsage(live);
     const catchers = live.filter(function (player) { return player.pos !== "QB" && player._weight > 0; });
     liftAlpha(catchers);
     shapeCarries(live);
@@ -822,6 +989,7 @@
     applyQbRush(players);
     if (activeQb && activeQb._scr_add && activeQb._qbStarter) activeQb._gadget = Math.max(0, (+activeQb._gadget || 0) + clamp(activeQb._scr_add * passPlays, -0.8, 0.8));
     clampTeamCarries(live, rushTarget);
+    const weatherRush = applyWeatherVolume(live, activeQb, env);
     anchorTeamTargets(players, live, side, activeQb, passPlays, throwaway);
     setTouchdowns(live, implied);
     const aimed = live.filter(function (player) { return player.pos !== "QB" && player._weight > 0; });
@@ -834,13 +1002,15 @@
     } catch (err) {
       unitImp = { lines: [] };
     }
+    const wxVol = sideVolume({ players: live, qb: activeQb });
     return {
       players: live,
       qb: activeQb,
       catchers: aimed,
       rushers: live.filter(function (player) { return player.pos === "RB" && player._carry > 0; }),
-      pass_rate: passPlays / totalPlays,
-      plays: totalPlays / 11,
+      pass_rate: wxVol.plays > 0 ? wxVol.att / wxVol.plays : passPlays / totalPlays,
+      plays: (wxVol.plays > 0 ? wxVol.plays : totalPlays) / 11,
+      weather_rush_add: weatherRush,
       sack: clamp(sack, 0.035, 0.085),
       throwaway: throwaway,
       p_td: pTd,
@@ -1131,6 +1301,17 @@
     return 0;
   }
 
+  function ensureUsageKeys(player) {
+    if (!player) return;
+    if (player._carry == null) player._carry = 0;
+    if (player._weight == null) player._weight = 0;
+    if (player._gadget == null) player._gadget = 0;
+  }
+
+  function ensureLiveUsage(players) {
+    (players || []).forEach(ensureUsageKeys);
+  }
+
   function adoptRosterCatchers(side, live) {
     const players = (side && side.players) || [];
     const have = {};
@@ -1188,6 +1369,7 @@
     // throwaways, about 0.93–0.95 of attempts). Book receiving yards must
     // not shrink the pool below that.
     adoptRosterCatchers(side, live);
+    ensureLiveUsage(live);
     const skill = (live || []).filter(function (player) {
       return (player.pos === "RB" || player.pos === "WR" || player.pos === "TE") && player.status !== "out";
     });
@@ -2879,13 +3061,20 @@
 
   function envFromToggles(spec, toggles) {
     const wind0 = +(spec.wind_game != null ? spec.wind_game : spec.wind) || 0;
+    const forcedWind = toggles.wind15 ? Math.max(wind0, 18) : Math.min(wind0, 10);
     const fake = Object.assign({}, spec, {
       precip: toggles.rain || toggles.snow ? 80 : 0,
       precip_in: toggles.rain || toggles.snow ? 0.12 : 0,
       wet: !!(toggles.rain || toggles.snow),
-      wind: toggles.wind15 ? Math.max(wind0, 18) : Math.min(wind0, 10),
-      wind_game: toggles.wind15 ? Math.max(wind0, 18) : Math.min(wind0, 10),
+      wind: forcedWind,
+      wind_game: forcedWind,
+      wind_mph: forcedWind,
+      wind_late_mph: forcedWind,
       gust: toggles.wind15 ? Math.max(+spec.gust || 0, 24) : 0,
+      gust_mph: toggles.wind15 ? Math.max(+spec.gust || 0, 24) : 0,
+      gust_late_mph: toggles.wind15 ? Math.max(+spec.gust || 0, 24) : 0,
+      weather: null,
+      hours: null,
     });
     const env = environment(fake);
     if (toggles.snow && !env.indoor) {
@@ -2901,13 +3090,12 @@
   function applyEnvRatio(side, oldEnv, newEnv) {
     const boost = (+newEnv.pass_boost || 1) / Math.max(0.5, +oldEnv.pass_boost || 1);
     const compShift = (+newEnv.comp_pen || 0) - (+oldEnv.comp_pen || 0);
-    const runShift = (+newEnv.run_nudge || 0) - (+oldEnv.run_nudge || 0);
-    const recM = 1 - Math.min(0.05, Math.max(-0.05, compShift * 0.6));
-    const attM = 1 - Math.min(0.06, Math.max(-0.06, runShift));
-    const deep = 1 - Math.min(0.08, Math.max(0, (1 - boost) * 0.5 + Math.max(0, compShift) * 0.4));
+    const recM = 1 - Math.min(0.06, Math.max(-0.06, compShift * 0.6));
+    const attM = (+newEnv.att_m || 1) / Math.max(0.5, +oldEnv.att_m || 1);
+    const paceM = (+newEnv.pace_m || 1) / Math.max(0.5, +oldEnv.pace_m || 1);
+    const deep = 1 - Math.min(0.10, Math.max(0, (1 - boost) * 0.5 + Math.max(0, compShift) * 0.4));
     const qb = side.qb;
     if (qb) {
-      if (qb._cal_att != null) qb._cal_att = Math.max(18, Math.min(48, +qb._cal_att * attM));
       if (qb._cal_comp != null) qb._cal_comp = +qb._cal_comp * recM;
       if (qb._cal_pyd != null) qb._cal_pyd = +qb._cal_pyd * boost * deep;
       if (qb._cal_ptd != null) qb._cal_ptd = +qb._cal_ptd * boost;
@@ -2916,11 +3104,16 @@
     }
     (side.players || []).forEach(function (player) {
       const adot = player.adot == null ? 10 : +player.adot;
-      const extra = 1 - Math.min(0.08, Math.max(0, (adot - 8) / 20) * Math.max(0, 1 - deep) * 2);
+      const extra = 1 - Math.min(0.10, Math.max(0, (adot - 8) / 20) * Math.max(0, 1 - deep) * 2);
       if (player._cal_yds != null) player._cal_yds = +player._cal_yds * boost * extra;
       if (player._cal_rec != null) player._cal_rec = +player._cal_rec * recM;
-      if (player._gadget && player.pos === "RB") player._gadget = +player._gadget * (1 + Math.min(0.06, Math.max(-0.06, runShift)));
     });
+    const ratioEnv = { indoor: !!(newEnv && newEnv.indoor), att_m: attM, pace_m: paceM, pass_boost: boost };
+    const rushAdd = applyWeatherVolume(side.players || [], qb, ratioEnv);
+    side.weather_rush_add = (side.weather_rush_add || 0) + rushAdd;
+    const vol = sideVolume(side);
+    if (vol.plays) side.pass_rate = vol.att / vol.plays;
+    if (vol.plays) side.plays = vol.plays / 11;
     side.p_fg = clamp(0.18 * (1 - (+newEnv.fg_pen || 0)), 0.08, 0.24);
     clampDepthCarries(side.players || []);
   }
@@ -3446,6 +3639,13 @@
       env.fg_pen = next.fg_pen;
       env.fumble_mult = next.fumble_mult;
       env.wind = next.wind;
+      env.att_m = next.att_m;
+      env.pace_m = next.pace_m;
+      env.pass_yds_m = next.pass_yds_m;
+      env.applied = next.applied;
+      env.h1 = next.h1;
+      env.h2 = next.h2;
+      env.indoor = next.indoor;
       used = true;
     }
     let playsMult = 1;
@@ -3545,7 +3745,9 @@
         injury_impact: side.injury_impact || null,
       };
     }
-    return { away: pack(away), home: pack(home), weather: modelWeatherFlags(spec, env), indoor: !!env.indoor };
+    const rushAvg = ((away.weather_rush_add || 0) + (home.weather_rush_add || 0)) / 2;
+    env.weather_adj = formatWeatherAdj(env, rushAvg);
+    return { away: pack(away), home: pack(home), weather: modelWeatherFlags(spec, env), indoor: !!env.indoor, weather_adj: env.weather_adj };
   }
 
 
@@ -3623,7 +3825,11 @@
         let script = clamp(-margin, -14, 14) * 0.006;
         if (drive >= 11) script += clamp(-margin, -14, 14) * 0.005;
         script = clamp(script, -0.10, 0.12);
-        let rate = off.pass_rate + script - env.run_nudge;
+        const envNow = (drive >= 11 && env.h2) ? env.h2 : (env.h1 || env);
+        let rate = off.pass_rate + script;
+        if (envNow && env && envNow.run_nudge != null && env.run_nudge != null) {
+          rate -= (+envNow.run_nudge - +env.run_nudge);
+        }
         if (drive >= 16 && margin > 8) rate -= 0.04;
         rate = clamp(rate, 0.42, 0.72);
         const plays = Math.max(4, negbin(rng, off.plays));
@@ -3655,7 +3861,8 @@
               qb.box.comp[t] += 1;
               target.box.rec[t] += 1;
               const rel = clamp((target._ypr || 11) / 11, target.pos === "RB" ? 0.25 : 0.88, 1.18);
-              let yards = lognorm(rng, Math.max(4, qb._ypa_abs / Math.max(qb._comp, 0.55) * rel * 1.07));
+              const ypaScale = (envNow && env && envNow.pass_boost && env.pass_boost) ? (+envNow.pass_boost / +env.pass_boost) : 1;
+              let yards = lognorm(rng, Math.max(4, qb._ypa_abs * ypaScale / Math.max(qb._comp, 0.55) * rel * 1.07));
             yards = Math.min(yards, Math.max(0, recGameCap(target) - target.box.cyd[t]));
               qb.box.pyd[t] += yards;
               target.box.cyd[t] += yards;
@@ -3792,6 +3999,8 @@
       if (wSum) homeWins = homeWins / wSum;
       else homeWins = wins / trials;
     } else homeWins = wins / trials;
+    const rushAvg = ((away.weather_rush_add || 0) + (home.weather_rush_add || 0)) / 2;
+    env.weather_adj = formatWeatherAdj(env, rushAvg);
     const packed = {
       n: trials,
       ms: Math.round(elapsed),
@@ -3801,6 +4010,7 @@
       total: meanW(Array.from(score[0]).map(function (value, index) { return value + score[1][index]; }), weights),
       ess: Math.round(ess),
       scenario: scenario || null,
+      weather_adj: env.weather_adj,
     };
     if (spec.parlayMarkets && spec.parlayMarkets.length) {
       packed.parlay = buildParlayBoard(sides, trials, weights, spec.parlayMarkets);

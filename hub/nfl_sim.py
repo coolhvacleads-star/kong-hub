@@ -1205,6 +1205,24 @@ def _roster_tgt_rate(row: dict) -> float:
     return tgts / games if games > 0 and tgts > 0 else 0.0
 
 
+
+def ensure_usage_keys(player: dict | None) -> None:
+    """Every live player must have carry and target-share keys. Missing is 0."""
+    if not player:
+        return
+    if player.get("_carry") is None:
+        player["_carry"] = 0.0
+    if player.get("_weight") is None:
+        player["_weight"] = 0.0
+    if player.get("_gadget") is None:
+        player["_gadget"] = 0.0
+
+
+def ensure_live_usage(players: list[dict] | None) -> None:
+    for player in players or []:
+        ensure_usage_keys(player)
+
+
 def adopt_roster_catchers(side: dict | None, live: list[dict]) -> None:
     if not side:
         return
@@ -1235,10 +1253,14 @@ def adopt_roster_catchers(side: dict | None, live: list[dict]) -> None:
             "tgt_pg": rate or None,
             "catch": 0.62,
             "_ypr": 10.0,
+            "_ypc": 4.3,
             "_open": 1.0,
             "_weight": 0.0,
+            "_carry": 0.0,
+            "_gadget": 0.0,
             "from_roster": True,
         }
+        ensure_usage_keys(player)
         players.append(player)
         live.append(player)
         have.add(key)
@@ -1271,6 +1293,7 @@ def target_attempt_budget(qb: dict | None, pass_plays: float, throwaway) -> floa
 def anchor_team_targets(players: list[dict], live: list[dict], side: dict | None, qb: dict | None, pass_plays: float, throwaway) -> None:
     """Set team targets to ~0.93–0.95 of the QB's projected attempts and split by share."""
     adopt_roster_catchers(side, live)
+    ensure_live_usage(live)
     skill = [
         p for p in (live or [])
         if p.get("pos") in {"RB", "WR", "TE"} and p.get("status") != "out"

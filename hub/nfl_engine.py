@@ -57,7 +57,10 @@ def simulate_matchup(spec: dict, n: int = 10000, seed: int = 1, legs: list[dict]
             if drive >= 11:
                 script += _clamp(-margin, -14.0, 14.0) * 0.005
             script = _clamp(script, -0.10, 0.12)
-            rate = off["pass_rate"] + script - env["run_nudge"]
+            env_now = env["h2"] if drive >= 11 and env.get("h2") else (env.get("h1") or env)
+            rate = off["pass_rate"] + script
+            if env_now is not None and env.get("run_nudge") is not None and env_now.get("run_nudge") is not None:
+                rate -= float(env_now["run_nudge"]) - float(env["run_nudge"])
             if drive >= 16 and margin > 8:
                 rate -= 0.04
             rate = _clamp(rate, 0.42, 0.72)
@@ -94,7 +97,12 @@ def simulate_matchup(spec: dict, n: int = 10000, seed: int = 1, legs: list[dict]
                         target["box"]["rec"][t] += 1.0
                         floor = 0.25 if target.get("pos") == "RB" else 0.88
                         rel = _clamp(float(target.get("_ypr") or 11.0) / 11.0, floor, 1.18)
-                        yards = _lognorm(rng, max(4.0, qb["_ypa_abs"] / max(qb["_comp"], 0.55) * rel * 1.07))
+                        ypa_scale = (
+                            float(env_now.get("pass_boost") or 1.0) / float(env.get("pass_boost") or 1.0)
+                            if env_now and env.get("pass_boost")
+                            else 1.0
+                        )
+                        yards = _lognorm(rng, max(4.0, qb["_ypa_abs"] * ypa_scale / max(qb["_comp"], 0.55) * rel * 1.07))
                         yards = min(yards, max(0.0, _rec_game_cap(target) - target["box"]["cyd"][t]))
                         qb["box"]["pyd"][t] += yards
                         target["box"]["cyd"][t] += yards
@@ -150,12 +158,15 @@ def simulate_matchup(spec: dict, n: int = 10000, seed: int = 1, legs: list[dict]
             qb = side.get("qb")
             if qb is not None:
                 team_pass[index][:] = qb["box"]["pyd"]
+    rush_avg = (float(away.get("weather_rush_add") or 0.0) + float(home.get("weather_rush_add") or 0.0)) / 2.0
+    env["weather_adj"] = format_weather_adj(env, rush_avg)
     packed = {
         "n": trials,
         "away": _pack(away, score[0], team_pass[0], team_rush[0]),
         "home": _pack(home, score[1], team_pass[1], team_rush[1]),
         "homeWin": sum(1 for t in range(trials) if score[1][t] > score[0][t]) / trials,
         "total": _mean([score[0][t] + score[1][t] for t in range(trials)]),
+        "weather_adj": env.get("weather_adj") or "",
     }
     if legs:
         away["team"] = (spec.get("away") or {}).get("team")
@@ -168,53 +179,172 @@ def simulate_matchup(spec: dict, n: int = 10000, seed: int = 1, legs: list[dict]
     return packed
 
 
-def environment(spec: dict) -> dict:
-    roof = str(spec.get("roof") or "")
-    indoor = any(token in roof.lower() for token in ("indoor", "dome", "canopy", "closed", "retractable"))
-    wind = 0.0 if indoor else float(spec.get("wind_game") or spec.get("wind") or 0.0)
-    gust = 0.0 if indoor else float(spec.get("gust") or 0.0)
-    precip = 0.0 if indoor else float(spec.get("precip") or 0.0)
-    precip_in = 0.0 if indoor else float(spec.get("precip_in") or 0.0)
-    if not indoor and gust > wind:
-        wind = max(wind, 0.55 * wind + 0.45 * min(gust, wind + 22.0))
-    altitude = 0.0 if indoor else float(spec.get("altitude") or 0.0)
-    boost = 1.025 if indoor else 1.0
+def _wx_num(*values) -> float:
+    for value in values:
+        if value is None or value is False:
+            continue
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            continue
+    return 0.0
+
+
+def _wx_object(spec: dict) -> dict:
+    raw = (spec or {}).get("weather")
+    return raw if isinstance(raw, dict) else {}
+
+
+def _hours_slice(hours, start_frac: float, end_frac: float) -> dict | None:
+    if not hours:
+        return None
+    start = int(start_frac * len(hours))
+    end = max(start + 1, int(__import__("math").ceil(end_frac * len(hours))))
+    slice_ = hours[start:end]
+    if not slice_:
+        return None
+
+    def avg(key: str) -> float:
+        return sum(float(row.get(key) or 0.0) for row in slice_) / len(slice_)
+
+    def mx(key: str) -> float:
+        return max(float(row.get(key) or 0.0) for row in slice_)
+
+    return {
+        "wind": avg("wind_mph"),
+        "gust": mx("gust_mph"),
+        "precip": avg("precip_probability") or avg("precip"),
+        "precipIn": avg("precip_in"),
+    }
+
+
+def _read_weather_half(spec: dict, which: str) -> dict:
+    wx = _wx_object(spec)
+    hours = wx.get("hours") or spec.get("hours") or []
+    early = _hours_slice(hours, 0.0, 0.5)
+    late = _hours_slice(hours, 0.5, 1.0)
+    wind = _wx_num(spec.get("wind_mph"), wx.get("wind_mph"), spec.get("wind_game"), wx.get("wind_game_mph"), spec.get("wind"))
+    gust = _wx_num(spec.get("gust_mph"), wx.get("gust_mph"), spec.get("gust"))
+    if which == "h1" and early and early.get("gust"):
+        gust = early["gust"]
+    precip = _wx_num(spec.get("precip"), wx.get("precip_probability"), wx.get("precip"))
+    precip_in = _wx_num(spec.get("precip_in"), wx.get("precip_in"))
+    wet = bool(spec.get("wet") or wx.get("wet"))
+    if which == "h2":
+        wind = _wx_num(spec.get("wind_late_mph"), wx.get("wind_late_mph"), wind)
+        gust = _wx_num(spec.get("gust_late_mph"), wx.get("gust_late_mph"), gust)
+        if late and (late.get("precipIn") or late.get("precip")):
+            precip_in = late["precipIn"]
+            if late.get("precip"):
+                precip = late["precip"]
+    return {"wind": wind, "gust": gust, "precip": precip, "precipIn": precip_in, "wet": wet}
+
+
+def _weather_factors(half: dict, altitude: float, snow: bool) -> dict:
+    sus = max(0.0, float(half.get("wind") or 0.0))
+    gust = max(0.0, float(half.get("gust") or 0.0))
+    eff = sus + 0.40 * min(gust - sus, 20.0) if gust > sus else sus
+    prob = float(half.get("precip") or 0.0)
+    if prob > 1:
+        prob = prob / 100.0
+    prob = max(0.0, min(1.0, prob))
+    precip_in = max(0.0, float(half.get("precipIn") or 0.0))
+    wet = bool(half.get("wet") or precip_in >= 0.02 or prob >= 0.50)
+
+    wind_cut = 0.0
+    if eff >= 12:
+        wind_cut = min(0.10, 0.005 * (eff - 12) + (0.02 if eff >= 15 else 0.0))
+    rain_cut = 0.0
+    if precip_in >= 0.015 or wet or prob >= 0.40:
+        intensity = min(1.0, precip_in / 0.18)
+        rain_cut = (0.02 + 0.06 * intensity) * max(prob, 0.70 if wet and precip_in >= 0.05 else prob)
+    if snow:
+        rain_cut += 0.04
+    rain_cut = min(0.12, rain_cut)
+    pass_cut = min(0.16, max(0.0, 1.0 - (1.0 - wind_cut) * (1.0 - rain_cut)))
+    att_m = 1.0 - min(0.12, 0.55 * pass_cut + (0.025 if (eff >= 18 or gust >= 25) else 0.0) + (0.015 if rain_cut >= 0.05 else 0.0))
+    ypa_m = 1.0 - min(0.08, 0.40 * pass_cut)
+    boost = ypa_m
     if altitude >= 3000:
         boost *= 1.0 + min(0.03, 0.01 * (altitude - 3000) / 1000.0)
-    comp_pen = 0.0
-    fg_pen = 0.0
-    run_nudge = 0.0
-    if wind >= 15:
-        boost *= max(0.90, 1.0 - 0.004 * (wind - 15))
-        comp_pen += min(0.06, 0.004 * (wind - 15))
-        fg_pen += min(0.18, 0.012 * (wind - 15))
-        run_nudge += min(0.06, 0.003 * (wind - 15))
-    if gust >= 22:
-        fg_pen += 0.04
-        comp_pen += 0.01
-    if precip >= 40 or precip_in >= 0.05:
-        boost *= 0.97
-        comp_pen += 0.015
-    if precip_in >= 0.10:
-        boost *= 0.98
-        comp_pen += 0.01
-        run_nudge += 0.01
-    fumble_mult = 1.0
-    if not indoor and (spec.get("wet") or precip_in >= 0.02 or precip >= 50):
-        # Rain on the field: shorter passing, more runs, more fumbles (wet-ball rate ~+25%).
-        boost *= 0.96
-        comp_pen += 0.02
-        run_nudge += 0.03
-        fumble_mult = 1.25
+    comp_pen = min(0.05, max(0.0, 0.003 * max(0.0, eff - 12) + 0.03 * rain_cut / 0.08))
+    fg_pen = min(0.28, ((0.01 * (eff - 12)) if eff >= 12 else 0.0) + (0.04 if gust >= 22 else 0.0) + (0.03 if gust >= 30 else 0.0) + rain_cut * 0.6)
+    run_nudge = max(0.0, 1.0 - att_m)
+    pace_m = 1.0 - min(0.025, pass_cut * 0.15)
+    fumble_mult = 1.25 if (wet or precip_in >= 0.02 or prob >= 0.50) else 1.0
     return {
+        "wind": round(eff, 2),
+        "gust": gust,
+        "pass_boost": round(boost, 4),
+        "att_m": round(att_m, 4),
+        "pace_m": round(pace_m, 4),
+        "pass_yds_m": round(att_m * boost, 4),
+        "comp_pen": round(comp_pen, 4),
+        "fg_pen": round(fg_pen, 4),
+        "run_nudge": round(run_nudge, 4),
         "fumble_mult": fumble_mult,
-        "indoor": indoor,
-        "wind": wind,
-        "pass_boost": boost,
-        "comp_pen": comp_pen,
-        "fg_pen": fg_pen,
-        "run_nudge": run_nudge,
+        "pass_cut": round(pass_cut, 4),
     }
+
+
+def _mix_weather_halves(first: dict, second: dict) -> dict:
+    keys = ("wind", "gust", "pass_boost", "att_m", "pace_m", "pass_yds_m", "comp_pen", "fg_pen", "run_nudge", "fumble_mult", "pass_cut")
+    return {key: (float(first.get(key) or 0.0) + float(second.get(key) or 0.0)) / 2.0 for key in keys}
+
+
+def format_weather_adj(env: dict, rush_add: float) -> str:
+    if not env or env.get("indoor") or not env.get("applied"):
+        return ""
+    cut = round((1.0 - float(env.get("pass_yds_m") or env.get("pass_boost") or 1.0)) * 100)
+    rush = float(rush_add or 0.0)
+    if cut < 2 and abs(rush) < 0.4:
+        return ""
+    rush_txt = f"+{round(rush, 1)}" if rush >= 0 else str(round(rush, 1))
+    return f"Weather adj: pass −{cut}%, rush {rush_txt} carries"
+
+
+def environment(spec: dict) -> dict:
+    roof = str((spec or {}).get("roof") or "")
+    indoor = any(token in roof.lower() for token in ("indoor", "dome", "canopy", "closed", "retractable"))
+    wx = _wx_object(spec)
+    altitude = 0.0 if indoor else _wx_num((spec or {}).get("altitude"), wx.get("altitude"))
+    snow = (not indoor) and bool(
+        (spec or {}).get("snow")
+        or wx.get("snow")
+        or ("snow" in str((spec or {}).get("wx") or wx.get("precip_type") or (spec or {}).get("precip_type") or "").lower())
+    )
+    if indoor:
+        boost = 1.025
+        if altitude >= 3000:
+            boost *= 1.0 + min(0.03, 0.01 * (altitude - 3000) / 1000.0)
+        return {
+            "indoor": True,
+            "wind": 0.0,
+            "gust": 0.0,
+            "pass_boost": boost,
+            "att_m": 1.0,
+            "pace_m": 1.0,
+            "pass_yds_m": boost,
+            "comp_pen": 0.0,
+            "fg_pen": 0.0,
+            "run_nudge": 0.0,
+            "fumble_mult": 1.0,
+            "applied": False,
+            "weather_adj": "",
+            "h1": None,
+            "h2": None,
+        }
+    h1 = _weather_factors(_read_weather_half(spec, "h1"), altitude, snow)
+    h2 = _weather_factors(_read_weather_half(spec, "h2"), altitude, snow)
+    mixed = _mix_weather_halves(h1, h2)
+    mixed.update({
+        "indoor": False,
+        "h1": h1,
+        "h2": h2,
+        "applied": mixed["pass_yds_m"] < 0.985 or mixed["att_m"] < 0.99,
+        "weather_adj": "",
+    })
+    return mixed
 
 
 def _is_out(player: dict) -> bool:
@@ -806,7 +936,8 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
         if weight < 0.02:
             weight = 0.0
         player["_weight"] = weight * _clamp(hist, 0.94, 1.06) * _recency_mult(player, "tgt")
-    from hub.nfl_sim import restore_depth_chart
+    from hub.nfl_sim import ensure_live_usage, restore_depth_chart
+    ensure_live_usage(live)
     restore_depth_chart(live)
     for player in live:
         if player["pos"] == "QB":
@@ -824,6 +955,7 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
         qb["_ypa_abs"] = _clamp(qb["_ypa_abs"] * _clamp(1.0 + pass_gap * 0.003, 0.97, 1.03), 5.4, cap + 0.25)
     sack_adj = _qb_coverage(qb, opp, league, side)
     sack = (0.07 if drop else 0.055) + _clamp(-pass_gap * 0.0015, -0.012, 0.012) + sack_adj
+    ensure_live_usage(live)
     catchers = [player for player in live if player["pos"] != "QB" and player["_weight"] > 0]
     _lift_alpha(catchers)
     _shape_carries(live)
@@ -842,7 +974,7 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
     )
     qb_rate = None if qb is None else qb.get("untargeted_rate")
     throwaway = anchor_targets(players, pass_plays, qb_rate)
-    from hub.role_cap import apply_env_means, apply_high_usage_cap, apply_script_means, clamp_depth_carries
+    from hub.role_cap import apply_env_means, apply_high_usage_cap, apply_script_means, apply_weather_volume, clamp_depth_carries
     apply_high_usage_cap(players)
     for player in live:
         player["_base_tgt"] = float(player.get("_weight") or 0.0)
@@ -858,8 +990,10 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
     if qb is not None and qb.get("_scr_add") and qb.get("_qbStarter"):
         qb["_gadget"] = max(0.0, float(qb.get("_gadget") or 0.0) + _clamp(float(qb["_scr_add"]) * pass_plays, -0.8, 0.8))
     clamp_team_carries(live, rush_target)
+    weather_rush = apply_weather_volume(live, qb, env)
     anchor_team_targets(players, live, side, qb, pass_plays, throwaway)
     _set_touchdowns(live, implied)
+    ensure_live_usage(live)
     catchers = [player for player in live if player["pos"] != "QB" and player["_weight"] > 0]
     rushers = [player for player in live if player["_carry"] > 0]
     inj = injury_impact(side, opp)
@@ -871,13 +1005,17 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
         sack = apply_unit_impact(live, qb, unit, sack, league=league)
     except Exception:
         unit = {"lines": []}
+    wx_att = float((qb or {}).get("_cal_att") or 0.0)
+    wx_car = sum(float(p.get("_gadget") or 0.0) for p in live if p.get("pos") == "RB" and str(p.get("status") or "") != "out")
+    wx_plays = wx_att + wx_car
     return {
         "players": live,
         "qb": qb,
         "catchers": catchers,
         "rushers": rushers,
-        "pass_rate": pass_plays / total_plays,
-        "plays": total_plays / 11.0,
+        "pass_rate": (wx_att / wx_plays) if wx_plays > 0 else pass_plays / total_plays,
+        "plays": (wx_plays if wx_plays > 0 else total_plays) / 11.0,
+        "weather_rush_add": weather_rush,
         "sack": _clamp(sack, 0.035, 0.085),
         "throwaway": throwaway,
         "p_td": p_td,

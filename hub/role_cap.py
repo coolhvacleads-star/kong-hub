@@ -412,16 +412,16 @@ def apply_script_trial(players: list[dict], qb: dict | None, trial: int, margin,
 
 
 def apply_env_means(players: list[dict], qb: dict | None, env: dict) -> dict:
-    """Move calibrated passing and rushing means for rain and wind. All factors are already capped in environment()."""
+    """Apply weather efficiency (YPA, catch rate, deep ball, passing TDs).
+
+    Attempt and carry volume is handled later by apply_weather_volume so lost
+    dropbacks actually move onto the ground game.
+    """
     boost = float(env.get("pass_boost") or 1.0)
     comp_pen = float(env.get("comp_pen") or 0.0)
-    run_nudge = float(env.get("run_nudge") or 0.0)
-    deep = 1.0 - min(0.08, max(0.0, (1.0 - boost) * 0.5 + comp_pen * 0.4))
-    att_m = 1.0 - min(0.06, max(0.0, run_nudge))
-    rec_m = 1.0 - min(0.05, max(0.0, comp_pen * 0.6))
+    deep = 1.0 - min(0.10, max(0.0, (1.0 - boost) * 0.5 + comp_pen * 0.4))
+    rec_m = 1.0 - min(0.06, max(0.0, comp_pen * 0.6))
     if qb is not None:
-        if qb.get("_cal_att") is not None:
-            qb["_cal_att"] = max(24.0, min(42.0, float(qb["_cal_att"]) * att_m))
         if qb.get("_cal_comp") is not None:
             qb["_cal_comp"] = float(qb["_cal_comp"]) * rec_m
         if qb.get("_cal_pyd") is not None:
@@ -430,18 +430,66 @@ def apply_env_means(players: list[dict], qb: dict | None, env: dict) -> dict:
             qb["_cal_ptd"] = float(qb["_cal_ptd"]) * boost
         if qb.get("_ypa_abs") is not None:
             qb["_ypa_abs"] = float(qb["_ypa_abs"]) * boost * deep
-        if qb.get("_comp") is not None:
-            pass  # already reduced by comp_pen in prepare_side
     for player in players:
         adot = _num(player.get("adot"), 10.0)
-        extra = 1.0 - min(0.08, max(0.0, (adot - 8.0) / 20.0) * max(0.0, 1.0 - deep) * 2.0)
+        extra = 1.0 - min(0.10, max(0.0, (adot - 8.0) / 20.0) * max(0.0, 1.0 - deep) * 2.0)
         if player.get("_cal_yds") is not None:
             player["_cal_yds"] = float(player["_cal_yds"]) * boost * extra
         if player.get("_cal_rec") is not None:
             player["_cal_rec"] = float(player["_cal_rec"]) * rec_m
-        if player.get("_gadget") and player.get("pos") == "RB":
-            player["_gadget"] = float(player["_gadget"]) * (1.0 + min(0.06, max(0.0, run_nudge)))
-    return {"pass_boost": round(boost, 3), "deep": round(deep, 3), "comp_pen": round(comp_pen, 3), "run_nudge": round(run_nudge, 3), "att": round(att_m, 3), "rec": round(rec_m, 3)}
+    att_m = float(env.get("att_m") or 1.0)
+    return {"pass_boost": round(boost, 3), "deep": round(deep, 3), "comp_pen": round(comp_pen, 3), "run_nudge": round(float(env.get("run_nudge") or 0.0), 3), "att": round(att_m, 3), "rec": round(rec_m, 3)}
+
+
+def _team_rush_volume(players: list[dict], qb: dict | None) -> float:
+    rush = 0.0
+    for player in players or []:
+        if str(player.get("status") or "") == "out":
+            continue
+        if player.get("pos") == "RB":
+            rush += float(player.get("_gadget") or 0.0)
+        elif player.get("pos") == "QB" and (player.get("_qbStarter") or player is qb):
+            rush += float(player.get("_gadget") or 0.0)
+    return rush
+
+
+def apply_weather_volume(players: list[dict], qb: dict | None, env: dict) -> float:
+    """Cut pass attempts for wind/rain and shift the lost dropbacks to rushes."""
+    if not env or env.get("indoor"):
+        return 0.0
+    att_m = float(env["att_m"]) if env.get("att_m") is not None else 1.0
+    pace_m = float(env["pace_m"]) if env.get("pace_m") is not None else 1.0
+    if abs(1.0 - att_m) < 0.004 and abs(1.0 - pace_m) < 0.002:
+        return 0.0
+    att_before = float(qb["_cal_att"]) if qb is not None and qb.get("_cal_att") is not None else 0.0
+    rush_before = _team_rush_volume(players, qb)
+    if qb is not None:
+        if qb.get("_cal_att") is not None:
+            qb["_cal_att"] = max(18.0, min(42.0, float(qb["_cal_att"]) * att_m))
+        if qb.get("_cal_comp") is not None:
+            qb["_cal_comp"] = float(qb["_cal_comp"]) * att_m
+        if qb.get("_cal_pyd") is not None:
+            qb["_cal_pyd"] = float(qb["_cal_pyd"]) * att_m
+        if qb.get("_cal_ptd") is not None:
+            qb["_cal_ptd"] = float(qb["_cal_ptd"]) * att_m
+    att_after = float(qb["_cal_att"]) if qb is not None and qb.get("_cal_att") is not None else att_before * att_m
+    total_after = (att_before + rush_before) * pace_m
+    rush_after = max(0.0, total_after - att_after)
+    rush_add = rush_after - rush_before
+    backs = [p for p in (players or []) if p.get("pos") == "RB" and str(p.get("status") or "") != "out"]
+    rb_before = sum(float(p.get("_gadget") or 0.0) for p in backs)
+    if backs and abs(rush_add) >= 0.05:
+        basis = rb_before if rb_before > 0.2 else float(len(backs))
+        for player in backs:
+            share = (float(player.get("_gadget") or 0.0) / basis) if rb_before > 0.2 else 1.0 / len(backs)
+            player["_gadget"] = max(0.0, float(player.get("_gadget") or 0.0) + rush_add * share)
+        qb_rush = rush_before - rb_before
+        rb_now = sum(float(p.get("_gadget") or 0.0) for p in backs)
+        if rb_now + qb_rush > 34 and rb_now > 0:
+            scale = max(0.05, (34.0 - qb_rush) / rb_now)
+            for player in backs:
+                player["_gadget"] = float(player["_gadget"]) * scale
+    return _team_rush_volume(players, qb) - rush_before
 
 
 def attach_usage_actual(players: list[dict], weeks: dict, team: str, season: int, week: int) -> None:

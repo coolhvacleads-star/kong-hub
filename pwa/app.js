@@ -108,6 +108,7 @@ function paintTeam(node, abbr) {
   node.style.setProperty("--team", style.primary);
   node.style.setProperty("--team2", style.secondary);
 }
+const KONG_SHELL = "v87";
 const state = { tab: "board", data: null, meta: null, player: null, stat: "rush_yds", line: 59, odds: "", side: "over", gameId: null, matchPane: "sim", sim: null, simModel: null, modelSplits: null, scenario: null, scenarioActive: false, outs: {}, sort: { key: "name", dir: 1 }, filters: { q: "", game: "", team: "", pos: "", stat: "", min: 0, day: "sunday" }, refs: null, refsLoading: false, refName: "", teamStats: null };
 
 function fmtLine(n) {
@@ -2394,11 +2395,286 @@ function formatUpdatedCt(iso) {
   return "Updated " + t + " CT";
 }
 
+
+const NOTE_CATS = ["Sim/Model", "UI", "Data", "Picks/War Room", "Other"];
+const NOTES_DRAFT_KEY = "kong-notes-draft";
+const NOTES_SENT_KEY = "kong-notes-sent";
+const NOTES_ISSUE_NEW = "https://github.com/coolhvacleads-star/kong-hub/issues/new";
+
+function notesNowCt() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago",
+    weekday: "short", month: "short", day: "numeric", year: "numeric",
+    hour: "numeric", minute: "2-digit", hour12: true
+  }).formatToParts(new Date());
+  const get = (t) => (parts.find((p) => p.type === t) || {}).value || "";
+  return get("weekday") + " " + get("month") + " " + get("day") + ", " + get("year") + ", " + get("hour") + ":" + get("minute") + " " + get("dayPeriod") + " CT";
+}
+
+function loadNotesDraft() {
+  try { return JSON.parse(localStorage.getItem(NOTES_DRAFT_KEY) || "null") || { text: "", category: "" }; }
+  catch (err) { return { text: "", category: "" }; }
+}
+function saveNotesDraft(draft) {
+  localStorage.setItem(NOTES_DRAFT_KEY, JSON.stringify(draft));
+}
+function loadSentNotes() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(NOTES_SENT_KEY) || "[]");
+    return Array.isArray(rows) ? rows : [];
+  } catch (err) { return []; }
+}
+function saveSentNotes(rows) {
+  localStorage.setItem(NOTES_SENT_KEY, JSON.stringify(rows.slice(0, 80)));
+}
+
+function loadHubNotes(force) {
+  if (state.notes && !force) return Promise.resolve(state.notes);
+  if (state.notesLoading) return state.notesLoading;
+  state.notesLoading = fetch("data/notes.json", { cache: "no-store" })
+    .then((res) => res.ok ? res.json() : { notes: [] })
+    .then((data) => {
+      state.notes = data && Array.isArray(data.notes) ? data : { notes: [] };
+      state.notesLoading = null;
+      return state.notes;
+    })
+    .catch(() => {
+      state.notes = state.notes || { notes: [] };
+      state.notesLoading = null;
+      return state.notes;
+    });
+  return state.notesLoading;
+}
+
+function noteStatusClass(status) {
+  const s = String(status || "New").toLowerCase();
+  if (s.indexOf("waiting") >= 0) return "waiting";
+  if (s.indexOf("build") >= 0) return "building";
+  if (s.indexOf("won't") >= 0 || s.indexOf("wont") >= 0) return "wont";
+  if (s.indexOf("done") >= 0) return "done";
+  return "new";
+}
+
+function formatNoteBody(text, category) {
+  return "**Category:** " + (category || "Other") +
+    "\n**Sent:** " + notesNowCt() +
+    "\n**App:** kong-shell-" + KONG_SHELL +
+    "\n\n" + text +
+    "\n\n---\nSent from Kong Hub Notes";
+}
+
+function copyNoteText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text);
+  }
+  return new Promise((resolve, reject) => {
+    const node = document.createElement("textarea");
+    node.value = text;
+    node.setAttribute("readonly", "");
+    node.style.position = "fixed";
+    node.style.left = "-9999px";
+    document.body.appendChild(node);
+    node.select();
+    try {
+      if (!document.execCommand("copy")) throw new Error("copy failed");
+      resolve();
+    } catch (err) { reject(err); }
+    node.remove();
+  });
+}
+
+function sameNoteText(a, b) {
+  return String(a || "").replace(/\s+/g, " ").trim().toLowerCase() === String(b || "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function mergedNotesList() {
+  const saved = ((state.notes && state.notes.notes) || []).slice();
+  const sent = loadSentNotes();
+  const extra = sent.filter((row) => !saved.some((n) => sameNoteText(n.text, row.text) || (row.id && n.id === row.id)));
+  extra.forEach((row) => {
+    saved.push({
+      id: row.id,
+      date: row.date,
+      category: row.category || "",
+      text: row.text,
+      status: "Sent, waiting on Kong",
+      version_done: "",
+      kong_reply: ""
+    });
+  });
+  saved.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  return saved;
+}
+
+function renderNotes(app) {
+  const page = document.createElement("div");
+  page.className = "notes-page";
+  const lead = document.createElement("p");
+  lead.className = "lead meta";
+  lead.textContent = "Type a note or idea for the hub or the bot. Send it to Kong, and it stays in this log with its status.";
+  const composer = document.createElement("section");
+  composer.className = "notes-composer";
+  const heading = document.createElement("h2");
+  heading.textContent = "Send a note to Kong";
+  const draft = loadNotesDraft();
+  const box = document.createElement("textarea");
+  box.className = "notes-box";
+  box.rows = 8;
+  box.maxLength = 8000;
+  box.placeholder = "What's on your mind? A sim number, a layout tweak, a pick idea…";
+  box.value = draft.text || "";
+  box.setAttribute("aria-label", "Note to Kong");
+  const cats = document.createElement("div");
+  cats.className = "notes-cats";
+  let category = draft.category || "";
+  function paintCats() {
+    cats.querySelectorAll("button").forEach((btn) => btn.classList.toggle("on", btn.dataset.cat === category));
+  }
+  NOTE_CATS.forEach((label) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.dataset.cat = label;
+    btn.textContent = label;
+    btn.onclick = () => {
+      category = category === label ? "" : label;
+      saveNotesDraft({ text: box.value, category });
+      paintCats();
+    };
+    cats.append(btn);
+  });
+  paintCats();
+  let draftTimer = null;
+  box.addEventListener("input", () => {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => saveNotesDraft({ text: box.value, category }), 200);
+  });
+  const actions = document.createElement("div");
+  actions.className = "notes-actions";
+  const send = document.createElement("button");
+  send.type = "button";
+  send.className = "notes-send";
+  send.textContent = "Send to Kong";
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "notes-copy";
+  copy.textContent = "Copy note";
+  actions.append(send, copy);
+  const hint = document.createElement("p");
+  hint.className = "notes-hint meta";
+  hint.textContent = "If GitHub asks you to sign in, sign in once, or just paste the note to Kong in chat.";
+  const flash = document.createElement("p");
+  flash.className = "notes-flash";
+  flash.hidden = true;
+  function showFlash(msg, isErr) {
+    flash.hidden = false;
+    flash.classList.toggle("err", !!isErr);
+    flash.textContent = msg;
+  }
+  function prepared() {
+    const text = box.value.trim();
+    if (!text) return null;
+    const cat = category || "Other";
+    return { text, category: cat, title: text.replace(/\s+/g, " ").slice(0, 60), body: formatNoteBody(text, cat) };
+  }
+  function markSent(note) {
+    saveNotesDraft({ text: "", category });
+    box.value = "";
+    const rows = loadSentNotes();
+    rows.unshift({ id: "local-" + Date.now(), date: notesNowCt(), category: note.category, text: note.text });
+    saveSentNotes(rows);
+    paintLog();
+  }
+  send.onclick = () => {
+    const note = prepared();
+    if (!note) { showFlash("Type a note first.", true); return; }
+    const url = NOTES_ISSUE_NEW + "?title=" + encodeURIComponent(note.title) + "&body=" + encodeURIComponent(note.body) + "&labels=kong-note";
+    if (url.length > 7000) {
+      copyNoteText(note.body).then(() => {
+        markSent(note);
+        showFlash("That note was too long to open in GitHub. It is copied — paste it to Kong in chat.");
+      }).catch(() => showFlash("Could not open GitHub or copy. Select the text and copy it, then paste it to Kong in chat.", true));
+      return;
+    }
+    const opened = window.open(url, "_blank", "noopener");
+    markSent(note);
+    if (!opened) {
+      copyNoteText(note.body).then(() => showFlash("The new tab was blocked. The note is copied — paste it into GitHub, or send it to Kong in chat.")).catch(() => showFlash("Pop-up blocked. Use Copy note, then paste it to Kong in chat.", true));
+      return;
+    }
+    showFlash("GitHub opened in a new tab. If it asked you to sign in, sign in once, or use Copy note and paste it to Kong in chat.");
+  };
+  copy.onclick = () => {
+    const note = prepared();
+    if (!note) { showFlash("Type a note first.", true); return; }
+    copyNoteText(note.body).then(() => showFlash("Copied. Paste it into the GitHub form, or send it to Kong in chat.")).catch(() => showFlash("Copy failed. Select the text in the box and copy it yourself.", true));
+  };
+  composer.append(heading, box, cats, actions, hint, flash);
+
+  const logHead = document.createElement("h2");
+  logHead.textContent = "Saved Notes";
+  const log = document.createElement("div");
+  log.className = "notes-log";
+  function paintLog() {
+    log.textContent = "";
+    const rows = mergedNotesList();
+    if (!rows.length) {
+      const empty = document.createElement("p");
+      empty.className = "meta";
+      empty.textContent = "Nothing saved yet. The first note you send will show up here.";
+      log.append(empty);
+      return;
+    }
+    rows.forEach((row) => {
+      const item = document.createElement("article");
+      item.className = "notes-item";
+      const meta = document.createElement("div");
+      meta.className = "notes-meta";
+      const st = document.createElement("span");
+      st.className = "note-st " + noteStatusClass(row.status);
+      st.textContent = row.status || "New";
+      meta.append(st);
+      if (row.category) {
+        const cat = document.createElement("span");
+        cat.className = "meta";
+        cat.textContent = row.category;
+        meta.append(cat);
+      }
+      if (row.date) {
+        const when = document.createElement("span");
+        when.className = "meta";
+        when.textContent = row.date;
+        meta.append(when);
+      }
+      if (row.version_done) {
+        const ver = document.createElement("span");
+        ver.className = "meta";
+        ver.textContent = "Done in " + row.version_done;
+        meta.append(ver);
+      }
+      const body = document.createElement("p");
+      body.className = "notes-text";
+      body.textContent = row.text || "";
+      item.append(meta, body);
+      if (row.kong_reply) {
+        const reply = document.createElement("p");
+        reply.className = "notes-reply meta";
+        reply.textContent = "Kong: " + row.kong_reply;
+        item.append(reply);
+      }
+      log.append(item);
+    });
+  }
+  paintLog();
+  loadHubNotes().then(() => { if (state.tab === "notes") paintLog(); });
+  page.append(lead, composer, logHead, log);
+  app.append(page);
+}
+
 function render() {
   if (typeof closeAllTips === "function") closeAllTips();
   setTimeout(updateBackBtn, 0);
   const reviewWeek = state.review && state.review.week ? state.review.week : "";
-  const title = { stats: (state.statsFor && state.statsFor.name ? state.statsFor.name + " · Season stats" : "Season stats"), board: "Board", games: "Matchups", match: "Matchup", calc: "Calculator", bankroll: "Bankroll", slip: "Bet slip", review: reviewWeek ? ("Week " + reviewWeek + " Review") : "Review", streaks: "Alt streaks", warroom: "War Room", locker: lockerTitle(), refs: refsTitle(), player: state.player || "Player" };
+  const title = { stats: (state.statsFor && state.statsFor.name ? state.statsFor.name + " · Season stats" : "Season stats"), board: "Board", games: "Matchups", match: "Matchup", calc: "Calculator", bankroll: "Bankroll", slip: "Bet slip", review: reviewWeek ? ("Week " + reviewWeek + " Review") : "Review", streaks: "Alt streaks", warroom: "War Room", locker: lockerTitle(), refs: refsTitle(), notes: "Notes", player: state.player || "Player" };
   const live = document.getElementById("week-live");
   if (live && state.data) live.textContent = "WEEK " + state.data.week + " LIVE SIM";
   document.getElementById("title").textContent = title[state.tab] || "Board";
@@ -2417,8 +2693,14 @@ function render() {
   document.querySelectorAll("nav button").forEach(btn => btn.classList.toggle("on", btn.dataset.tab === navTab));
   const app = document.getElementById("app");
   app.innerHTML = "";
-  if (!state.data) {
+  if (!state.data && state.tab !== "notes") {
     app.textContent = "The week file did not load. Use Refresh when a new JSON is published.";
+    return;
+  }
+  if (state.tab === "notes") {
+    renderNotes(app);
+    scrubText(app);
+    syncStickyVars();
     return;
   }
   if (state.tab === "board" || state.tab === "games" || state.tab === "calc" || state.tab === "player") app.append(rosterPill());
@@ -2558,6 +2840,12 @@ function renderBoard(app) {
   locker.innerHTML = "<div><strong>Locker Room Chatter</strong><div class='meta'>32 teams. Tap a club for beat notes, pressers, and usage.</div></div><span>Open</span>";
   locker.onclick = () => navTo("locker");
   app.append(locker);
+  const notesHome = document.createElement("button");
+  notesHome.type = "button";
+  notesHome.className = "slip home-streak";
+  notesHome.innerHTML = "<div><strong>Notes</strong><div class='meta'>Send Kong a note or idea from this iPad. Everything stays saved in the hub.</div></div><span>Open</span>";
+  notesHome.onclick = () => navTo("notes");
+  app.append(notesHome);
   const f = state.filters;
   const sundayN = state.data.games.filter(game => game.day === "sunday" && !game.completed).length;
   const days = document.createElement("div");

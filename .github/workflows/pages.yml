@@ -58,7 +58,7 @@ jobs:
       - name: Keep committed source on top of the packed bundle
         run: |
           git checkout HEAD -- hub scripts pwa/app.js pwa/sw.js pwa/sim-engine.js pwa/bankroll-sim.js pwa/app.css pwa/index.html || true
-          git checkout HEAD -- pwa/data/model-v48.json || true
+          git checkout HEAD -- pwa/data/model-v48.json pwa/data/notes.json || true
       - name: Keep the newest Beat (X) compile from main
         run: |
           if git cat-file -e HEAD:data/beat-x.json 2>/dev/null; then
@@ -140,6 +140,8 @@ jobs:
         run: |
           mkdir -p pwa/data
           curl -sf https://coolhvacleads-star.github.io/kong-hub/data/warroom.json -o pwa/data/warroom.json.live && mv pwa/data/warroom.json.live pwa/data/warroom.json || echo "no live warroom.json"
+      - name: Keep saved Notes
+        run: python -c "from pathlib import Path; from hub.live_restore import carry_notes; print(carry_notes(Path('pwa/data')))"
       - name: Scan the public folder
         run: python scripts/scan_public_pwa.py pwa
       - name: Deploy gh-pages

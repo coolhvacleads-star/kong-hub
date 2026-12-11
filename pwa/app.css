@@ -2138,3 +2138,56 @@ nav { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .notes-box { min-height: 120px; }
   .notes-send, .notes-copy { flex: 1 1 100%; }
 }
+
+/* v88 Notes: team grid, player list, big iPad tap targets. */
+.notes-page { max-width: 860px; }
+.notes-search {
+  width: 100%; box-sizing: border-box; min-height: 54px; padding: 0 16px; border-radius: 14px;
+  border: 1px solid var(--line); background: rgba(7, 11, 20, 0.75); color: #F8FAFC; font: 18px "Plus Jakarta Sans", system-ui, sans-serif;
+}
+.notes-teams { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.notes-team {
+  position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 104px; padding: 10px 6px;
+  border-radius: 16px; border: 1px solid var(--line); color: #F8FAFC; font: inherit; cursor: pointer;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tc, #3B82F6) 38%, rgba(15, 23, 42, 0.9)), rgba(15, 23, 42, 0.85));
+}
+.notes-team .nt-abbr { font-weight: 800; font-size: 18px; }
+.notes-team .nt-name { font-size: 13px; opacity: 0.8; }
+.notes-logo { width: 40px; height: 40px; object-fit: contain; }
+.np-count {
+  position: absolute; top: 8px; right: 8px; min-width: 24px; height: 24px; padding: 0 6px; box-sizing: border-box; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center; background: rgba(125, 211, 252, 0.9); color: #06202A; font-weight: 800; font-size: 13px;
+}
+.notes-general, .notes-teamnote, .notes-back {
+  min-height: 56px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.07);
+  color: #E2E8F0; font: inherit; font-weight: 700; text-align: left; cursor: pointer;
+}
+.notes-back { min-height: 48px; justify-self: start; }
+.notes-teamnote { background: linear-gradient(180deg, rgba(6, 182, 212, 0.3), rgba(59, 130, 246, 0.18)); color: #fff; }
+.notes-teamhead { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; border-left: 6px solid var(--tc, #3B82F6); background: rgba(15, 23, 42, 0.55); }
+.notes-teamhead h2 { margin: 0; }
+.notes-roster, .notes-results { display: grid; gap: 8px; }
+.notes-player {
+  position: relative; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 52px 8px 12px; border-radius: 14px;
+  border: 1px solid var(--line); background: rgba(15, 23, 42, 0.55); color: #F8FAFC; font: inherit; text-align: left; cursor: pointer;
+}
+.notes-player .np-pos { flex: 0 0 38px; text-align: center; font-weight: 800; font-size: 14px; color: #7DD3FC; }
+.notes-player .np-name { font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
+.notes-player .np-team { margin-left: auto; opacity: 0.7; font-size: 13px; }
+.notes-player .np-count { top: 50%; transform: translateY(-50%); }
+.notes-who { margin: 8px 0 0; font-size: 15px; letter-spacing: 0.04em; text-transform: uppercase; color: #94A3B8; }
+.notes-addrow { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 10px; }
+.notes-addrow .notes-send { flex: none; }
+.notes-group { border: 1px solid var(--line); border-radius: 14px; background: rgba(15, 23, 42, 0.45); padding: 0 12px 10px; }
+.notes-group summary { min-height: 52px; display: flex; align-items: center; font-weight: 800; cursor: pointer; }
+.notes-group .notes-item { margin-top: 8px; }
+.note-tag { border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: 13px; text-transform: capitalize; background: rgba(148,163,184,.2); }
+.note-tag.trust { background: rgba(16,185,129,.2); color: #6EE7B7; }
+.note-tag.watch { background: rgba(250,204,21,.18); color: #FDE68A; }
+.note-tag.fade { background: rgba(244,63,94,.2); color: #FDA4AF; }
+@media (max-width: 599px) {
+  .notes-teams { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .notes-team { min-height: 92px; }
+  .notes-team .nt-name { display: none; }
+  .notes-addrow { grid-template-columns: 1fr; }
+}

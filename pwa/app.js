@@ -108,7 +108,7 @@ function paintTeam(node, abbr) {
   node.style.setProperty("--team", style.primary);
   node.style.setProperty("--team2", style.secondary);
 }
-const KONG_SHELL = "v87";
+const KONG_SHELL = "v88";
 const state = { tab: "board", data: null, meta: null, player: null, stat: "rush_yds", line: 59, odds: "", side: "over", gameId: null, matchPane: "sim", sim: null, simModel: null, modelSplits: null, scenario: null, scenarioActive: false, outs: {}, sort: { key: "name", dir: 1 }, filters: { q: "", game: "", team: "", pos: "", stat: "", min: 0, day: "sunday" }, refs: null, refsLoading: false, refName: "", teamStats: null };
 
 function fmtLine(n) {
@@ -2310,15 +2310,27 @@ function lockerItem(item, abbr) {
 function impliedProb(odds) { return odds > 0 ? 100 / (odds + 100) : -odds / (-odds + 100); }
 function learnAdjust(stat, p, block) {
   const L = state.learning;
-  if (!L || !L.w || L.w[stat] == null || block.over == null || block.under == null) return p;
-  const io = impliedProb(+block.over), iu = impliedProb(+block.under);
-  const nv = io / (io + iu);
+  const V = (typeof KongSim !== "undefined" && KongSim.V88) || null;
+  const ceil = V && V.max_w && V.max_w[stat] != null ? +V.max_w[stat] : null;
+  const learned = L && L.w && L.w[stat] != null ? +L.w[stat] : null;
+  if (learned == null && ceil == null) return p;
   const live = 1 - (p.push || 0);
   if (live <= 0) return p;
-  const w = Math.max(0, Math.min(1, +L.w[stat]));
-  const shift = Math.max(0, Math.min(0.04, +(L.over_shift || 0)));
+  // v88: blend toward the no-vig price (0.5 when the line is one-sided), cap the sim's weight per stat, cap either side at p_cap.
+  let nv = 0.5;
+  if (block.over != null && block.under != null) {
+    const io = impliedProb(+block.over), iu = impliedProb(+block.under);
+    nv = io / (io + iu);
+  } else if (!V) {
+    return p; // old engine without the v88 constants: keep the pre-v88 behaviour for one-sided lines
+  }
+  let w = Math.max(0, Math.min(1, learned != null ? learned : ceil));
+  if (ceil != null) w = Math.min(w, ceil);
+  const shift = Math.max(0, Math.min(0.04, +((L && L.over_shift) || 0)));
   let over = nv + w * (p.over / live - nv) - shift;
   over = Math.max(0.02, Math.min(0.98, over));
+  const cap = V && V.p_cap ? +V.p_cap : 1;
+  over = Math.max(1 - cap, Math.min(cap, over));
   return { over: over * live, under: (1 - over) * live, push: p.push || 0, raw: p };
 }
 
@@ -2398,8 +2410,18 @@ function formatUpdatedCt(iso) {
 
 const NOTE_CATS = ["Sim/Model", "UI", "Data", "Picks/War Room", "Other"];
 const NOTES_DRAFT_KEY = "kong-notes-draft";
+const NOTES_DRAFTS_KEY = "kong-notes-drafts-v2";
 const NOTES_SENT_KEY = "kong-notes-sent";
 const NOTES_ISSUE_NEW = "https://github.com/coolhvacleads-star/kong-hub/issues/new";
+const NOTE_TAGS = [["trust", "Trust"], ["watch", "Watch"], ["fade", "Fade"], ["streaky", "Streaky"]];
+const NOTE_POS_ORDER = ["QB", "RB", "WR", "TE", "K"];
+const NFL_TEAM_NAMES = {
+  ARI: "Cardinals", ATL: "Falcons", BAL: "Ravens", BUF: "Bills", CAR: "Panthers", CHI: "Bears", CIN: "Bengals", CLE: "Browns",
+  DAL: "Cowboys", DEN: "Broncos", DET: "Lions", GB: "Packers", HOU: "Texans", IND: "Colts", JAX: "Jaguars", KC: "Chiefs",
+  LAC: "Chargers", LAR: "Rams", LV: "Raiders", MIA: "Dolphins", MIN: "Vikings", NE: "Patriots", NO: "Saints", NYG: "Giants",
+  NYJ: "Jets", PHI: "Eagles", PIT: "Steelers", SEA: "Seahawks", SF: "49ers", TB: "Buccaneers", TEN: "Titans", WSH: "Commanders"
+};
+const NOTES_NAV = { team: "", player: "", q: "" };
 
 function notesNowCt() {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -2411,12 +2433,27 @@ function notesNowCt() {
   return get("weekday") + " " + get("month") + " " + get("day") + ", " + get("year") + ", " + get("hour") + ":" + get("minute") + " " + get("dayPeriod") + " CT";
 }
 
-function loadNotesDraft() {
-  try { return JSON.parse(localStorage.getItem(NOTES_DRAFT_KEY) || "null") || { text: "", category: "" }; }
-  catch (err) { return { text: "", category: "" }; }
+// Drafts live in localStorage, one per team + player ("DET|Jahmyr Gibbs"), "DET|" for a team note, "|" for a general note.
+function noteKey(team, player) { return (team || "") + "|" + (player || ""); }
+function loadNoteDrafts() {
+  let all = {};
+  try {
+    const raw = JSON.parse(localStorage.getItem(NOTES_DRAFTS_KEY) || "null");
+    if (raw && typeof raw === "object") all = raw;
+  } catch (err) { all = {}; }
+  if (!all["|"]) {
+    try {
+      const old = JSON.parse(localStorage.getItem(NOTES_DRAFT_KEY) || "null");
+      if (old && old.text) all["|"] = { text: old.text, category: old.category || "", tag: "" };
+    } catch (err) { /* ignore */ }
+  }
+  return all;
 }
-function saveNotesDraft(draft) {
-  localStorage.setItem(NOTES_DRAFT_KEY, JSON.stringify(draft));
+function saveNoteDraft(key, draft) {
+  const all = loadNoteDrafts();
+  if (draft && (draft.text || draft.tag)) all[key] = draft; else delete all[key];
+  try { localStorage.setItem(NOTES_DRAFTS_KEY, JSON.stringify(all)); } catch (err) { /* private mode */ }
+  if (key === "|") { try { localStorage.removeItem(NOTES_DRAFT_KEY); } catch (err) { /* ignore */ } }
 }
 function loadSentNotes() {
   try {
@@ -2455,12 +2492,24 @@ function noteStatusClass(status) {
   return "new";
 }
 
-function formatNoteBody(text, category) {
-  return "**Category:** " + (category || "Other") +
-    "\n**Sent:** " + notesNowCt() +
-    "\n**App:** kong-shell-" + KONG_SHELL +
-    "\n\n" + text +
-    "\n\n---\nSent from Kong Hub Notes";
+// Issue body. Team, Player, Kind and Tag lines let scripts/ingest_note.py file the note under the right team and player.
+function formatNoteBody(text, category, scope) {
+  const sc = scope || {};
+  const lines = [];
+  if (sc.team) lines.push("**Team:** " + sc.team);
+  if (sc.player) lines.push("**Player:** " + sc.player + (sc.pos ? " (" + sc.pos + ")" : ""));
+  lines.push("**Kind:** " + (sc.player ? "player" : sc.team ? "team" : "general"));
+  if (sc.tag) lines.push("**Tag:** " + sc.tag);
+  lines.push("**Category:** " + (category || "Other"));
+  lines.push("**Sent:** " + notesNowCt());
+  lines.push("**App:** kong-shell-" + KONG_SHELL);
+  return lines.join("\n") + "\n\n" + text + "\n\n---\nSent from Kong Hub Notes";
+}
+function noteTitle(text, scope) {
+  const sc = scope || {};
+  const head = sc.player ? sc.team + " " + sc.player : sc.team ? sc.team + " team" : "";
+  const snip = String(text || "").replace(/\s+/g, " ").slice(0, 60);
+  return head ? "Note: " + head + " — " + snip : snip;
 }
 
 function copyNoteText(text) {
@@ -2486,6 +2535,17 @@ function copyNoteText(text) {
 function sameNoteText(a, b) {
   return String(a || "").replace(/\s+/g, " ").trim().toLowerCase() === String(b || "").replace(/\s+/g, " ").trim().toLowerCase();
 }
+function noteName(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9 ]+/g, "").replace(/\s+/g, " ").trim(); }
+function noteTeam(t) {
+  const x = String(t || "").toUpperCase().trim();
+  return x === "WAS" ? "WSH" : x;
+}
+// Old notes (v1) have no team, player or kind. They count as general.
+function noteScope(n) {
+  const team = noteTeam(n.team);
+  const player = String(n.player || "").trim();
+  return { team: team, player: player, kind: n.kind || (player ? "player" : team ? "team" : "general") };
+}
 
 function mergedNotesList() {
   const saved = ((state.notes && state.notes.notes) || []).slice();
@@ -2497,6 +2557,10 @@ function mergedNotesList() {
       date: row.date,
       category: row.category || "",
       text: row.text,
+      team: row.team || "",
+      player: row.player || "",
+      kind: row.kind || "",
+      tag: row.tag || "",
       status: "Sent, waiting on Kong",
       version_done: "",
       kong_reply: ""
@@ -2506,83 +2570,185 @@ function mergedNotesList() {
   return saved;
 }
 
-function renderNotes(app) {
-  const page = document.createElement("div");
-  page.className = "notes-page";
-  const lead = document.createElement("p");
-  lead.className = "lead meta";
-  lead.textContent = "Type a note or idea for the hub or the bot. Send it to Kong, and it stays in this log with its status.";
-  const composer = document.createElement("section");
-  composer.className = "notes-composer";
-  const heading = document.createElement("h2");
-  heading.textContent = "Send a note to Kong";
-  const draft = loadNotesDraft();
-  const box = document.createElement("textarea");
-  box.className = "notes-box";
-  box.rows = 8;
+// Roster: the skill players (QB, RB, WR, TE) in this week's file, plus each club's kicker, plus every player already named in a note.
+function notesRoster() {
+  const out = {};
+  Object.keys(NFL_TEAM_NAMES).forEach((t) => { out[t] = []; });
+  function put(team, name, pos, depth) {
+    const t = noteTeam(team);
+    if (!out[t] || !name) return;
+    const key = noteName(name);
+    const hit = out[t].find((p) => p.key === key);
+    if (hit) { if (!hit.pos && pos) hit.pos = pos; return; }
+    out[t].push({ key: key, name: name, pos: pos || "", depth: depth == null ? 9 : depth });
+  }
+  const data = state.data || {};
+  (data.players || []).forEach((p) => {
+    const pos = String(p.pos || "").toUpperCase();
+    if (NOTE_POS_ORDER.indexOf(pos) >= 0) put(p.team, p.name, pos, p.depth);
+  });
+  (data.games || []).forEach((g) => {
+    ["away", "home"].forEach((side) => {
+      const blob = g.engine && g.engine[side];
+      const team = noteTeam(g[side]);
+      if (!blob) return;
+      (blob.specialists || []).concat(blob.roster || []).forEach((p) => {
+        const pos = String(p.pos || "").toUpperCase();
+        if (pos === "PK" || pos === "K") put(team, p.name, "K", 0);
+      });
+    });
+  });
+  ((state.notes && state.notes.notes) || []).concat(loadSentNotes()).forEach((n) => {
+    const sc = noteScope(n);
+    if (!sc.team || !sc.player || !out[sc.team]) return;
+    const key = noteName(sc.player);
+    const last = key.split(" ").pop();
+    const hit = out[sc.team].find((p) => p.key === key || p.key.indexOf(key + " ") === 0 || key.indexOf(p.key + " ") === 0 || (key.indexOf(" ") < 0 && p.key.split(" ").pop() === last));
+    if (!hit) put(sc.team, sc.player, "", 20);
+  });
+  Object.keys(out).forEach((t) => {
+    out[t].sort((a, b) => {
+      const pa = NOTE_POS_ORDER.indexOf(a.pos), pb = NOTE_POS_ORDER.indexOf(b.pos);
+      return (pa < 0 ? 9 : pa) - (pb < 0 ? 9 : pb) || a.depth - b.depth || a.name.localeCompare(b.name);
+    });
+  });
+  return out;
+}
+
+function nel(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+function noteCounts() {
+  const byTeam = {}, byPlayer = {};
+  mergedNotesList().forEach((n) => {
+    const sc = noteScope(n);
+    if (!sc.team) return;
+    byTeam[sc.team] = (byTeam[sc.team] || 0) + 1;
+    if (sc.player) byPlayer[sc.team + "|" + noteName(sc.player)] = (byPlayer[sc.team + "|" + noteName(sc.player)] || 0) + 1;
+  });
+  return { byTeam: byTeam, byPlayer: byPlayer };
+}
+
+function noteRow(row) {
+  const item = nel("article", "notes-item");
+  const meta = nel("div", "notes-meta");
+  meta.append(nel("span", "note-st " + noteStatusClass(row.status), row.status || "New"));
+  if (row.tag) meta.append(nel("span", "note-tag " + row.tag, String(row.tag)));
+  if (row.category) meta.append(nel("span", "meta", row.category));
+  if (row.date) meta.append(nel("span", "meta", row.date));
+  if (row.version_done) meta.append(nel("span", "meta", "Done in " + row.version_done));
+  item.append(meta, nel("p", "notes-text", row.text || ""));
+  if (row.kong_reply) item.append(nel("p", "notes-reply meta", "Kong: " + row.kong_reply));
+  return item;
+}
+
+// Saved Notes log, grouped by team, then player (team notes first). Each team folds open.
+function renderNotesLog(filter, openAll) {
+  const log = nel("div", "notes-log");
+  const rows = mergedNotesList().filter((n) => !filter || filter(noteScope(n), n));
+  if (!rows.length) {
+    log.append(nel("p", "meta", "Nothing saved here yet. The first note you send will show up here."));
+    return log;
+  }
+  const groups = {};
+  rows.forEach((n) => {
+    const sc = noteScope(n);
+    const t = sc.team || "";
+    const p = sc.player || "";
+    groups[t] = groups[t] || {};
+    (groups[t][p] = groups[t][p] || []).push(n);
+  });
+  Object.keys(groups).sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b))).forEach((t) => {
+    const total = Object.keys(groups[t]).reduce((s, p) => s + groups[t][p].length, 0);
+    const box = document.createElement("details");
+    box.className = "notes-group";
+    if (openAll) box.open = true;
+    const sum = document.createElement("summary");
+    sum.textContent = (t ? t + " · " + (NFL_TEAM_NAMES[t] || "") : "General") + "  (" + total + ")";
+    box.append(sum);
+    Object.keys(groups[t]).sort((a, b) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b))).forEach((p) => {
+      if (t) box.append(nel("h3", "notes-who", p ? p : "Team notes"));
+      groups[t][p].forEach((n) => box.append(noteRow(n)));
+    });
+    log.append(box);
+  });
+  return log;
+}
+
+// Composer for one scope: {team, player, pos}. Empty team = a general note.
+function renderNoteComposer(scope, onSaved) {
+  const key = noteKey(scope.team, scope.player);
+  const draft = loadNoteDrafts()[key] || { text: "", category: "", tag: "" };
+  const isPlayer = !!scope.player;
+  const composer = nel("section", "notes-composer");
+  const who = scope.player ? scope.player + " · " + scope.team : scope.team ? (NFL_TEAM_NAMES[scope.team] || scope.team) + " team note" : "General note";
+  composer.append(nel("h2", "", scope.player || scope.team ? "Note on " + who : "Send a note to Kong"));
+  const box = nel("textarea", "notes-box");
+  box.rows = 7;
   box.maxLength = 8000;
-  box.placeholder = "What's on your mind? A sim number, a layout tweak, a pick idea…";
+  box.placeholder = isPlayer ? "What do you think of " + scope.player + "? Role, matchup, trust, injury…"
+    : scope.team ? "Anything on this team: the offense, the line, the coach, the scheme…"
+    : "What's on your mind? A sim number, a layout tweak, a pick idea…";
   box.value = draft.text || "";
-  box.setAttribute("aria-label", "Note to Kong");
-  const cats = document.createElement("div");
-  cats.className = "notes-cats";
-  let category = draft.category || "";
-  function paintCats() {
-    cats.querySelectorAll("button").forEach((btn) => btn.classList.toggle("on", btn.dataset.cat === category));
+  box.setAttribute("aria-label", "Note");
+  composer.append(box);
+  let category = scope.team ? (isPlayer ? "Players" : "Teams") : (draft.category || "");
+  let tag = draft.tag || "";
+  const chips = nel("div", "notes-cats");
+  function paintChips() { chips.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (scope.team ? tag : category))); }
+  function persist() { saveNoteDraft(key, { text: box.value, category: scope.team ? "" : category, tag: tag }); }
+  if (scope.team) {
+    NOTE_TAGS.forEach((pair) => {
+      const b = nel("button", "", pair[1]);
+      b.type = "button";
+      b.dataset.v = pair[0];
+      b.onclick = () => { tag = tag === pair[0] ? "" : pair[0]; persist(); paintChips(); };
+      chips.append(b);
+    });
+  } else {
+    NOTE_CATS.forEach((label) => {
+      const b = nel("button", "", label);
+      b.type = "button";
+      b.dataset.v = label;
+      b.onclick = () => { category = category === label ? "" : label; persist(); paintChips(); };
+      chips.append(b);
+    });
   }
-  NOTE_CATS.forEach((label) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.dataset.cat = label;
-    btn.textContent = label;
-    btn.onclick = () => {
-      category = category === label ? "" : label;
-      saveNotesDraft({ text: box.value, category });
-      paintCats();
-    };
-    cats.append(btn);
-  });
-  paintCats();
-  let draftTimer = null;
-  box.addEventListener("input", () => {
-    clearTimeout(draftTimer);
-    draftTimer = setTimeout(() => saveNotesDraft({ text: box.value, category }), 200);
-  });
-  const actions = document.createElement("div");
-  actions.className = "notes-actions";
-  const send = document.createElement("button");
+  paintChips();
+  composer.append(chips);
+  if (scope.team) composer.append(nel("p", "notes-hint meta", "Optional tag. Nick's Notes plays overs only, so Fade means skip him, never an under."));
+  let timer = null;
+  box.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(persist, 200); });
+  const actions = nel("div", "notes-actions");
+  const send = nel("button", "notes-send", "Send to Kong");
   send.type = "button";
-  send.className = "notes-send";
-  send.textContent = "Send to Kong";
-  const copy = document.createElement("button");
+  const copy = nel("button", "notes-copy", "Copy note");
   copy.type = "button";
-  copy.className = "notes-copy";
-  copy.textContent = "Copy note";
   actions.append(send, copy);
-  const hint = document.createElement("p");
-  hint.className = "notes-hint meta";
-  hint.textContent = "If GitHub asks you to sign in, sign in once, or just paste the note to Kong in chat.";
-  const flash = document.createElement("p");
-  flash.className = "notes-flash";
+  const hint = nel("p", "notes-hint meta", "If GitHub asks you to sign in, sign in once, or just paste the note to Kong in chat.");
+  const flash = nel("p", "notes-flash");
   flash.hidden = true;
-  function showFlash(msg, isErr) {
-    flash.hidden = false;
-    flash.classList.toggle("err", !!isErr);
-    flash.textContent = msg;
-  }
+  function showFlash(msg, isErr) { flash.hidden = false; flash.classList.toggle("err", !!isErr); flash.textContent = msg; }
   function prepared() {
     const text = box.value.trim();
     if (!text) return null;
-    const cat = category || "Other";
-    return { text, category: cat, title: text.replace(/\s+/g, " ").slice(0, 60), body: formatNoteBody(text, cat) };
+    const cat = scope.team ? category : (category || "Other");
+    const sc = { team: scope.team || "", player: scope.player || "", pos: scope.pos || "", tag: tag };
+    return { text: text, category: cat, scope: sc, title: noteTitle(text, sc), body: formatNoteBody(text, cat, sc) };
   }
   function markSent(note) {
-    saveNotesDraft({ text: "", category });
     box.value = "";
+    tag = "";
+    saveNoteDraft(key, null);
+    paintChips();
     const rows = loadSentNotes();
-    rows.unshift({ id: "local-" + Date.now(), date: notesNowCt(), category: note.category, text: note.text });
+    rows.unshift({ id: "local-" + Date.now(), date: notesNowCt(), category: note.category, text: note.text, team: note.scope.team,
+      player: note.scope.player, kind: note.scope.player ? "player" : note.scope.team ? "team" : "general", tag: note.scope.tag });
     saveSentNotes(rows);
-    paintLog();
+    if (onSaved) onSaved();
   }
   send.onclick = () => {
     const note = prepared();
@@ -2608,65 +2774,174 @@ function renderNotes(app) {
     if (!note) { showFlash("Type a note first.", true); return; }
     copyNoteText(note.body).then(() => showFlash("Copied. Paste it into the GitHub form, or send it to Kong in chat.")).catch(() => showFlash("Copy failed. Select the text in the box and copy it yourself.", true));
   };
-  composer.append(heading, box, cats, actions, hint, flash);
+  composer.append(actions, hint, flash);
+  return composer;
+}
 
-  const logHead = document.createElement("h2");
-  logHead.textContent = "Saved Notes";
-  const log = document.createElement("div");
-  log.className = "notes-log";
-  function paintLog() {
-    log.textContent = "";
-    const rows = mergedNotesList();
-    if (!rows.length) {
-      const empty = document.createElement("p");
-      empty.className = "meta";
-      empty.textContent = "Nothing saved yet. The first note you send will show up here.";
-      log.append(empty);
+function renderNotes(app) {
+  const page = nel("div", "notes-page");
+  const roster = notesRoster();
+  const counts = noteCounts();
+  function go(team, player) { NOTES_NAV.team = team || ""; NOTES_NAV.player = player || ""; NOTES_NAV.q = ""; draw(); window.scrollTo(0, 0); }
+  function backBar(label, fn) {
+    const b = nel("button", "notes-back", "‹ " + label);
+    b.type = "button";
+    b.onclick = fn;
+    return b;
+  }
+  function teamHeader(team) {
+    const c = club(team);
+    const head = nel("div", "notes-teamhead");
+    const logo = nel("img", "notes-logo");
+    logo.src = c.logo; logo.alt = ""; logo.loading = "lazy";
+    logo.onerror = () => { logo.style.visibility = "hidden"; };
+    head.append(logo, nel("h2", "", team + " · " + (NFL_TEAM_NAMES[team] || "")));
+    head.style.setProperty("--tc", c.primary);
+    return head;
+  }
+  function draw() {
+    page.textContent = "";
+    const team = NOTES_NAV.team, player = NOTES_NAV.player;
+    if (team && player) { drawPlayer(team, player); return; }
+    if (team === "*") {
+      const host = nel("div");
+      const paintLog = () => { host.textContent = ""; host.append(renderNotesLog((sc) => !sc.team, true)); };
+      paintLog();
+      page.append(backBar("All teams", () => go()), renderNoteComposer({ team: "", player: "" }, paintLog), nel("h2", "", "General notes"), host);
       return;
     }
-    rows.forEach((row) => {
-      const item = document.createElement("article");
-      item.className = "notes-item";
-      const meta = document.createElement("div");
-      meta.className = "notes-meta";
-      const st = document.createElement("span");
-      st.className = "note-st " + noteStatusClass(row.status);
-      st.textContent = row.status || "New";
-      meta.append(st);
-      if (row.category) {
-        const cat = document.createElement("span");
-        cat.className = "meta";
-        cat.textContent = row.category;
-        meta.append(cat);
-      }
-      if (row.date) {
-        const when = document.createElement("span");
-        when.className = "meta";
-        when.textContent = row.date;
-        meta.append(when);
-      }
-      if (row.version_done) {
-        const ver = document.createElement("span");
-        ver.className = "meta";
-        ver.textContent = "Done in " + row.version_done;
-        meta.append(ver);
-      }
-      const body = document.createElement("p");
-      body.className = "notes-text";
-      body.textContent = row.text || "";
-      item.append(meta, body);
-      if (row.kong_reply) {
-        const reply = document.createElement("p");
-        reply.className = "notes-reply meta";
-        reply.textContent = "Kong: " + row.kong_reply;
-        item.append(reply);
-      }
-      log.append(item);
-    });
+    if (team) { drawTeam(team); return; }
+    drawHome();
   }
-  paintLog();
-  loadHubNotes().then(() => { if (state.tab === "notes") paintLog(); });
-  page.append(lead, composer, logHead, log);
+  function playerButton(team, p) {
+    const n = counts.byPlayer[team + "|" + p.key] || 0;
+    const b = nel("button", "notes-player");
+    b.type = "button";
+    b.append(nel("span", "np-pos", p.pos || "—"), nel("span", "np-name", p.name));
+    if (n) b.append(nel("span", "np-count", String(n)));
+    b.onclick = () => go(team, p.name);
+    return b;
+  }
+  function drawHome() {
+    page.append(nel("p", "lead meta", "Pick a team, then a player, and add your note. Everything you send also lands in the Saved Notes log below."));
+    const search = nel("input", "notes-search");
+    search.type = "search";
+    search.placeholder = "Search a player or team…";
+    search.setAttribute("aria-label", "Search players or teams");
+    search.autocomplete = "off";
+    search.value = NOTES_NAV.q || "";
+    const results = nel("div", "notes-results");
+    const grid = nel("div", "notes-teams");
+    const general = nel("button", "notes-general", "General note (not tied to a team)");
+    general.type = "button";
+    general.onclick = () => go("*");
+    Object.keys(NFL_TEAM_NAMES).forEach((t) => {
+      const c = club(t);
+      const b = nel("button", "notes-team");
+      b.type = "button";
+      b.style.setProperty("--tc", c.primary);
+      const logo = nel("img", "notes-logo");
+      logo.src = c.logo; logo.alt = ""; logo.loading = "lazy";
+      logo.onerror = () => { logo.style.visibility = "hidden"; };
+      b.append(logo, nel("span", "nt-abbr", t), nel("span", "nt-name", NFL_TEAM_NAMES[t]));
+      if (counts.byTeam[t]) b.append(nel("span", "np-count", String(counts.byTeam[t])));
+      b.onclick = () => go(t);
+      grid.append(b);
+    });
+    function paintSearch() {
+      NOTES_NAV.q = search.value;
+      const q = noteName(search.value);
+      results.textContent = "";
+      grid.hidden = !!q;
+      if (!q) return;
+      const hits = [];
+      Object.keys(roster).forEach((t) => {
+        if (t.toLowerCase() === q || noteName(NFL_TEAM_NAMES[t]).indexOf(q) === 0) {
+          const b = nel("button", "notes-player");
+          b.type = "button";
+          b.append(nel("span", "np-pos", t), nel("span", "np-name", (NFL_TEAM_NAMES[t] || "") + " — open the team"));
+          b.onclick = () => go(t);
+          results.append(b);
+        }
+        roster[t].forEach((p) => { if (p.key.indexOf(q) >= 0) hits.push([t, p]); });
+      });
+      hits.slice(0, 40).forEach((h) => {
+        const b = playerButton(h[0], h[1]);
+        b.append(nel("span", "np-team", h[0]));
+        results.append(b);
+      });
+      if (!results.children.length) {
+        const add = nel("button", "notes-player");
+        add.type = "button";
+        add.append(nel("span", "np-pos", "+"), nel("span", "np-name", "No match. Open a team and add \"" + search.value.trim() + "\" there."));
+        results.append(add);
+      }
+    }
+    search.addEventListener("input", paintSearch);
+    page.append(search, results, grid, general);
+    paintSearch();
+    page.append(nel("h2", "", "Saved Notes"), renderNotesLog(null, false));
+  }
+  function drawTeam(team) {
+    page.append(backBar("All teams", () => go()), teamHeader(team));
+    const teamBtn = nel("button", "notes-teamnote", "Team note: offense, line, coach, scheme" + (counts.byPlayer[team + "|"] ? "" : ""));
+    teamBtn.type = "button";
+    teamBtn.onclick = () => go(team, "\u0000team");
+    page.append(teamBtn);
+    const search = nel("input", "notes-search");
+    search.type = "search";
+    search.placeholder = "Search " + team + " players…";
+    search.autocomplete = "off";
+    search.setAttribute("aria-label", "Search this team's players");
+    const list = nel("div", "notes-roster");
+    function paint() {
+      const q = noteName(search.value);
+      list.textContent = "";
+      let any = false;
+      NOTE_POS_ORDER.concat([""]).forEach((pos) => {
+        const rows = roster[team].filter((p) => (pos ? p.pos === pos : NOTE_POS_ORDER.indexOf(p.pos) < 0) && (!q || p.key.indexOf(q) >= 0));
+        if (!rows.length) return;
+        any = true;
+        list.append(nel("h3", "notes-who", pos ? ({ QB: "Quarterbacks", RB: "Running backs", WR: "Receivers", TE: "Tight ends", K: "Kicker" })[pos] : "Others"));
+        rows.forEach((p) => list.append(playerButton(team, p)));
+      });
+      if (!any) list.append(nel("p", "meta", roster[team].length ? "No player matches." : "No roster in this week's file for " + team + " (bye week?). Add a player below."));
+    }
+    search.addEventListener("input", paint);
+    const addRow = nel("div", "notes-addrow");
+    const addIn = nel("input", "notes-search");
+    addIn.type = "text";
+    addIn.placeholder = "Player not listed? Type the name";
+    addIn.setAttribute("aria-label", "Add a player by name");
+    const addBtn = nel("button", "notes-send", "Add note");
+    addBtn.type = "button";
+    addBtn.onclick = () => { const name = addIn.value.trim(); if (name) go(team, name); };
+    addRow.append(addIn, addBtn);
+    page.append(search, list, nel("h3", "notes-who", "Add a player"), addRow);
+    paint();
+    page.append(nel("h2", "", team + " notes"), renderNotesLog((sc) => sc.team === team, true));
+  }
+  function drawPlayer(team, player) {
+    const isTeamNote = player === "\u0000team";
+    page.append(backBar(team + " players", () => go(team)), teamHeader(team));
+    const pname = isTeamNote ? "" : player;
+    const found = (roster[team] || []).find((p) => p.key === noteName(pname));
+    const key = noteName(pname);
+    const host = nel("div");
+    const paintLog = () => { host.textContent = ""; host.append(renderNotesLog((sc) => sc.team === team && (pname ? noteName(sc.player) === key : !sc.player), true)); };
+    paintLog();
+    page.append(renderNoteComposer({ team: team, player: pname, pos: found ? found.pos : "" }, paintLog),
+      nel("h2", "", pname ? pname + " notes" : team + " team notes"), host);
+  }
+  draw();
+  loadHubNotes().then(() => {
+    if (state.tab !== "notes") return;
+    const c = noteCounts();
+    counts.byTeam = c.byTeam; counts.byPlayer = c.byPlayer;
+    Object.assign(roster, notesRoster());
+    const active = document.activeElement;
+    if (!(active && active.tagName === "TEXTAREA")) draw();
+  });
   app.append(page);
 }
 
@@ -6372,7 +6647,7 @@ document.getElementById("refresh").onclick = () => refreshLive().catch(err => { 
   document.getElementById("install-close").onclick = () => { modal.hidden = true; };
   modal.onclick = (event) => { if (event.target === modal) modal.hidden = true; };
 })();
-document.querySelectorAll("nav button").forEach(btn => btn.onclick = () => navTo(btn.dataset.tab));
+document.querySelectorAll("nav button").forEach(btn => btn.onclick = () => { if (btn.dataset.tab === "notes" && state.tab === "notes") { NOTES_NAV.team = ""; NOTES_NAV.player = ""; NOTES_NAV.q = ""; } navTo(btn.dataset.tab); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js", { scope: "./" });
 fetch("data/learning.json", { cache: "no-store" }).then(res => res.ok ? res.json() : null).then(data => { if (data && data.w) { state.learning = data; if (state.data) render(); } }).catch(() => {});
 load(false).then(render).catch(err => { document.getElementById("stamp").textContent = String(err); });

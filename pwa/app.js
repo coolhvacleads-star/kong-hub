@@ -108,7 +108,7 @@ function paintTeam(node, abbr) {
   node.style.setProperty("--team", style.primary);
   node.style.setProperty("--team2", style.secondary);
 }
-const KONG_SHELL = "v88";
+const KONG_SHELL = "v89";
 const state = { tab: "board", data: null, meta: null, player: null, stat: "rush_yds", line: 59, odds: "", side: "over", gameId: null, matchPane: "sim", sim: null, simModel: null, modelSplits: null, scenario: null, scenarioActive: false, outs: {}, sort: { key: "name", dir: 1 }, filters: { q: "", game: "", team: "", pos: "", stat: "", min: 0, day: "sunday" }, refs: null, refsLoading: false, refName: "", teamStats: null };
 
 function fmtLine(n) {
@@ -2685,7 +2685,13 @@ function renderNoteComposer(scope, onSaved) {
   const isPlayer = !!scope.player;
   const composer = nel("section", "notes-composer");
   const who = scope.player ? scope.player + " · " + scope.team : scope.team ? (NFL_TEAM_NAMES[scope.team] || scope.team) + " team note" : "General note";
-  composer.append(nel("h2", "", scope.player || scope.team ? "Note on " + who : "Send a note to Kong"));
+  composer.append(nel("h2", "", (NOTES_EDIT ? "Edit: " : "") + (scope.player || scope.team ? "Note on " + who : "Send a note to Kong")));
+  if (NOTES_EDIT) {
+    const cancel = nel("button", "notes-back", "‹ Cancel edit");
+    cancel.type = "button";
+    cancel.onclick = () => { NOTES_EDIT = null; saveNoteDraft(key, null); if (NOTES_NAV.back) NOTES_NAV.back(); };
+    composer.append(cancel);
+  }
   const box = nel("textarea", "notes-box");
   box.rows = 7;
   box.maxLength = 8000;
@@ -2723,67 +2729,267 @@ function renderNoteComposer(scope, onSaved) {
   let timer = null;
   box.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(persist, 200); });
   const actions = nel("div", "notes-actions");
-  const send = nel("button", "notes-send", "Send to Kong");
-  send.type = "button";
-  const copy = nel("button", "notes-copy", "Copy note");
-  copy.type = "button";
-  actions.append(send, copy);
-  const hint = nel("p", "notes-hint meta", "If GitHub asks you to sign in, sign in once, or just paste the note to Kong in chat.");
+  // v89: notes pile up in the pending log. One "Send all" at the bottom ships the whole batch.
+  const add = nel("button", "notes-send", NOTES_EDIT ? "Save changes" : "Add to log");
+  add.type = "button";
+  actions.append(add);
+  const hint = nel("p", "notes-hint meta", NOTES_EDIT ? "Editing a note in your pending log." : "Adds it to the pending log at the bottom of Notes. Send them all to Kong in one go from there.");
   const flash = nel("p", "notes-flash");
   flash.hidden = true;
   function showFlash(msg, isErr) { flash.hidden = false; flash.classList.toggle("err", !!isErr); flash.textContent = msg; }
-  function prepared() {
+  add.onclick = () => {
     const text = box.value.trim();
-    if (!text) return null;
+    if (!text) { showFlash("Type a note first.", true); return; }
     const cat = scope.team ? category : (category || "Other");
-    const sc = { team: scope.team || "", player: scope.player || "", pos: scope.pos || "", tag: tag };
-    return { text: text, category: cat, scope: sc, title: noteTitle(text, sc), body: formatNoteBody(text, cat, sc) };
-  }
-  function markSent(note) {
+    const q = loadPendingNotes();
+    if (NOTES_EDIT) {
+      const i = q.findIndex((n) => n.id === NOTES_EDIT.id);
+      if (i >= 0) {
+        Object.assign(q[i], { text: text, tag: tag, category: cat, team: scope.team || "", player: scope.player || "",
+          kind: scope.player ? "player" : scope.team ? "team" : "general" });
+      }
+      savePendingNotes(q);
+      box.value = ""; tag = ""; saveNoteDraft(key, null);
+      NOTES_EDIT = null;
+      updatePendingBadge();
+      NOTES_PENDING_OPEN.editing = null;
+      notesToast("Saved");
+      if (NOTES_NAV.back) NOTES_NAV.back(); else { state.tab = "notes"; render(); }
+      return;
+    }
+    q.push({ id: "p-" + Date.now() + "-" + Math.floor(Math.random() * 1e4), date: notesNowCt(), category: cat, text: text,
+      team: scope.team || "", player: scope.player || "", pos: scope.pos || "", kind: scope.player ? "player" : scope.team ? "team" : "general", tag: tag });
+    savePendingNotes(q);
     box.value = "";
     tag = "";
     saveNoteDraft(key, null);
     paintChips();
-    const rows = loadSentNotes();
-    rows.unshift({ id: "local-" + Date.now(), date: notesNowCt(), category: note.category, text: note.text, team: note.scope.team,
-      player: note.scope.player, kind: note.scope.player ? "player" : note.scope.team ? "team" : "general", tag: note.scope.tag });
-    saveSentNotes(rows);
-    if (onSaved) onSaved();
-  }
-  send.onclick = () => {
-    const note = prepared();
-    if (!note) { showFlash("Type a note first.", true); return; }
-    const url = NOTES_ISSUE_NEW + "?title=" + encodeURIComponent(note.title) + "&body=" + encodeURIComponent(note.body) + "&labels=kong-note";
-    if (url.length > 7000) {
-      copyNoteText(note.body).then(() => {
-        markSent(note);
-        showFlash("That note was too long to open in GitHub. It is copied — paste it to Kong in chat.");
-      }).catch(() => showFlash("Could not open GitHub or copy. Select the text and copy it, then paste it to Kong in chat.", true));
-      return;
-    }
-    const opened = window.open(url, "_blank", "noopener");
-    markSent(note);
-    if (!opened) {
-      copyNoteText(note.body).then(() => showFlash("The new tab was blocked. The note is copied — paste it into GitHub, or send it to Kong in chat.")).catch(() => showFlash("Pop-up blocked. Use Copy note, then paste it to Kong in chat.", true));
-      return;
-    }
-    showFlash("GitHub opened in a new tab. If it asked you to sign in, sign in once, or use Copy note and paste it to Kong in chat.");
-  };
-  copy.onclick = () => {
-    const note = prepared();
-    if (!note) { showFlash("Type a note first.", true); return; }
-    copyNoteText(note.body).then(() => showFlash("Copied. Paste it into the GitHub form, or send it to Kong in chat.")).catch(() => showFlash("Copy failed. Select the text in the box and copy it yourself.", true));
+    updatePendingBadge();
+    notesToast("Added to log (" + q.length + " pending)");
   };
   composer.append(actions, hint, flash);
   return composer;
+}
+
+// v89: pending notes queue. Notes wait here until one "Send all" ships the batch to GitHub.
+const NOTES_PENDING_KEY = "kong-notes-pending";
+const NOTES_URL_MAX = 7800;
+const NOTES_PENDING_OPEN = { ask: null, part: 0 };
+let NOTES_EDIT = null; // the queued note being edited in the composer
+
+function loadPendingNotes() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(NOTES_PENDING_KEY) || "[]");
+    return Array.isArray(rows) ? rows.filter((r) => r && r.text) : [];
+  } catch (err) { return []; }
+}
+function savePendingNotes(rows) {
+  try { localStorage.setItem(NOTES_PENDING_KEY, JSON.stringify(rows)); } catch (err) { /* private mode */ }
+}
+function updatePendingBadge() {
+  const btn = document.querySelector('nav button[data-tab="notes"]');
+  if (!btn) return;
+  let badge = btn.querySelector(".notes-badge");
+  const n = loadPendingNotes().length;
+  if (!badge) {
+    badge = nel("b", "notes-badge");
+    btn.append(badge);
+  }
+  badge.textContent = String(n);
+  badge.hidden = n === 0;
+}
+function notesToast(msg) {
+  let t = document.getElementById("notes-toast");
+  if (!t) { t = nel("div", "notes-toast"); t.id = "notes-toast"; t.setAttribute("role", "status"); document.body.append(t); }
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(notesToast.timer);
+  notesToast.timer = setTimeout(() => t.classList.remove("show"), 1800);
+}
+function pendingWho(n) {
+  if (n.player) return (n.team ? n.team + " · " : "") + n.player;
+  if (n.team) return n.team + " · team note";
+  return "General";
+}
+function batchDate() {
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", month: "numeric", day: "numeric" }).formatToParts(new Date());
+  return (p.find((x) => x.type === "month") || {}).value + "/" + (p.find((x) => x.type === "day") || {}).value;
+}
+// One structured block per note. scripts/ingest_note.py splits on the "### Note k" lines.
+function batchBlock(n, k) {
+  const lines = ["### Note " + k];
+  if (n.team) lines.push("**Team:** " + n.team);
+  if (n.player) lines.push("**Player:** " + n.player + (n.pos ? " (" + n.pos + ")" : ""));
+  lines.push("**Kind:** " + (n.kind || (n.player ? "player" : n.team ? "team" : "general")));
+  if (n.tag) lines.push("**Tag:** " + n.tag);
+  lines.push("**Category:** " + (n.category || "Other"));
+  lines.push("**Sent:** " + (n.date || notesNowCt()));
+  lines.push("", String(n.text || "").trim());
+  return lines.join("\n");
+}
+function batchTitle(count, part, parts) {
+  return "Notes batch " + batchDate() + ": " + count + (count === 1 ? " note" : " notes") + (parts > 1 ? " (part " + part + " of " + parts + ")" : "");
+}
+function batchBody(notes, part, parts) {
+  const head = "**Batch:** " + notes.length + (notes.length === 1 ? " note" : " notes") + (parts > 1 ? " (part " + part + " of " + parts + ")" : "") +
+    "\n**Sent:** " + notesNowCt() + "\n**App:** kong-shell-" + KONG_SHELL + "\n\n";
+  return head + notes.map((n, i) => batchBlock(n, i + 1)).join("\n\n") + "\n\n---\nSent from Kong Hub Notes";
+}
+function batchUrl(notes, part, parts) {
+  return NOTES_ISSUE_NEW + "?title=" + encodeURIComponent(batchTitle(notes.length, part, parts)) + "&body=" + encodeURIComponent(batchBody(notes, part, parts)) + "&labels=kong-note";
+}
+// Split the queue into the fewest parts whose GitHub URLs fit under the length limit.
+function batchParts(queue) {
+  if (!queue.length) return [];
+  for (let parts = 1; parts <= queue.length; parts++) {
+    const size = Math.ceil(queue.length / parts);
+    const chunks = [];
+    for (let i = 0; i < queue.length; i += size) chunks.push(queue.slice(i, i + size));
+    if (chunks.every((c) => batchUrl(c, 1, chunks.length).length <= NOTES_URL_MAX) || chunks.length === queue.length) return chunks;
+  }
+  return [queue];
+}
+function batchText(queue) {
+  const parts = batchParts(queue);
+  return parts.map((c, i) => batchTitle(c.length, i + 1, parts.length) + "\n\n" + batchBody(c, i + 1, parts.length)).join("\n\n========\n\n");
+}
+
+function renderPendingLog(redraw) {
+  const box = nel("section", "notes-pending");
+  box.id = "notes-pending";
+  const queue = loadPendingNotes();
+  const head = nel("div", "notes-pending-head");
+  head.append(nel("h2", "", "Pending log"), nel("span", "np-pill", queue.length + " pending"));
+  box.append(head);
+  if (!queue.length) {
+    box.append(nel("p", "meta", "Nothing waiting. Notes you add on a player, team or general note collect here, and one Send all ships them together."));
+    return box;
+  }
+  const parts = batchParts(queue);
+  let part = Math.min(NOTES_PENDING_OPEN.part, parts.length - 1);
+  const list = nel("div", "notes-pending-list");
+  queue.forEach((n, idx) => {
+    const item = nel("article", "notes-item");
+    const meta = nel("div", "notes-meta");
+    meta.append(nel("span", "note-who-chip", pendingWho(n)));
+    if (n.tag) meta.append(nel("span", "note-tag " + n.tag, String(n.tag)));
+    if (n.category && !n.team) meta.append(nel("span", "meta", n.category));
+    if (parts.length > 1) {
+      const pi = parts.findIndex((c) => c.some((x) => x.id === n.id));
+      meta.append(nel("span", "meta", "part " + (pi + 1)));
+    }
+    item.append(meta, nel("p", "notes-text", n.text));
+    const row = nel("div", "notes-row");
+    const edit = nel("button", "notes-mini", "Edit");
+    edit.type = "button";
+    const del = nel("button", "notes-mini danger", "Delete");
+    del.type = "button";
+    edit.onclick = () => {
+      NOTES_EDIT = { id: n.id };
+      NOTES_NAV.team = n.player || n.team ? (n.team || "*") : "*";
+      if (n.team) NOTES_NAV.player = n.player || "\u0000team"; else NOTES_NAV.player = "";
+      NOTES_NAV.back = () => { NOTES_NAV.back = null; NOTES_NAV.team = ""; NOTES_NAV.player = ""; redraw(); window.scrollTo(0, document.body.scrollHeight); };
+      const drafts = {};
+      saveNoteDraft(noteKey(n.team, n.player), { text: n.text, category: n.category || "", tag: n.tag || "" });
+      redraw();
+      window.scrollTo(0, 0);
+    };
+    del.onclick = () => {
+      if (del.dataset.sure !== "1") { del.dataset.sure = "1"; del.textContent = "Tap again to delete"; setTimeout(() => { del.dataset.sure = ""; del.textContent = "Delete"; }, 3000); return; }
+      savePendingNotes(loadPendingNotes().filter((x) => x.id !== n.id));
+      NOTES_PENDING_OPEN.ask = null;
+      updatePendingBadge();
+      notesToast("Deleted");
+      redraw();
+    };
+    row.append(edit, del);
+    item.append(row);
+    list.append(item);
+  });
+  box.append(list);
+
+  const actions = nel("div", "notes-actions");
+  const send = nel("button", "notes-send notes-sendall", "");
+  send.type = "button";
+  const copy = nel("button", "notes-copy", "Copy all");
+  copy.type = "button";
+  actions.append(send, copy);
+  const flash = nel("p", "notes-flash");
+  flash.hidden = true;
+  function showFlash(msg, isErr) { flash.hidden = false; flash.classList.toggle("err", !!isErr); flash.textContent = msg; }
+  const chunk = parts[part] || [];
+  send.textContent = parts.length > 1 ? "Send part " + (part + 1) + " of " + parts.length + " (" + chunk.length + " notes)" : "Send all (" + queue.length + ")";
+  const ask = nel("div", "notes-ask");
+  ask.hidden = true;
+  function paintAsk() {
+    ask.textContent = "";
+    const a = NOTES_PENDING_OPEN.ask;
+    if (!a) { ask.hidden = true; return; }
+    ask.hidden = false;
+    ask.append(nel("p", "notes-ask-q", "Did it submit?"));
+    const yes = nel("button", "notes-send", "Yes, it went through");
+    yes.type = "button";
+    const no = nel("button", "notes-copy", "No, keep them");
+    no.type = "button";
+    const r = nel("div", "notes-actions");
+    r.append(yes, no);
+    ask.append(r);
+    yes.onclick = () => {
+      const ids = new Set(a.ids);
+      const sent = loadSentNotes();
+      const q = loadPendingNotes();
+      q.filter((x) => ids.has(x.id)).reverse().forEach((x) => sent.unshift({ id: "local-" + x.id, date: notesNowCt(), category: x.category || "", text: x.text,
+        team: x.team || "", player: x.player || "", kind: x.kind || "", tag: x.tag || "" }));
+      saveSentNotes(sent);
+      savePendingNotes(q.filter((x) => !ids.has(x.id)));
+      NOTES_PENDING_OPEN.ask = null;
+      NOTES_PENDING_OPEN.part = 0;
+      updatePendingBadge();
+      notesToast("Moved " + ids.size + (ids.size === 1 ? " note" : " notes") + " to Saved Notes");
+      redraw();
+    };
+    no.onclick = () => { NOTES_PENDING_OPEN.ask = null; paintAsk(); showFlash("Kept in the pending log. Tap Send all again, or use Copy all and paste them to Kong in chat."); };
+  }
+  send.onclick = () => {
+    const q = loadPendingNotes();
+    const ps = batchParts(q);
+    const i = Math.min(part, ps.length - 1);
+    const c = ps[i] || [];
+    if (!c.length) return;
+    const url = batchUrl(c, i + 1, ps.length);
+    const start = () => { NOTES_PENDING_OPEN.ask = { ids: c.map((x) => x.id), part: i }; paintAsk(); };
+    if (url.length > NOTES_URL_MAX) {
+      copyNoteText(batchBody(c, i + 1, ps.length)).then(() => { start(); showFlash("That batch is too long to open in GitHub, even on its own. It is copied — paste it to Kong in chat."); })
+        .catch(() => showFlash("Could not open GitHub or copy. Use Copy all.", true));
+      return;
+    }
+    const opened = window.open(url, "_blank", "noopener");
+    start();
+    if (!opened) {
+      copyNoteText(batchBody(c, i + 1, ps.length)).then(() => showFlash("The new tab was blocked. The batch is copied — paste it into GitHub, or send it to Kong in chat.")).catch(() => showFlash("Pop-up blocked. Use Copy all.", true));
+      return;
+    }
+    showFlash(ps.length > 1 ? "GitHub opened with part " + (i + 1) + " of " + ps.length + ". Tap Submit issue there, then answer below." : "GitHub opened in a new tab. Tap Submit issue there, then answer below.");
+  };
+  copy.onclick = () => {
+    const q = loadPendingNotes();
+    if (!q.length) return;
+    copyNoteText(batchText(q)).then(() => showFlash("Copied all " + q.length + " notes. Paste them to Kong in chat.")).catch(() => showFlash("Copy failed. Try again.", true));
+  };
+  box.append(actions, ask, flash);
+  if (parts.length > 1) box.append(nel("p", "notes-hint meta", "This batch is too long for one GitHub link, so it is split into " + parts.length + " parts. Send each part."));
+  box.append(nel("p", "notes-hint meta", "If GitHub asks you to sign in, sign in once and tap Submit issue. Or use Copy all and paste them to Kong in chat."));
+  paintAsk();
+  return box;
 }
 
 function renderNotes(app) {
   const page = nel("div", "notes-page");
   const roster = notesRoster();
   const counts = noteCounts();
-  function go(team, player) { NOTES_NAV.team = team || ""; NOTES_NAV.player = player || ""; NOTES_NAV.q = ""; draw(); window.scrollTo(0, 0); }
+  function go(team, player) { if (NOTES_EDIT) { NOTES_EDIT = null; } NOTES_NAV.back = null; NOTES_NAV.team = team || ""; NOTES_NAV.player = player || ""; NOTES_NAV.q = ""; draw(); window.scrollTo(0, 0); }
   function backBar(label, fn) {
+    if (NOTES_EDIT && NOTES_NAV.back) return nel("span");
     const b = nel("button", "notes-back", "‹ " + label);
     b.type = "button";
     b.onclick = fn;
@@ -2801,6 +3007,12 @@ function renderNotes(app) {
   }
   function draw() {
     page.textContent = "";
+    const team = NOTES_NAV.team, player = NOTES_NAV.player;
+    drawViews();
+    if (!NOTES_EDIT) page.append(renderPendingLog(draw));
+    updatePendingBadge();
+  }
+  function drawViews() {
     const team = NOTES_NAV.team, player = NOTES_NAV.player;
     if (team && player) { drawPlayer(team, player); return; }
     if (team === "*") {
@@ -6647,7 +6859,8 @@ document.getElementById("refresh").onclick = () => refreshLive().catch(err => { 
   document.getElementById("install-close").onclick = () => { modal.hidden = true; };
   modal.onclick = (event) => { if (event.target === modal) modal.hidden = true; };
 })();
-document.querySelectorAll("nav button").forEach(btn => btn.onclick = () => { if (btn.dataset.tab === "notes" && state.tab === "notes") { NOTES_NAV.team = ""; NOTES_NAV.player = ""; NOTES_NAV.q = ""; } navTo(btn.dataset.tab); });
+document.querySelectorAll("nav button").forEach(btn => btn.onclick = () => { if (btn.dataset.tab === "notes" && state.tab === "notes") { NOTES_NAV.team = ""; NOTES_NAV.player = ""; NOTES_NAV.q = ""; NOTES_NAV.back = null; NOTES_EDIT = null; } navTo(btn.dataset.tab); });
+updatePendingBadge();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js", { scope: "./" });
 fetch("data/learning.json", { cache: "no-store" }).then(res => res.ok ? res.json() : null).then(data => { if (data && data.w) { state.learning = data; if (state.data) render(); } }).catch(() => {});
 load(false).then(render).catch(err => { document.getElementById("stamp").textContent = String(err); });

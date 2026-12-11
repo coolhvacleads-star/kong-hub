@@ -1275,6 +1275,12 @@ def catcher_share(player: dict) -> float:
         share = max(share, _num(player.get("tgt_pg")) / 32.0)
     if share < 0.005 and _num(player.get("_weight")) > 0:
         share = max(share, _num(player.get("_weight")) / 32.0)
+    from hub.v88 import V88
+    pos = player.get("pos")
+    if pos == "TE":
+        share *= float(V88["te_target"])
+    elif pos == "RB":
+        share *= float(V88["rb_target"])
     return share
 
 

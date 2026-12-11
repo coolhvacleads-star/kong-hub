@@ -20,8 +20,9 @@ from __future__ import annotations
 import math
 
 KEEP = 0.94
+# v88: margin 0.5 -> 1.0 so the QB yards lift cannot pin a receiver at the band edge.
 # The mean-level fit stays this far inside each band; per-game noise in a 300+ trial sim moves averages a little.
-YPR_MARGIN = 0.5
+YPR_MARGIN = 1.0
 CATCH_MARGIN = 0.02
 BAND_SLACK_YPR = 1.5
 BAND_SLACK_CATCH = 0.08
@@ -142,7 +143,9 @@ def _fit_receivers(pool: list[dict], qb: dict, att: float, comp: float, pyd: flo
         cal_rec = _num(player.get("_cal_rec"))
         cal_yds = _num(player.get("_cal_yds"))
         from_cal = _clamp(cal_yds / cal_rec, lo, hi) if cal_rec > 0.05 and cal_yds > 0 else None
-        model = _clamp(_num(player.get("_ypr"), 11.0), lo, hi)
+        from hub.v88 import V88
+        trim = float(V88["te_ypr"]) if player.get("pos") == "TE" else float(V88["rb_ypr"]) if player.get("pos") == "RB" else 1.0
+        model = _clamp(_num(player.get("_ypr"), 11.0) * trim, lo, hi)
         basis.append(model if from_cal is None else _clamp(0.8 * model + 0.2 * from_cal, lo, hi))
     sy = 1.0
     yprs = list(basis)

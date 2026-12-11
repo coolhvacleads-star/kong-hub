@@ -181,7 +181,7 @@ def merge_notes(remote, local):
             prev = merged.get(k)
             if prev is None or score(note) >= score(prev):
                 merged[k] = note
-    return {"notes": sorted(merged.values(), key=lambda n: str(n.get("date") or ""), reverse=True)}
+    return {"version": 2, "notes": sorted(merged.values(), key=lambda n: str(n.get("date") or ""), reverse=True)}
 
 
 def carry_notes(data_dir) -> dict:
@@ -191,7 +191,7 @@ def carry_notes(data_dir) -> dict:
     blob, source = _pages("notes.json")
     mine = _local(data_dir / "notes.json")
     if not isinstance(blob, dict) and not isinstance(mine, dict):
-        empty = {"notes": []}
+        empty = {"version": 2, "notes": []}
         _write(data_dir / "notes.json", empty)
         return {"source": "empty", "n": 0}
     merged = merge_notes(blob if isinstance(blob, dict) else {"notes": []}, mine)

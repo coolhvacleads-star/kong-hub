@@ -16,6 +16,8 @@ EXPLOSIVE_MULT = 2.15
 YARD_SIGMA = 0.55
 YARD_MEAN_FIX = 1.0 + EXPLOSIVE_P * (EXPLOSIVE_MULT - 1.0)
 
+from hub.v88 import V88, v88_td  # noqa: E402
+
 
 def _rec_game_cap(player: dict) -> float:
     try:
@@ -1572,6 +1574,15 @@ def _set_market_means(players: list[dict], qb: dict | None) -> None:
         qb["_cal_pyd"] = skill_yds or None
     if qb.get("_cal_att") is not None:
         qb["_cal_att"] = min(42.0, max(24.0, float(qb["_cal_att"])))
+        # v88: fewer attempts, more yards per attempt. Completions keep their rate.
+        before = float(qb["_cal_att"])
+        after = max(24.0, before - float(V88["qb_att_delta"]))
+        ratio = after / before
+        qb["_cal_att"] = after
+        if qb.get("_cal_comp") is not None:
+            qb["_cal_comp"] = float(qb["_cal_comp"]) * ratio
+        if qb.get("_cal_pyd") is not None:
+            qb["_cal_pyd"] = float(qb["_cal_pyd"]) * ratio * float(V88["qb_ypa_mult"])
     _clamp_calibrated_volume(skill, qb)
     comp_target = qb.get("_cal_comp")
     yard_target = qb.get("_cal_pyd")
@@ -1644,9 +1655,15 @@ def _anchor_anytime(player: dict) -> None:
     elif player.get("bookTd") is not None:
         market = float(player["bookTd"])
     else:
+        # No book price: lift the raw model before it is used (v88).
+        if have > 0:
+            factor = -math.log(max(1e-6, 1.0 - v88_td(model, player.get("pos")))) / have
+            player["_lam_rtd"] = rush * factor
+            player["_lam_ctd"] = rec * factor
         return
     blended = 0.45 * model + 0.55 * market
     blended = min(max(blended, market - 0.03), market + 0.03)
+    blended = v88_td(blended, player.get("pos"))
     # Week 9: anytime yes of +150 or longer hit well below the price. Do not publish a probability above that price.
     if price not in (None, "") and float(price) >= 150:
         blended = min(blended, market)

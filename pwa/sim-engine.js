@@ -12,6 +12,20 @@
   const YARD_SIGMA = 0.55;
   const YARD_MEAN_FIX = 1 + EXPLOSIVE_P * (EXPLOSIVE_MULT - 1);
 
+  // v88 calibration from the 2026 Week 9-13 backtest. Same numbers as hub/v88.py.
+  const V88 = {
+    qb_att_delta: 1.5, qb_ypa_mult: 1.035,
+    te_target: 0.94, rb_target: 0.96, te_ypr: 0.92, rb_ypr: 0.95,
+    td_a: { QB: 0.9, RB: 0.15, WR: 0.8, TE: 0.6 }, td_cap: 0.9,
+    max_w: { pass_yds: 0.30, completions: 0.50, pass_td: 0.60, rush_yds: 0.15, receptions: 0.20, rec_yds: 0.30, rush_rec_yds: 0.20, rush_att: 0.40, pass_att: 0.40 },
+    p_cap: 0.62
+  };
+  function v88Td(prob, pos) {
+    const a = V88.td_a[pos] != null ? V88.td_a[pos] : 0.5;
+    const p = Math.max(0, +prob);
+    return Math.min(V88.td_cap, p * (1 + a * (1 - p)));
+  }
+
   function mulberry32(seed) {
     let a = seed | 0;
     return function () {
@@ -1354,6 +1368,8 @@
     if (route > share) share = route;
     if (share < 0.01 && +player.tgt_pg > 0) share = Math.max(share, +player.tgt_pg / 32);
     if (share < 0.005 && +player._weight > 0) share = Math.max(share, +player._weight / 32);
+    if (player.pos === "TE") share *= V88.te_target;
+    else if (player.pos === "RB") share *= V88.rb_target;
     return share;
   }
 
@@ -1627,9 +1643,18 @@
       const american = +player.any_yes;
       market = american > 0 ? 100 / (american + 100) : Math.abs(american) / (Math.abs(american) + 100);
     } else if (player.bookTd != null) market = +player.bookTd;
-    if (market == null) return;
+    if (market == null) {
+      // No book price: lift the raw model before it is used (v88).
+      if (have > 0) {
+        const f = -Math.log(Math.max(1e-6, 1 - v88Td(model, player.pos))) / have;
+        player._lam_rtd = rush * f;
+        player._lam_ctd = rec * f;
+      }
+      return;
+    }
     let blended = 0.45 * model + 0.55 * market;
     blended = Math.min(Math.max(blended, market - 0.03), market + 0.03);
+    blended = v88Td(blended, player.pos);
     if (player.any_yes != null && +player.any_yes >= 150) blended = Math.min(blended, market);
     blended = Math.min(Math.max(blended, 0.005), 0.85);
     const want = -Math.log(Math.max(1e-6, 1 - blended));
@@ -1776,6 +1801,15 @@
       qb._cal_ptd = propMean(ptd, center, 0.25, null);
     }
     if (qb._cal_att != null) qb._cal_att = Math.min(42, Math.max(24, +qb._cal_att));
+    if (qb._cal_att != null) {
+      // v88: fewer attempts, more yards per attempt. Completions keep their rate.
+      const before = +qb._cal_att;
+      const after = Math.max(24, before - V88.qb_att_delta);
+      const ratio = after / before;
+      qb._cal_att = after;
+      if (qb._cal_comp != null) qb._cal_comp = +qb._cal_comp * ratio;
+      if (qb._cal_pyd != null) qb._cal_pyd = +qb._cal_pyd * ratio * V88.qb_ypa_mult;
+    }
     const skillRec = skill.reduce(function (sum, player) { return sum + (+player._cal_rec || 0); }, 0);
     const skillYds = skill.reduce(function (sum, player) { return sum + (+player._cal_yds || 0); }, 0);
     if (qb._cal_comp == null) qb._cal_comp = skillRec || null;
@@ -1906,7 +1940,7 @@
   const GUARD_KEEP = 0.94;
   const GUARD_SHARE_SD = 0.6;
   // The mean-level fit stays inside each band by this much; per-game noise moves simulated averages a little.
-  const GUARD_YPR_MARGIN = 0.5;
+  const GUARD_YPR_MARGIN = 1.0;
   const GUARD_CATCH_MARGIN = 0.02;
   const GUARD_SLACK_YPR = 1.5;
   const GUARD_SLACK_CATCH = 0.08;
@@ -2004,7 +2038,8 @@
       const calRec = +player._cal_rec || 0;
       const calYds = +player._cal_yds || 0;
       const fromCal = calRec > 0.05 && calYds > 0 ? clamp(calYds / calRec, band[0], band[1]) : null;
-      const model = clamp(guardNum(player._ypr, 11), band[0], band[1]);
+      const yprTrim = player.pos === "TE" ? V88.te_ypr : player.pos === "RB" ? V88.rb_ypr : 1;
+      const model = clamp(guardNum(player._ypr, 11) * yprTrim, band[0], band[1]);
       return fromCal == null ? model : clamp(0.8 * model + 0.2 * fromCal, band[0], band[1]);
     });
     let sy = 1;
@@ -4574,5 +4609,5 @@
     return board;
   }
 
-  return { simulateMatchup: simulateMatchup, validateSim: validateSim, inspectMatchup: inspectMatchup, mulberry32: mulberry32, successFactor: successFactor, successYardsMonotonic: successYardsMonotonic, injuryImpact: injuryImpact, unitImpact: unitImpact, buildParlayBoard: buildParlayBoard, jointParlayRate: jointParlayRate, legsContradict: legsContradict, autoParlays: autoParlays, attachModelHits: attachModelHits, rebuildAutos: rebuildAutos, parlayLabel: parlayLabel, parlayAmerican: parlayAmerican, parlayEv: parlayEv };
+  return { V88: V88, v88Td: v88Td, simulateMatchup: simulateMatchup, validateSim: validateSim, inspectMatchup: inspectMatchup, mulberry32: mulberry32, successFactor: successFactor, successYardsMonotonic: successYardsMonotonic, injuryImpact: injuryImpact, unitImpact: unitImpact, buildParlayBoard: buildParlayBoard, jointParlayRate: jointParlayRate, legsContradict: legsContradict, autoParlays: autoParlays, attachModelHits: attachModelHits, rebuildAutos: rebuildAutos, parlayLabel: parlayLabel, parlayAmerican: parlayAmerican, parlayEv: parlayEv };
 });

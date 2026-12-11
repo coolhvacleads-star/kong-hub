@@ -1,0 +1,60 @@
+"""v88: Nick's Notes by team and player (notes.json schema v2) and the persona's over-only rule."""
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import hub.nick_notes as nn  # noqa: E402
+from hub.live_restore import merge_notes  # noqa: E402
+from ingest_note import ingest, parse_issue  # noqa: E402
+
+BODY = "**Team:** DET\n**Player:** Jahmyr Gibbs (RB)\n**Kind:** player\n**Tag:** trust\n**Category:** Players\n**Sent:** Fri Dec 11, 2026, 12:32 PM CT\n**App:** kong-shell-v88\n\nRun game should go.\n\n---\nSent from Kong Hub Notes"
+
+
+def test_parse_issue_v2_and_legacy():
+    got = parse_issue(BODY)
+    assert (got["team"], got["player"], got["kind"], got["tag"], got["text"]) == ("DET", "Jahmyr Gibbs", "player", "trust", "Run game should go.")
+    old = parse_issue("**Category:** UI\n**Sent:** Sun Dec 6\n**App:** kong-shell-v87\n\nBigger nav labels\n\n---\nSent from Kong Hub Notes")
+    assert old["kind"] == "general" and old["team"] == "" and old["text"] == "Bigger nav labels"
+
+
+def test_ingest_and_merge_keep_team_and_player():
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "notes.json"
+        path.write_text(json.dumps({"notes": [{"id": "1", "text": "old", "date": "a"}]}))
+        ingest(path, BODY, "issue-9")
+        blob = json.loads(path.read_text())
+        assert blob["version"] == 2 and len(blob["notes"]) == 2
+        new = [n for n in blob["notes"] if n["id"] == "issue-9"][0]
+        assert new["team"] == "DET" and new["player"] == "Jahmyr Gibbs"
+        merged = merge_notes({"notes": [{"id": "1", "text": "old", "date": "a"}]}, blob)
+        assert merged["version"] == 2 and any(n.get("player") == "Jahmyr Gibbs" for n in merged["notes"])
+
+
+def test_seeded_notes_file_is_valid_and_not_double_counted():
+    blob = json.loads((ROOT / "pwa" / "data" / "notes.json").read_text())
+    assert blob.get("version") == 2
+    seeds = [n for n in blob["notes"] if n.get("source") == "persona"]
+    assert len(seeds) >= 36
+    assert {n["team"] for n in seeds if n["kind"] == "player"} >= {"DET", "KC", "CAR", "TB", "BUF"}
+    assert all(n["kind"] != "player" or n["player"] for n in seeds)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "notes.json"
+        path.write_text(json.dumps({"version": 2, "notes": seeds}))
+        assert nn.hub_notes(path) == []
+
+
+def test_persona_never_plays_an_under():
+    nn.load.cache_clear()
+    for team, opp, pos, stat, line in (("PIT", "MIN", "RB", "rush_yds", 55.5), ("CHI", "GB", "QB", "pass_yds", 230.5), ("DET", "TB", "QB", "pass_yds", 250.5)):
+        for side in ("over", "under"):
+            res = nn.score_packet({"player": "Test Player", "team": team, "opp": opp, "stat": stat, "line": line, "chosen_side": side,
+                                   "chosen_price": -110, "pos": pos, "over_price": -110, "under_price": -110, "wind_mph": 25, "ol_edge": -2})
+            assert res["stance"] in {"over", "yes", "pass"}
+    picks = nn.pick_from_packets([{"player": "Jared Goff", "team": "DET", "opp": "GB", "stat": "pass_yds", "line": 250.5, "chosen_side": "under",
+                                   "chosen_price": -110, "pos": "QB", "over_price": -110, "under_price": -110}])
+    assert picks is None or picks["side"] in {"over", "yes"}

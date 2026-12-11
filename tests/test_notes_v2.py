@@ -58,3 +58,58 @@ def test_persona_never_plays_an_under():
     picks = nn.pick_from_packets([{"player": "Jared Goff", "team": "DET", "opp": "GB", "stat": "pass_yds", "line": 250.5, "chosen_side": "under",
                                    "chosen_price": -110, "pos": "QB", "over_price": -110, "under_price": -110}])
     assert picks is None or picks["side"] in {"over", "yes"}
+
+
+BATCH = """**Batch:** 3 notes
+**Sent:** Fri Dec 11, 2026, 1:52 PM CT
+**App:** kong-shell-v89
+
+### Note 1
+**Team:** DET
+**Player:** Jahmyr Gibbs (RB)
+**Kind:** player
+**Tag:** trust
+**Category:** Players
+**Sent:** Fri Dec 11, 2026, 1:52 PM CT
+
+Trust him, the run game should get going.
+
+### Note 2
+**Team:** KC
+**Player:** Travis Kelce (TE)
+**Kind:** player
+**Tag:** watch
+**Category:** Players
+**Sent:** Fri Dec 11, 2026, 1:52 PM CT
+
+Watch his snap count.
+
+### Note 3
+**Team:** BUF
+**Kind:** team
+**Tag:** trust
+**Category:** Teams
+**Sent:** Fri Dec 11, 2026, 1:52 PM CT
+
+Trust this offense at home.
+
+---
+Sent from Kong Hub Notes"""
+
+
+def test_batch_issue_files_every_note():
+    from ingest_note import ingest_all, parse_batch
+    got = parse_batch(BATCH)
+    assert [(g["team"], g["player"], g["kind"], g["tag"]) for g in got] == [
+        ("DET", "Jahmyr Gibbs", "player", "trust"), ("KC", "Travis Kelce", "player", "watch"), ("BUF", "", "team", "trust")]
+    assert got[0]["text"] == "Trust him, the run game should get going." and got[2]["text"] == "Trust this offense at home."
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "notes.json"
+        path.write_text(json.dumps({"version": 2, "notes": [{"id": "old", "text": "old", "date": "a"}]}))
+        filed = ingest_all(path, BATCH, "issue-50")
+        assert [f["id"] for f in filed] == ["issue-50-1", "issue-50-2", "issue-50-3"]
+        ingest_all(path, BATCH, "issue-50")  # re-filing the same issue does not duplicate
+        ingest_all(path, BODY, "issue-51")  # single-note issues still work
+        blob = json.loads(path.read_text())
+        ids = sorted(n["id"] for n in blob["notes"])
+        assert ids == ["issue-50-1", "issue-50-2", "issue-50-3", "issue-51", "old"] and blob["version"] == 2

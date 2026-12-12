@@ -1,0 +1,336 @@
+{
+  "generated_at": "2026-12-06T16:19:04Z",
+  "updated_ct": "Sun 10:19 AM CT",
+  "timezone": "America/Chicago",
+  "source": "session_compiler",
+  "note": "Compiled outside the GitHub Action from beat-writer posts (last 48 hours). The Action will replace this file automatically if an X_BEARER_TOKEN repo secret is added.",
+  "teams": {
+    "SF": [
+      {
+        "handle": "MaioccoNBCS",
+        "name": "Matt Maiocco",
+        "text": "Interestingly, Austen Pleasants now appears to be the 49ers’ top backup at four positions on the offensive line. He’s in line to get the start at right guard.",
+        "published_at": "2026-12-06T16:02:05Z",
+        "published_ct": "Sun 10:02 AM CT",
+        "url": "https://x.com/MaioccoNBCS/status/2129607319453614158",
+        "players": [
+          "Austen Pleasants"
+        ],
+        "impact": "-1 Backup Pleasants starts at RG; OL depth thin.",
+        "score": -1
+      },
+      {
+        "handle": "MaioccoNBCS",
+        "name": "Matt Maiocco",
+        "text": "QB Brock Purdy has arrived at the 49ers hotel in New Jersey. His game-status designation has been upgraded, which means he will start Sunday against the New York Giants.",
+        "published_at": "2026-12-06T00:05:22Z",
+        "published_ct": "Sat 6:05 PM CT",
+        "url": "https://x.com/MaioccoNBCS/status/2129366553791803433",
+        "players": [
+          "Brock Purdy"
+        ],
+        "impact": "+3 Purdy upgraded and will start vs NYG.",
+        "score": 3
+      },
+      {
+        "handle": "MaioccoNBCS",
+        "name": "Matt Maiocco",
+        "text": "The 49ers made no roster moves Saturday. WR Deebo Samuel (shoulder) has already been ruled out. The 49ers' five active receivers Sunday vs. NY Giants will be Mike Evans (questionable, Achilles), Keenan Allen, Jordan Watkins, Demarcus Robinson and Jacob Cowing.",
+        "published_at": "2026-12-05T22:06:54Z",
+        "published_ct": "Sat 4:06 PM CT",
+        "url": "https://x.com/MaioccoNBCS/status/2129336737377972396",
+        "players": [
+          "Deebo Samuel",
+          "Mike Evans",
+          "Keenan Allen",
+          "Jordan Watkins"
+        ],
+        "impact": "-2 Deebo Samuel ruled out; Evans questionable, Allen/Watkins get more targets.",
+        "score": -2
+      }
+    ],
+    "CIN": [
+      {
+        "handle": "pauldehnerjr",
+        "name": "Paul Dehner Jr.",
+        "text": "Bengals obviously covering thier bases with Joe Burrow (ankle), who is listed as questionable but expected to play. https://t.co/6p1NnL4NA5",
+        "published_at": "2026-12-05T21:02:33Z",
+        "published_ct": "Sat 3:02 PM CT",
+        "url": "https://x.com/pauldehnerjr/status/2129320546273988740",
+        "players": [
+          "Joe Burrow"
+        ],
+        "impact": "+1 Burrow questionable (ankle) but expected to play.",
+        "score": 1
+      },
+      {
+        "handle": "pauldehnerjr",
+        "name": "Paul Dehner Jr.",
+        "text": "#Bengals officially downgrade LB Demetrius Knight Jr. to OUT tomorrow after surfacing on the injury report Friday with a knee injury.",
+        "published_at": "2026-12-05T20:59:33Z",
+        "published_ct": "Sat 2:59 PM CT",
+        "url": "https://x.com/pauldehnerjr/status/2129319791815196806",
+        "players": [
+          "Demetrius Knight Jr."
+        ],
+        "impact": "-1 LB Knight downgraded to out.",
+        "score": -1
+      }
+    ],
+    "CLE": [
+      {
+        "handle": "MaryKayCabot",
+        "name": "Mary Kay Cabot",
+        "text": "#Browns WR Denzel Boston (quad) looks good in his pre-game workout with WR coach Christian Jones. I was told Saturday he has a real chance to face the #Bengals today. So far it looks positive.",
+        "published_at": "2026-12-06T14:54:29Z",
+        "published_ct": "Sun 8:54 AM CT",
+        "url": "https://x.com/MaryKayCabot/status/2129590305552814291",
+        "players": [
+          "Denzel Boston"
+        ],
+        "impact": "+2 Boston (quad) looked good pregame; trending to play vs CIN.",
+        "score": 2
+      },
+      {
+        "handle": "MaryKayCabot",
+        "name": "Mary Kay Cabot",
+        "text": "#Browns have signed TE Carsen Ryan to the active roster from the PS. To make room, they waived DE Jamree Kromah. In addition, the club elevated WR Jimmy Horn Jr. and TE Zaire Mitchell-Paden from the PS. Horn was Shedeur Sanders' Colorado teammate.",
+        "published_at": "2026-12-05T18:21:38Z",
+        "published_ct": "Sat 12:21 PM CT",
+        "url": "https://x.com/MaryKayCabot/status/2129280048888734167",
+        "players": [
+          "Jimmy Horn Jr.",
+          "Carsen Ryan"
+        ],
+        "impact": "0 Depth moves; Horn elevated as Sanders' former Colorado target.",
+        "score": 0
+      },
+      {
+        "handle": "MaryKayCabot",
+        "name": "Mary Kay Cabot",
+        "text": "#Browns TE Harold Fannin Jr. has cleared the concussion protocol and will face the #Bengals in Shedeur Sanders' 1st start at QB1. Denzel Boston (quad) still has a shot to play too.",
+        "published_at": "2026-12-05T18:19:32Z",
+        "published_ct": "Sat 12:19 PM CT",
+        "url": "https://x.com/MaryKayCabot/status/2129279522591932864",
+        "players": [
+          "Harold Fannin Jr.",
+          "Shedeur Sanders",
+          "Denzel Boston"
+        ],
+        "impact": "+2 Fannin cleared concussion protocol; Shedeur Sanders makes 1st start at QB1; Boston (quad) still has a shot.",
+        "score": 2
+      }
+    ],
+    "NE": [
+      {
+        "handle": "MikeReiss",
+        "name": "Mike Reiss",
+        "text": "Patriots transactions:\n\n🏈Released from roster: C/G Greg Van Roten\n\n🏈Activated from IR to roster: WR Romeo Doubs\n\n🏈Elevated from p-squad for game: LB Benton Whitley",
+        "published_at": "2026-12-05T21:01:50Z",
+        "published_ct": "Sat 3:01 PM CT",
+        "url": "https://x.com/MikeReiss/status/2129320366313177443",
+        "players": [
+          "Romeo Doubs"
+        ],
+        "impact": "+2 Doubs activated off IR, back in the WR rotation.",
+        "score": 2
+      }
+    ],
+    "TB": [
+      {
+        "handle": "gregauman",
+        "name": "Greg Auman",
+        "text": "To make room for activating WR Jalen McMillan off injured reserve, the Bucs waived guard Trevor Keegan. RB Josh Williams elevated from practice squad for depth Sunday.",
+        "published_at": "2026-12-05T22:06:09Z",
+        "published_ct": "Sat 4:06 PM CT",
+        "url": "https://x.com/gregauman/status/2129336550991241342",
+        "players": [
+          "Jalen McMillan",
+          "Josh Williams"
+        ],
+        "impact": "+1 McMillan activated off IR; Josh Williams elevated as RB depth.",
+        "score": 1
+      }
+    ],
+    "WSH": [
+      {
+        "handle": "john_keim",
+        "name": "John Keim",
+        "text": "Brandon Aiyuk has been meeting with WR coach Bobby Engram for around 40 minutes going over routes and releases in a small area outside the locker room.",
+        "published_at": "2026-12-06T15:44:35Z",
+        "published_ct": "Sun 9:44 AM CT",
+        "url": "https://x.com/john_keim/status/2129602915170136157",
+        "players": [
+          "Brandon Aiyuk"
+        ],
+        "impact": "0 Aiyuk pregame route work with WR coach; no status change.",
+        "score": 0
+      },
+      {
+        "handle": "john_keim",
+        "name": "John Keim",
+        "text": "Today’s roster moves: \nWR Dyami Brown activated from IR. No injury designation. \n\nLB Ale Kaho was placed on IR\n\nDT Ricky Barber was released \n\nOT Esa Pole signed off the Practice squad \n\nTwo elevated from the PS: WR Nick DeGennaro and LB Austin Keys",
+        "published_at": "2026-12-05T21:18:05Z",
+        "published_ct": "Sat 3:18 PM CT",
+        "url": "https://x.com/john_keim/status/2129324456057155873",
+        "players": [
+          "Dyami Brown"
+        ],
+        "impact": "+1 Dyami Brown activated from IR with no injury designation.",
+        "score": 1
+      }
+    ],
+    "NYG": [
+      {
+        "handle": "JordanRaanan",
+        "name": "Jordan Raanan",
+        "text": "Sneaky injury flying under the radar: Rookie G Francis Mauigoa (neck). He did little at Friday's practice. Doing little aside from watching early warmups. Not expecting Mauigoa to play vs. 49ers. Veteran Aaron Stinnie is next in line at right guard.",
+        "published_at": "2026-12-06T16:11:52Z",
+        "published_ct": "Sun 10:11 AM CT",
+        "url": "https://x.com/JordanRaanan/status/2129609782130778170",
+        "players": [
+          "Francis Mauigoa",
+          "Aaron Stinnie"
+        ],
+        "impact": "-1 RG Mauigoa (neck) not expected to play; Stinnie steps in.",
+        "score": -1
+      },
+      {
+        "handle": "JordanRaanan",
+        "name": "Jordan Raanan",
+        "text": "Good news on Malik Nabers. The heel is something you can play through. More uncertainty with Abdul Carter. A neck injury is not something you just play through. You're either cleared or you're not.",
+        "published_at": "2026-12-06T12:39:02Z",
+        "published_ct": "Sun 6:39 AM CT",
+        "url": "https://x.com/JordanRaanan/status/2129556220700660024",
+        "players": [
+          "Malik Nabers",
+          "Abdul Carter"
+        ],
+        "impact": "+2 Nabers (heel) trending to play; Carter (neck) uncertain.",
+        "score": 2
+      },
+      {
+        "handle": "JordanRaanan",
+        "name": "Jordan Raanan",
+        "text": "The Giants elevated RB Phil Mafah from the practice squad for Sunday's game against the 49ers, per source.  \n\nBackfield is Devin Singletary, Greg Desrosiers and Mafah.",
+        "published_at": "2026-12-05T21:30:24Z",
+        "published_ct": "Sat 3:30 PM CT",
+        "url": "https://x.com/JordanRaanan/status/2129327552850506124",
+        "players": [
+          "Devin Singletary",
+          "Phil Mafah",
+          "Greg Desrosiers"
+        ],
+        "impact": "0 Backfield set: Singletary, Desrosiers, Mafah.",
+        "score": 0
+      }
+    ],
+    "CHI": [
+      {
+        "handle": "CourtneyRCronin",
+        "name": "Courtney Cronin",
+        "text": "From @SportsCenter: The Bears are navigating life without Colston Loveland (knee), and it won't be easy. But Ben Johnson isn't looking for \"glorified receivers\" to fill the void at tight end.",
+        "published_at": "2026-12-06T13:15:17Z",
+        "published_ct": "Sun 7:15 AM CT",
+        "url": "https://x.com/CourtneyRCronin/status/2129565340837265679",
+        "players": [
+          "Colston Loveland"
+        ],
+        "impact": "-1 Loveland (knee) out; TE role by committee.",
+        "score": -1
+      },
+      {
+        "handle": "CourtneyRCronin",
+        "name": "Courtney Cronin",
+        "text": "The Bears elevated TE Qadir Ismail from the practice squad to game day roster. He’s the 3rd tight end behind Sam Roush and Stephen Carlson. \n\nTE Hayden Large (abdomen) was downgraded to OUT. He’ll remain on IR after returning to practice on Tuesday.",
+        "published_at": "2026-12-05T21:02:12Z",
+        "published_ct": "Sat 3:02 PM CT",
+        "url": "https://x.com/CourtneyRCronin/status/2129320458072006673",
+        "players": [
+          "Hayden Large",
+          "Qadir Ismail"
+        ],
+        "impact": "-1 TE Hayden Large out; Ismail is TE3.",
+        "score": -1
+      }
+    ],
+    "PHI": [
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "#Eagles elevated A.J. Dillon and Mason Reiger, Tank Bigsby downgraded to out",
+        "published_at": "2026-12-05T21:04:02Z",
+        "published_ct": "Sat 3:04 PM CT",
+        "url": "https://x.com/AaronWilson_NFL/status/2129320920284008785",
+        "players": [
+          "Tank Bigsby",
+          "A.J. Dillon"
+        ],
+        "impact": "-1 Tank Bigsby downgraded to out; Dillon elevated.",
+        "score": -1
+      }
+    ],
+    "TEN": [
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "#Titans activate Fernando Carmona, placed Chimere Dike on IR, Erick Hallett signed 53-man roster, Timmy Horne waived, elevated K.J. Osborn",
+        "published_at": "2026-12-05T21:27:40Z",
+        "published_ct": "Sat 3:27 PM CT",
+        "url": "https://x.com/AaronWilson_NFL/status/2129326864179356138",
+        "players": [
+          "Chimere Dike",
+          "K.J. Osborn"
+        ],
+        "impact": "-2 Chimere Dike to IR; Osborn elevated.",
+        "score": -2
+      }
+    ],
+    "ARI": [
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "#Cardinals promote Riley Wilson, elevated Phillip Dorsett, Jerome Ford, released Kingsley Eguakun",
+        "published_at": "2026-12-05T21:11:40Z",
+        "published_ct": "Sat 3:11 PM CT",
+        "url": "https://x.com/AaronWilson_NFL/status/2129322838616109492",
+        "players": [
+          "Jerome Ford",
+          "Phillip Dorsett"
+        ],
+        "impact": "0 Ford and Dorsett elevated for depth.",
+        "score": 0
+      }
+    ],
+    "MIN": [
+      {
+        "handle": "alec_lewis",
+        "name": "Alec Lewis",
+        "text": "New Ep of @AlecLewisShow with @PeteBercich talking Vikings offense, Jordan Addison's potential return, Bryce Young, Panthers matchup and much more... https://t.co/aBlUVQC86G",
+        "published_at": "2026-12-05T19:12:47Z",
+        "published_ct": "Sat 1:12 PM CT",
+        "url": "https://x.com/alec_lewis/status/2129292922210091136",
+        "players": [
+          "Jordan Addison"
+        ],
+        "impact": "0 Addison's potential return discussed — no status change confirmed.",
+        "score": 0
+      }
+    ],
+    "HOU": [
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "#Texans wide receiver Tank Dell set to play tonight vs. #Steelers despite shoulder injury, per league source. Dell was limited Friday and listed as questionable",
+        "published_at": "2026-12-06T13:54:30Z",
+        "published_ct": "Sun 7:54 AM CT",
+        "url": "https://x.com/AaronWilson_NFL/status/2129575212329140581",
+        "players": [
+          "Tank Dell"
+        ],
+        "impact": "+2 Dell (shoulder, Q) set to play SNF vs PIT.",
+        "score": 2
+      }
+    ]
+  }
+}

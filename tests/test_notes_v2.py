@@ -113,3 +113,41 @@ def test_batch_issue_files_every_note():
         blob = json.loads(path.read_text())
         ids = sorted(n["id"] for n in blob["notes"])
         assert ids == ["issue-50-1", "issue-50-2", "issue-50-3", "issue-51", "old"] and blob["version"] == 2
+
+
+def test_sync_issues_adds_notes_once_and_keeps_seeds():
+    from ingest_note import is_note_issue, sync_issues
+    issues = [
+        {"number": 1, "title": "Note: ATL Andy Dalton — old", "labels": [], "body": BODY},
+        {"number": 2, "title": "Notes batch 12/11: 3 notes", "labels": [], "body": BATCH},
+        {"number": 3, "title": "Notes batch 12/11: 3 notes", "labels": [], "body": BATCH},  # re-sent batch
+        {"number": 4, "title": "Unrelated", "labels": [], "body": "hello"},
+    ]
+    assert [is_note_issue(i) for i in issues] == [True, True, True, False]
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "notes.json"
+        path.write_text(json.dumps({"version": 2, "notes": [{"id": "seed-p-det-x", "text": "seed", "source": "persona"}]}))
+        res = sync_issues(path, [i for i in issues if is_note_issue(i)])
+        assert res["added"] == ["issue-1", "issue-2-1", "issue-2-2", "issue-2-3"] and res["duplicates_skipped"] == 3
+        assert sync_issues(path, issues[:3])["added"] == []
+        blob = json.loads(path.read_text())
+        assert len(blob["notes"]) == 5 and any(n["id"] == "seed-p-det-x" for n in blob["notes"])
+
+
+def test_sync_issues_adds_notes_once_and_keeps_seeds():
+    from ingest_note import is_note_issue, sync_issues
+    issues = [
+        {"number": 1, "title": "Note: ATL Andy Dalton — old", "labels": [], "body": BODY},
+        {"number": 2, "title": "Notes batch 12/11: 3 notes", "labels": [], "body": BATCH},
+        {"number": 3, "title": "Notes batch 12/11: 3 notes", "labels": [], "body": BATCH},  # re-sent batch
+        {"number": 4, "title": "Unrelated", "labels": [], "body": "hello"},
+    ]
+    assert [is_note_issue(i) for i in issues] == [True, True, True, False]
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "notes.json"
+        path.write_text(json.dumps({"version": 2, "notes": [{"id": "seed-p-det-x", "text": "seed", "source": "persona"}]}))
+        res = sync_issues(path, [i for i in issues if is_note_issue(i)])
+        assert res["added"] == ["issue-1", "issue-2-1", "issue-2-2", "issue-2-3"] and res["duplicates_skipped"] == 3
+        assert sync_issues(path, issues[:3])["added"] == []
+        blob = json.loads(path.read_text())
+        assert len(blob["notes"]) == 5 and any(n["id"] == "seed-p-det-x" for n in blob["notes"])

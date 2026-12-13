@@ -140,6 +140,9 @@ jobs:
         run: |
           mkdir -p pwa/data
           curl -sf https://coolhvacleads-star.github.io/kong-hub/data/warroom.json -o pwa/data/warroom.json.live && mv pwa/data/warroom.json.live pwa/data/warroom.json || echo "no live warroom.json"
+      - name: Pull Nick's notes from GitHub issues
+        continue-on-error: true
+        run: python scripts/ingest_note.py --from-github
       - name: Keep saved Notes
         run: python -c "from pathlib import Path; from hub.live_restore import carry_notes; print(carry_notes(Path('pwa/data')))"
       - name: Scan the public folder

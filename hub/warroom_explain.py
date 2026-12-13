@@ -163,6 +163,17 @@ def _breakeven(price):
 def numbers_line(engine: dict, packet: dict) -> str:
     """The card's hard numbers in one sentence: line, price, sim mean, hit %, no-vig %, EV."""
     side = packet.get("chosen_side") or "over"
+    if engine.get("pick_side") in {"over", "under"} and engine.get("pick_price") is not None:
+        # Big Buck Hunter's own side and price (his side can differ from the board side).
+        proj = engine.get("proj") or {}
+        bits = [f"line {packet.get('line')}", f"price {_price(engine['pick_price'])} at {packet.get('book') or 'the book'}"]
+        if proj.get("proj") is not None:
+            bits.append(f"my projection {proj['proj']:g} (L3 {proj['l3']:g}, season {proj['season']:g})")
+        bits.append(f"my number {_pct(engine.get('pick_p'))}% on the {engine['pick_side']}")
+        if engine.get("pick_ev") is not None:
+            e = round(engine["pick_ev"] * 100, 1)
+            bits.append(f"EV {'+' if e > 0 else ''}{e}% per unit")
+        return "My numbers: " + ", ".join(bits) + "."
     bits = []
     if packet.get("stat") != "anytime_td" and packet.get("line") is not None:
         bits.append(f"line {packet.get('line')}")
@@ -198,6 +209,10 @@ def _voice_reasons(key: str, engine: dict, packet: dict) -> list[str]:
         raw = sim if raw is None else raw
         lead = [f"the raw sim says {raw}%, and after the review blend and shrinking toward the {novig}% market with {sample} I land on {p}%"]
         lead += [r for r in base if r.startswith("he's averaged") or r.startswith("the sim averages")][:2]
+    elif key == "alpha" and engine.get("brief"):
+        lead = [engine["brief"]]
+        if packet.get("books_note"):
+            lead.append(packet["books_note"])
     elif key == "alpha":
         be = _breakeven(packet.get("chosen_price"))
         lead = [f"the book hung {_price(packet.get('chosen_price'))}, which only needs {be}% to break even, and I've got it at {p}%"]
@@ -324,7 +339,7 @@ def _new_input_reason(key: str, engine: dict, packet: dict) -> str | None:
 
 OPEN = {
     "professor": ("Class is in session. ", "The distribution doesn't care how you feel."),
-    "alpha": ("", "Thank you, books. I'll take the lunch money."),
+    "alpha": ("", "Trophy alts only. Thank you, books, I'll take the lunch money."),
     "actuary": ("Let me be the adult here. ", "Survive first, then compound."),
     "coordinator": ("I went to the film. ", "Football is played on the field, not the spreadsheet."),
     "nick_notes": ("", "If I didn't write it down, I don't bet it."),
@@ -344,6 +359,18 @@ def persona_why(key: str, engine: dict, packet: dict) -> str:
         if stance == "under":
             return reason + f" That's an under: {label}." + extra
         return reason + f" I take {label}." + extra
+    if key == "alpha" and engine.get("pick_side") in {"over", "under"} and engine.get("brief"):
+        label = pick_label(packet, engine["pick_side"])
+        pp, ev = _pct(engine.get("pick_p")), engine.get("pick_ev")
+        reasons = _voice_reasons(key, engine, packet)
+        pre, motto = OPEN.get(key, ("", ""))
+        if (ev or 0) > 0 and (engine.get("pick_p") or 0) >= 0.53:
+            tail = "; small stakes only on the alt" if engine.get("small_stake") else ""
+            open_ = f"I'm hunting {label} at {pp}%{tail}, because "
+        else:
+            reasons = [f"my {pp}% and the EV don't clear my bar"] + reasons[:3]
+            open_ = f"I'm passing on {label} because "
+        return pre + open_ + _join(reasons) + ". " + numbers_line(engine, packet) + " " + risk_for(packet, engine.get("pick_p")) + (" " + motto if motto else "")
     label = pick_label(packet)
     stance = engine.get("stance") or "pass"
     p = _pct(engine.get("p"))
@@ -365,6 +392,8 @@ def _potw_score(key: str, engine: dict, packet: dict):
     if key == "professor":
         return (p, ev or -99)
     if key == "alpha":
+        if engine.get("pick_ev") is not None:
+            return (engine["pick_ev"] * 100, float(engine.get("pick_p") or p))
         return (ev if ev is not None else -99, p)
     if key == "actuary":
         lo = engine.get("edge_lo")
@@ -410,6 +439,11 @@ def picks_of_week(cards: list[dict]) -> dict:
                 if ev is None or ev > 0:
                     scored.append(item)
             side_ok = scored or side_ok
+        elif key == "alpha":
+            # His own side and price (overs first; an under only when the over has no edge).
+            side_ok = [(c, pk, e) for c, pk, e in pool if (e.get("pick_ev") or 0) > 0 and e.get("pick_side")]
+            if not side_ok:
+                side_ok = [(c, pk, e) for c, pk, e in pool if not e.get("pick_side") and e.get("stance") == (pk.get("chosen_side") or "over") and (_ev_at(e.get("p"), pk.get("chosen_price")) or 0) > 0]
         else:
             side_ok = [(c, pk, e) for c, pk, e in pool if e.get("stance") == (pk.get("chosen_side") or "over") and (_ev_at(e.get("p"), pk.get("chosen_price")) or 0) > 0]
         if key == "actuary":
@@ -422,7 +456,7 @@ def picks_of_week(cards: list[dict]) -> dict:
         fresh = [t for t in ranked if t[1].get("id") not in taken]
         card, packet, engine = (fresh or ranked)[0]
         taken.add(packet.get("id"))
-        label = pick_label(packet)
+        label = pick_label(packet, engine.get("pick_side") if key == "alpha" else None)
         pre, motto = OPEN.get(key, ("", ""))
         reasons = _voice_reasons(key, engine, packet)
         if forced:
@@ -438,6 +472,7 @@ def picks_of_week(cards: list[dict]) -> dict:
         if lesson:
             why += " What I learned: " + lesson
         why += (" " + motto if motto else "")
+        hunter = key == "alpha" and engine.get("pick_side") in {"over", "under"}
         out[key] = {
             "persona": key,
             "name": (PERSONAS.get(key) or {}).get("name", key),
@@ -448,11 +483,11 @@ def picks_of_week(cards: list[dict]) -> dict:
             "game": packet.get("game"),
             "stat": packet.get("stat"),
             "line": packet.get("line"),
-            "side": (
+            "side": engine["pick_side"] if hunter else (
                 (engine.get("stance") if engine.get("stance") in {"over", "yes"} else ("yes" if packet.get("stat") == "anytime_td" else "over"))
                 if key == "nick_notes" else packet.get("chosen_side")
             ),
-            "price": (
+            "price": engine["pick_price"] if hunter and engine.get("pick_price") is not None else (
                 (packet.get("over_price") if packet.get("over_price") is not None else packet.get("chosen_price"))
                 if key == "nick_notes"
                 else packet.get("chosen_price")
@@ -461,11 +496,13 @@ def picks_of_week(cards: list[dict]) -> dict:
             "sim_mean": packet.get("sim_mean"),
             "sim_p": packet.get("sim_p_side"),
             "novig": packet.get("novig"),
-            "p": engine.get("p"),
-            "ev": None if _ev_at(engine.get("p"), packet.get("chosen_price")) is None else round(_ev_at(engine.get("p"), packet.get("chosen_price")) / 100, 4),
-            "stance": engine.get("stance"),
+            "p": engine["pick_p"] if hunter else engine.get("p"),
+            "ev": engine.get("pick_ev") if hunter else (None if _ev_at(engine.get("p"), packet.get("chosen_price")) is None else round(_ev_at(engine.get("p"), packet.get("chosen_price")) / 100, 4)),
+            "stance": engine["pick_side"] if hunter else engine.get("stance"),
             "forced": forced,
-            "stake_cap": 0.03 if (forced or (key == "nick_notes" and engine.get("small_stake"))) else None,
+            "stake_cap": 0.03 if (forced or (key in {"nick_notes", "alpha"} and engine.get("small_stake"))) else None,
+            **({"proj": (engine.get("proj") or {}).get("proj"), "l3": (engine.get("proj") or {}).get("l3"), "season_avg": (engine.get("proj") or {}).get("season"),
+                "opp_defense": (engine.get("proj") or {}).get("def_label"), "alt": engine.get("alt"), "under_flag": engine.get("pick_side") == "under"} if hunter else {}),
             "why": why if key != "nick_notes" else ((engine.get("reason") or engine.get("note") or why) + (" Small stake only." if engine.get("small_stake") else "")),
         }
     return out

@@ -501,7 +501,7 @@ function renderParlayDesk(app, data) {
     const sum = document.createElement("summary");
     sum.textContent = "Why the bots voted";
     box.append(sum);
-    const names = { professor: "The Professor", alpha: "Alpha", actuary: "The Actuary", coordinator: "The Coordinator", nick_notes: "Nick's Notes" };
+    const names = { professor: "The Professor", alpha: "Big Buck Hunter", actuary: "The Actuary", coordinator: "The Coordinator", nick_notes: "Nick's Notes" };
     desk.votes.forEach(vote => { if (vote.why) box.append(whyEl(vote.why, (names[vote.who] || vote.who) + ":")); });
     card.append(box);
   }
@@ -854,7 +854,7 @@ function gameParlays(gameId) {
   Object.values(game.entries || {}).forEach(entry => box.append(parlayEntryEl(entry, true)));
   return box;
 }
-const PERSONA_ICON = { professor: "🎓", alpha: "😎", actuary: "🧮", coordinator: "🏈", nick_notes: "🧠" };
+const PERSONA_ICON = { professor: "🎓", alpha: "🦌", actuary: "🧮", coordinator: "🏈", nick_notes: "🧠" };
 function picksOfWeek(data) {
   const wrap = document.createElement("section");
   wrap.className = "potw";
@@ -1052,7 +1052,7 @@ function loadReviewExtra(key, file) {
   });
   return undefined;
 }
-const PERSONA_NAMES = { professor: "The Professor", alpha: "Alpha", actuary: "The Actuary", coordinator: "The Coordinator", nick_notes: "Nick's Notes" };
+const PERSONA_NAMES = { professor: "The Professor", alpha: "Big Buck Hunter", actuary: "The Actuary", coordinator: "The Coordinator", nick_notes: "Nick's Notes" };
 function pct(x) { return x == null ? "—" : Math.round(x * 1000) / 10 + "%"; }
 function reviewTable(cols, rows) {
   const wrap = document.createElement("div");

@@ -204,6 +204,16 @@ def _flagged(projected: float, role: float | None, games: int) -> bool:
     return projected > HIGH * role and projected - role >= 1.0
 
 
+LOOSE_MULT, LOOSE_ADD = 1.35, 0.6
+
+
+def _flagged_loose(projected: float, role: float | None, games: int) -> bool:
+    if role is None or games < 2:
+        return False
+    cap = float(role) * LOOSE_MULT + LOOSE_ADD
+    return projected > 1.5 * cap and projected - cap >= 1.0
+
+
 def _weights_for(mates: list[dict], kind: str) -> list[float]:
     out = []
     for player in mates:
@@ -252,19 +262,25 @@ def apply_high_usage_cap(players: list[dict]) -> list[dict]:
     def cap_group(group: list[dict], field: str, role_key: str, kind: str, ypc_key: str | None) -> None:
         if not group:
             return
-        if kind == "carries" and skip_car:
-            return
-        if kind == "targets" and skip_tgt:
-            return
+        loose = (kind == "carries" and skip_car) or (kind == "targets" and skip_tgt)
         before = {id(p): _num(p.get(field)) for p in group}
         cuts = []
         for player in group:
             role = player.get(role_key)
             proj = before[id(player)]
             n = int(player.get("role_n") or len(player.get("role_log") or []))
-            if not _flagged(proj, role, n):
+            if loose:
+                # A teammate is out, so extra work is real. But a part-timer still can't jump past his own role
+                # by more than a share of it: Ridley (1.1 targets, 35% snaps) does not become a 5-target WR.
+                snap = player.get("snap_pct_l3") if player.get("snap_pct_l3") is not None else player.get("snap_pct")
+                snap = _snap(snap)
+                if snap is None or snap >= 0.55 or not _flagged_loose(proj, role, n):
+                    continue  # full-time players keep their vacated work; only part-timers are held to role
+                cap = max(0.0, float(role)) * LOOSE_MULT + LOOSE_ADD
+            elif not _flagged(proj, role, n):
                 continue
-            cap = max(0.0, float(role))
+            else:
+                cap = max(0.0, float(role))
             excess = proj - cap
             player[field] = cap
             if ypc_key and cap > 0 and player.get(ypc_key):

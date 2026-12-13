@@ -718,8 +718,10 @@ class Bundle:
         versus = _yards(games, pos)
         if not games or not overall:
             return {"games": 0, "mult": 1.0, "line": f"No career games vs {opponent} (2023–26)", "per_game": {}}
-        raw = versus / overall
-        mult = _shrink(len(games), raw, 4, 0.85, 1.18)
+        # Only the last two seasons count, and a thin split barely moves the number (1 game is ~8%, not 20%).
+        recent_games = [row for row in games if int(row.get("season") or 0) >= self.season - 1]
+        raw = max(0.5, min(2.0, _yards(recent_games, pos) / overall)) if recent_games else 1.0
+        mult = _shrink(len(recent_games), raw, 4 if len(recent_games) >= 3 else 12, 0.90, 1.12)
         per = _per_game(games, pos)
         line = _vs_line(opponent, len(games), pos, per)
         return {"games": len(games), "mult": round(mult, 3), "line": line, "per_game": per,
@@ -857,6 +859,23 @@ class Bundle:
         espn = self.espn.get(norm) or {}
         route_pct = clamp(snap_pct * ratio, 0.02, 0.96)
         logs = [row for row in self.weeks.get(norm, []) if row["team"] == team]
+        # Current role only: this season's games on this club (last 3 weighted most). Old seasons are dropped once he has 4 games.
+        cur_logs = [row for row in logs if int(row["season"]) == self.season and 0 < int(row["week"]) < self.week and _active(row, pos)]
+        blended = blended_route_tprr(cur_logs, current, ratio, self._team_dropbacks(team))
+        if blended and blended.get("tprr") is not None:
+            cur_all = [row for row in logs if int(row["season"]) == self.season and 0 < int(row["week"]) < self.week]
+            yards = sum(row["rec_yards"] or 0 for row in cur_all)
+            recs = sum(row["receptions"] or 0 for row in cur_all)
+            ypr = yards / recs if recs else None
+            total_routes = (blended["routes_pg"] or 0) * len(cur_logs)
+            return {
+                "routes_per_game": _round(blended["routes_pg"], 1),
+                "route_pct": _round(blended["route_pct"], 3),
+                "tprr": _round(blended["tprr"], 3),
+                "yprr": _round(yards / total_routes, 2) if total_routes else None,
+                "ypr": _round(ypr, 2) if ypr else None,
+                "source": (source or "snap_calibration") + "+last3",
+            }
         games = len({(row["season"], row["week"]) for row in logs if _active(row, pos)}) or len(snap_rows) or 1
         targets = sum(row["targets"] or 0 for row in logs)
         yards = sum(row["rec_yards"] or 0 for row in logs)
@@ -1226,10 +1245,17 @@ def qb_pass_rates(logs: list, team: str, *, ramp: float = RAMP_SHARE, snaps: lis
     def weekly(rows: list):
         if not rows:
             return None, None, None, None, 0.0
-        attempts = per_week(rows, "pass_attempts", snaps)
-        completions = per_week(rows, "completions", snaps)
-        yards = per_week(rows, "pass_yards", snaps)
-        touchdowns = per_week(rows, "pass_tds", snaps)
+        _all, last3 = split_recent(rows)
+        recent = len(_all) >= 4
+
+        def rate(key):
+            season = per_week(rows, key, snaps)
+            return recent_blend(per_week(last3, key, snaps), season) if recent and season is not None else season
+
+        attempts = rate("pass_attempts")
+        completions = rate("completions")
+        yards = rate("pass_yards")
+        touchdowns = rate("pass_tds")
         n_att = sum(float(row.get("pass_attempts") or 0) for row in rows)
         # A week file that never copied passing_tds stores 0 on every start.
         if attempts and attempts >= 15 and (touchdowns or 0) < 0.15:
@@ -1285,9 +1311,18 @@ def usage_rate(logs: list, team: str, *, ramp: float = RAMP_SHARE, snaps: list |
     if not source:
         return {}
     scale = 1.0 if source is here else ramp
-    targets = per_week(source, "targets", snaps)
-    carries = per_week(source, "carries", snaps)
-    yards = per_week(source, "rec_yards", snaps)
+    def rate(key):
+        season = per_week(source, key, snaps)
+        if scale < 1 or season is None:
+            return season
+        _rows, last3 = split_recent(source)
+        if len(_rows) < 4:
+            return season
+        return recent_blend(per_week(last3, key, snaps), season)
+
+    targets = rate("targets")
+    carries = rate("carries")
+    yards = rate("rec_yards")
     found = {"ramp": scale < 1}
     if targets is not None:
         found["tgt_pg"] = round(targets * scale, 2)
@@ -1414,6 +1449,68 @@ def usage_splits(logs: list, games: dict, opponent: str, sunday: str, routes: di
         return packed
 
     return {"rushing": bundle("rush"), "receiving": bundle("rec")}
+
+
+RECENT_W = 0.60  # weight on the last 3 games; the rest is the 2026 season
+FAR_BELOW = 0.50  # last 3 under half the season rate: trust the last 3 almost entirely
+
+
+def recent_weight(l3: float | None, season: float | None) -> float:
+    if l3 is None or not season or season <= 0:
+        return 1.0 if l3 is not None else 0.0
+    return 0.85 if l3 < FAR_BELOW * season else RECENT_W
+
+
+def recent_blend(l3: float | None, season: float | None) -> float | None:
+    """Current-role rate: last 3 games weighted most, then the season. A role collapse (last 3 far below season) is trusted."""
+    if l3 is None:
+        return season
+    if season is None:
+        return l3
+    w = recent_weight(l3, season)
+    return w * l3 + (1.0 - w) * season
+
+
+def split_recent(rows: list, n: int = 3) -> tuple[list, list]:
+    """(season rows, last-n rows) one row per week, oldest first."""
+    by_week: dict[int, dict] = {}
+    for row in rows:
+        wk = int(row.get("week") or 0)
+        if wk > 0:
+            by_week[wk] = row
+    ordered = [by_week[w] for w in sorted(by_week)]
+    return ordered, ordered[-n:]
+
+
+def blended_route_tprr(cur_rows: list, snaps_cur: list, ratio: float, team_drops: float | None) -> dict | None:
+    """Route share and targets per route from this season's games on this club, last 3 weighted most.
+
+    cur_rows: this season's active game rows (targets, rec_yards, week). snaps_cur: this season's offense_pct rows.
+    Returns None when there are fewer than 4 current-season games (callers fall back to the older path).
+    """
+    rows, l3_rows = split_recent(cur_rows)
+    if len(rows) < 4 or not snaps_cur or not ratio:
+        return None
+    pcts = {int(r["week"]): float(r["offense_pct"]) for r in snaps_cur if r.get("offense_pct")}
+    if not pcts:
+        return None
+    szn_snap = sum(pcts.values()) / len(pcts)
+    l3_weeks = [int(r["week"]) for r in l3_rows]
+    l3_snaps = [pcts[w] for w in l3_weeks if w in pcts]
+    l3_snap = sum(l3_snaps) / len(l3_snaps) if l3_snaps else szn_snap
+    w_snap = recent_weight(l3_snap, szn_snap)
+    snap_eff = w_snap * l3_snap + (1.0 - w_snap) * szn_snap
+    route_pct = clamp(snap_eff * ratio, 0.02, 0.96)
+    out = {"route_pct": route_pct, "snap_l3": l3_snap, "snap_szn": szn_snap}
+    if team_drops:
+        szn_routes = clamp(szn_snap * ratio, 0.02, 0.96) * team_drops * len(rows)
+        l3_routes = clamp(l3_snap * ratio, 0.02, 0.96) * team_drops * len(l3_rows)
+        szn_t = sum(float(r.get("targets") or 0) for r in rows) / szn_routes if szn_routes else None
+        l3_t = sum(float(r.get("targets") or 0) for r in l3_rows) / l3_routes if l3_routes else None
+        out["tprr"] = recent_blend(l3_t, szn_t)
+        out["tprr_l3"], out["tprr_szn"] = l3_t, szn_t
+        out["routes_pg"] = route_pct * team_drops
+    return out
 
 
 def _table(conn, name: str) -> bool:

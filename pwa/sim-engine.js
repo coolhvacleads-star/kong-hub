@@ -1557,7 +1557,8 @@
 
   function tdLambda(rate, line, price) {
     const threshold = Math.floor(+line) + 1;
-    const american = +price;
+    let american = +price;
+    if (american > -100 && american < 100) american = american >= 0 ? 100 : -100;
     const marketP = american > 0 ? 100 / (american + 100) : Math.abs(american) / (Math.abs(american) + 100);
     const modelP = poissonSf(+rate, threshold);
     let blended = 0.45 * modelP + 0.55 * marketP;

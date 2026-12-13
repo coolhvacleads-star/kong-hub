@@ -1329,6 +1329,8 @@ def _td_lambda(rate: float, line, price) -> float:
     """Poisson mean whose P(X >= line+0.5) sits within 3 points of the posted over."""
     threshold = int(float(line)) + 1
     american = float(price)
+    if -100.0 < american < 100.0:
+        american = 100.0 if american >= 0 else -100.0  # not a real American price (e.g. an averaged -4): treat as even money
     market_p = 100.0 / (american + 100.0) if american > 0 else abs(american) / (abs(american) + 100.0)
     model_p = _poisson_sf(float(rate), threshold)
     blended = 0.45 * model_p + 0.55 * market_p

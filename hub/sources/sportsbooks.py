@@ -307,7 +307,19 @@ def _posted_over(offers: dict, name: str, team: str, stat: str):
     prices = [offer.get("over") for offer in slot.values() if offer.get("over") is not None]
     if not prices:
         return None
-    return int(round(sum(int(price) for price in prices) / len(prices)))
+    # Average the implied probabilities, never the American prices: FD +102 and DK -111 average to "-4", which is not
+    # a price and made a 1.15-TD QB (Ward) project 0.44 passing TDs.
+    probs = []
+    for price in prices:
+        price = float(price)
+        if -100 < price < 100:
+            continue
+        probs.append(100.0 / (price + 100.0) if price > 0 else -price / (-price + 100.0))
+    if not probs:
+        return None
+    prob = sum(probs) / len(probs)
+    prob = min(max(prob, 0.01), 0.99)
+    return int(round(100.0 * (1.0 - prob) / prob)) if prob < 0.5 else -int(round(100.0 * prob / (1.0 - prob)))
 
 
 def _posted_lines(offers: dict, name: str, team: str, stat: str) -> list[float]:

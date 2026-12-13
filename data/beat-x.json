@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-13T00:58:56Z",
-  "updated_ct": "Sat 6:58 PM CT",
+  "generated_at": "2026-12-13T16:15:04Z",
+  "updated_ct": "Sun 10:15 AM CT",
   "timezone": "America/Chicago",
   "source": "session_compiler",
   "note": "Compiled outside the GitHub Action from beat-writer posts (last 48 hours). The Action will replace this file automatically if an X_BEARER_TOKEN repo secret is added.",
@@ -9,16 +9,13 @@
       {
         "handle": "jamisonhensley",
         "name": "Jamison Hensley",
-        "text": "In addition to OLB Trey Hendrickson being ruled out, Ravens WR Rashod Bateman is doubtful with an illness that has kept him out of practice all week.\n\nRight guard Vega Ioane is questionable after not practicing Friday. \n\nKicker Tyler Loop is questionable after being limited all week. If Loop isn’t activated off IR on Saturday, Riley Patterson will be Baltimore’s kicker for the fourth straight game.  https://t.co/8GylZVZW0F",
-        "published_at": "2026-12-11T20:18:07Z",
-        "published_ct": "Fri 2:18 PM CT",
-        "url": "https://x.com/jamisonhensley/status/2131483690282934414",
-        "players": [
-          "Rashod Bateman",
-          "Trey Hendrickson"
-        ],
-        "impact": "-1 Bateman doubtful (illness), Hendrickson out; thin WR room.",
-        "score": -1
+        "text": "Buccaneers (4-8) at Ravens (4-8)\n\n🏟️ M&T Bank Stadium\n🕰️ 1PM\n☀️ 54 degrees with no rain\n🎰 Ravens by 2.5",
+        "published_at": "2026-12-13T15:23:53Z",
+        "url": "https://x.com/jamisonhensley/status/2132134419133542514",
+        "players": [],
+        "impact": "0 Clean weather in Baltimore: 54°, no rain.",
+        "score": 0,
+        "published_ct": "Sun 9:23 AM CT"
       },
       {
         "handle": "jamisonhensley",
@@ -33,6 +30,20 @@
         ],
         "impact": "0 Loop stays on IR; Patterson kicks again.",
         "score": 0
+      },
+      {
+        "handle": "jamisonhensley",
+        "name": "Jamison Hensley",
+        "text": "In addition to OLB Trey Hendrickson being ruled out, Ravens WR Rashod Bateman is doubtful with an illness that has kept him out of practice all week.\n\nRight guard Vega Ioane is questionable after not practicing Friday. \n\nKicker Tyler Loop is questionable after being limited all week. If Loop isn’t activated off IR on Saturday, Riley Patterson will be Baltimore’s kicker for the fourth straight game.  https://t.co/8GylZVZW0F",
+        "published_at": "2026-12-11T20:18:07Z",
+        "published_ct": "Fri 2:18 PM CT",
+        "url": "https://x.com/jamisonhensley/status/2131483690282934414",
+        "players": [
+          "Rashod Bateman",
+          "Trey Hendrickson"
+        ],
+        "impact": "-1 Bateman doubtful (illness), Hendrickson out; thin WR room.",
+        "score": -1
       }
     ],
     "BUF": [
@@ -54,15 +65,18 @@
       {
         "handle": "CourtneyRCronin",
         "name": "Courtney Cronin",
-        "text": "D'Andre Swift was limited for a 3rd straight day and is officially QUESTIONABLE vs. Miami. Same designation for TE Hayden Large\n\nKyler Gordon (shoulder) carries no injury designation. He's good to go. \n\nNo Josh Blackwell (ankle), Colston Loveland (knee). https://t.co/zqzdpVOp9T",
-        "published_at": "2026-12-11T19:18:40Z",
-        "published_ct": "Fri 1:18 PM CT",
-        "url": "https://x.com/CourtneyRCronin/status/2131468730458869769",
+        "text": "No D'Andre Swift for the Bears today. Smart move to give him a game off as he manages his knee injury to be fresh for a stretch run of Buffalo, Green Bay, Detroit and Minnesota.\n\nKyle Monangai steps into RB1 with Salvon Ahmed and Roschon Johnson behind him.",
+        "published_at": "2026-12-13T11:37:28Z",
+        "url": "https://x.com/CourtneyRCronin/status/2132077440872956006",
         "players": [
-          "D'Andre Swift"
+          "D'Andre Swift",
+          "Kyle Monangai",
+          "Salvon Ahmed",
+          "Roschon Johnson"
         ],
-        "impact": "-1 Swift questionable, limited all week; run game risk.",
-        "score": -1
+        "impact": "+2 Monangai: Swift OUT, Monangai is RB1 vs MIA.",
+        "score": 2,
+        "published_ct": "Sun 5:37 AM CT"
       },
       {
         "handle": "BradBiggs",
@@ -76,6 +90,19 @@
         ],
         "impact": "0 Blackwell to IR (ankle).",
         "score": 0
+      },
+      {
+        "handle": "CourtneyRCronin",
+        "name": "Courtney Cronin",
+        "text": "D'Andre Swift was limited for a 3rd straight day and is officially QUESTIONABLE vs. Miami. Same designation for TE Hayden Large\n\nKyler Gordon (shoulder) carries no injury designation. He's good to go. \n\nNo Josh Blackwell (ankle), Colston Loveland (knee). https://t.co/zqzdpVOp9T",
+        "published_at": "2026-12-11T19:18:40Z",
+        "published_ct": "Fri 1:18 PM CT",
+        "url": "https://x.com/CourtneyRCronin/status/2131468730458869769",
+        "players": [
+          "D'Andre Swift"
+        ],
+        "impact": "-1 Swift questionable, limited all week; run game risk.",
+        "score": -1
       }
     ],
     "CIN": [
@@ -93,17 +120,17 @@
     ],
     "CLE": [
       {
-        "handle": "ScottPetrak",
-        "name": "Scott Petrak",
-        "text": "Browns rule out RB Quinshon Judkins (concussion) for Sunday vs. Falcons.\n\nDT Mike Hall Jr. listed as questionable. Everyone else good to go.",
-        "published_at": "2026-12-11T18:22:09Z",
-        "published_ct": "Fri 12:22 PM CT",
-        "url": "https://x.com/ScottPetrak/status/2131454508278452478",
+        "handle": "MaryKayCabot",
+        "name": "Mary Kay Cabot",
+        "text": "Not raining here at Huntington Bank Field a few hours before #Browns #Falcons but it’s in the forecast beginning around 2.",
+        "published_at": "2026-12-13T15:50:10Z",
+        "url": "https://x.com/MaryKayCabot/status/2132141034801176823",
         "players": [
-          "Quinshon Judkins"
+          "Shedeur Sanders"
         ],
-        "impact": "-2 Judkins OUT (concussion); backfield goes committee.",
-        "score": -2
+        "impact": "-1 Rain expected ~2 PM in Cleveland; slight ding to passing.",
+        "score": -1,
+        "published_ct": "Sun 9:50 AM CT"
       },
       {
         "handle": "ScottPetrak",
@@ -117,6 +144,19 @@
         ],
         "impact": "+1 Boston (quad) won't have reps managed.",
         "score": 1
+      },
+      {
+        "handle": "ScottPetrak",
+        "name": "Scott Petrak",
+        "text": "Browns rule out RB Quinshon Judkins (concussion) for Sunday vs. Falcons.\n\nDT Mike Hall Jr. listed as questionable. Everyone else good to go.",
+        "published_at": "2026-12-11T18:22:09Z",
+        "published_ct": "Fri 12:22 PM CT",
+        "url": "https://x.com/ScottPetrak/status/2131454508278452478",
+        "players": [
+          "Quinshon Judkins"
+        ],
+        "impact": "-2 Judkins OUT (concussion); backfield goes committee.",
+        "score": -2
       }
     ],
     "ATL": [
@@ -149,6 +189,20 @@
       }
     ],
     "DET": [
+      {
+        "handle": "davebirkett",
+        "name": "Dave Birkett",
+        "text": "With Jahmyr Gibbs' status for today uncertain, here's some reading on Sione Vaki and how far he's come playing the running back position",
+        "published_at": "2026-12-13T14:21:26Z",
+        "url": "https://x.com/davebirkett/status/2132118702615093431",
+        "players": [
+          "Jahmyr Gibbs",
+          "Sione Vaki"
+        ],
+        "impact": "-2 Gibbs game-day uncertain; Vaki in line for work if he sits.",
+        "score": -2,
+        "published_ct": "Sun 8:21 AM CT"
+      },
       {
         "handle": "davebirkett",
         "name": "Dave Birkett",
@@ -198,6 +252,19 @@
       {
         "handle": "AaronWilson_NFL",
         "name": "Aaron Wilson",
+        "text": "#Texans rookie linebacker Wade Woodaz, a 6-foot-4, 235-pound fourth-round draft pick and converted safety from @ClemsonFB, makes his first #NFL start Sunday vs. #Commanders, per a league source.",
+        "published_at": "2026-12-13T01:31:42Z",
+        "url": "https://x.com/AaronWilson_NFL/status/2131924992820498506",
+        "players": [
+          "Wade Woodaz"
+        ],
+        "impact": "0 Rookie LB first start; minor defensive note.",
+        "score": 0,
+        "published_ct": "Sat 7:31 PM CT"
+      },
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
         "text": "#Texans list wide receiver Tank Dell as questionable, but he is expected to play despite a shoulder injury that limited him earlier in the week in practice. Dell was a full participant today and told us Thursday he is good to go.",
         "published_at": "2026-12-11T21:15:44Z",
         "published_ct": "Fri 3:15 PM CT",
@@ -225,19 +292,6 @@
     ],
     "WSH": [
       {
-        "handle": "JPFinlayNBCS",
-        "name": "JP Finlay",
-        "text": "Was hard to know in the moment but Dan Quinn sure hinted on Friday that Brandon Aiyuk might not play against Houston: “whenever somebody's had a significant time off, having the time to practice is the first priority. Making sure body's right, skills are right and that. And then after that, you work back into it.”",
-        "published_at": "2026-12-12T17:53:30Z",
-        "published_ct": "Sat 11:53 AM CT",
-        "url": "https://x.com/JPFinlayNBCS/status/2131809684927492152",
-        "players": [
-          "Brandon Aiyuk"
-        ],
-        "impact": "-1 Quinn hinted Aiyuk may sit vs HOU.",
-        "score": -1
-      },
-      {
         "handle": "john_keim",
         "name": "John Keim",
         "text": "Today’s roster moves \n… WR Luke McCaffrey placed on injured reserve. \n… LB Austin Keys signed off the practice squad \n… two players elevated off the PS: WR \nJaden Bradley and DT Byron Cowart",
@@ -249,6 +303,19 @@
           "Jaden Bradley"
         ],
         "impact": "-1 McCaffrey to IR; Bradley elevated.",
+        "score": -1
+      },
+      {
+        "handle": "JPFinlayNBCS",
+        "name": "JP Finlay",
+        "text": "Was hard to know in the moment but Dan Quinn sure hinted on Friday that Brandon Aiyuk might not play against Houston: “whenever somebody's had a significant time off, having the time to practice is the first priority. Making sure body's right, skills are right and that. And then after that, you work back into it.”",
+        "published_at": "2026-12-12T17:53:30Z",
+        "published_ct": "Sat 11:53 AM CT",
+        "url": "https://x.com/JPFinlayNBCS/status/2131809684927492152",
+        "players": [
+          "Brandon Aiyuk"
+        ],
+        "impact": "-1 Quinn hinted Aiyuk may sit vs HOU.",
         "score": -1
       }
     ],
@@ -282,19 +349,6 @@
         ],
         "impact": "-1 Willis not activated; McCord starts vs CHI.",
         "score": -1
-      },
-      {
-        "handle": "OmarKelly",
-        "name": "Omar Kelly",
-        "text": "Ollie Gordon II is doubtful for Sunday’s game against the Bears. He will miss the entire week of practice.",
-        "published_at": "2026-12-11T15:44:15Z",
-        "published_ct": "Fri 9:44 AM CT",
-        "url": "https://x.com/OmarKelly/status/2131414771211587599",
-        "players": [
-          "Ollie Gordon II"
-        ],
-        "impact": "-1 Gordon doubtful, no practice all week.",
-        "score": -1
       }
     ],
     "MIN": [
@@ -309,22 +363,6 @@
           "Isaiah Rodgers"
         ],
         "impact": "+1 Rodgers could practice next week.",
-        "score": 1
-      }
-    ],
-    "NE": [
-      {
-        "handle": "MikeReiss",
-        "name": "Mike Reiss",
-        "text": "Offensive snaps vs. Vikings:\n\n🏈 TE Eli Raridon: 33 snaps, 0 targets\n\n🏈 WR Romeo Doubs increases workload in 2nd game since return from\nIR, playing 46 after 17 last week\n\n🏈 Kyle Williams - healthy scratch as WR5, with Mike Vrabel saying game-plan called for more 2-WR sets https://t.co/xXMuG6GZWx",
-        "published_at": "2026-12-11T13:12:32Z",
-        "published_ct": "Fri 7:12 AM CT",
-        "url": "https://x.com/MikeReiss/status/2131376590840037565",
-        "players": [
-          "Romeo Doubs",
-          "Eli Raridon"
-        ],
-        "impact": "+1 Doubs jumped to 46 snaps in 2nd game back.",
         "score": 1
       }
     ],
@@ -345,6 +383,19 @@
       {
         "handle": "art_stapleton",
         "name": "Art Stapleton",
+        "text": "Jaxson Dart, Brian Burns + Greg Newsome not traveling with Giants to Seattle, mostly due to long flight + where their rehab stands now.\n\nJohn Harbaugh noted good chance Dart is on two trips after this one (DET and DAL), Burns may as well. Newsome could be off IR to play in DET.",
+        "published_at": "2026-12-11T21:33:33Z",
+        "published_ct": "Fri 3:33 PM CT",
+        "url": "https://x.com/art_stapleton/status/2131502673228709932",
+        "players": [
+          "Jaxson Dart"
+        ],
+        "impact": "-1 Dart not traveling; unlikely to play this year.",
+        "score": -1
+      },
+      {
+        "handle": "art_stapleton",
+        "name": "Art Stapleton",
         "text": "NY Giants' final injury report vs Seahawks. Who's in, who's out? No designations for Cam Skattebo, Malik Nabers, Abdul Carter or Francis Mauigoa, so all will play in Seattle https://t.co/L6g3QBX971 via @northjersey",
         "published_at": "2026-12-11T21:22:51Z",
         "published_ct": "Fri 3:22 PM CT",
@@ -355,19 +406,6 @@
         ],
         "impact": "+1 No designation for Skattebo or Nabers; both play.",
         "score": 1
-      },
-      {
-        "handle": "art_stapleton",
-        "name": "Art Stapleton",
-        "text": "Jaxson Dart, Brian Burns + Greg Newsome not traveling with Giants to Seattle, mostly due to long flight + where their rehab stands now.\n\nJohn Harbaugh noted good chance Dart is on two trips after this one (DET and DAL), Burns may as well. Newsome could be off IR to play in DET.",
-        "published_at": "2026-12-11T21:33:33Z",
-        "published_ct": "Fri 3:33 PM CT",
-        "url": "https://x.com/art_stapleton/status/2131502673228709932",
-        "players": [
-          "Jaxson Dart"
-        ],
-        "impact": "-1 Dart not traveling; unlikely to play this year.",
-        "score": -1
       }
     ],
     "NYJ": [
@@ -477,6 +515,20 @@
       }
     ],
     "TB": [
+      {
+        "handle": "gregauman",
+        "name": "Greg Auman",
+        "text": "Bowles said Tucker’s job is to go in for Irving, so I’d think he would get the larger share in that scenario.",
+        "published_at": "2026-12-13T12:05:02Z",
+        "url": "https://x.com/gregauman/status/2132084378444435667",
+        "players": [
+          "Bucky Irving",
+          "Sean Tucker"
+        ],
+        "impact": "+1 Tucker is the direct Irving backup; larger share if Irving sits.",
+        "score": 1,
+        "published_ct": "Sun 6:05 AM CT"
+      },
       {
         "handle": "gregauman",
         "name": "Greg Auman",

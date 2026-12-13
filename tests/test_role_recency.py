@@ -31,3 +31,11 @@ def test_part_timer_is_capped_even_when_a_teammate_is_out():
     rc.apply_high_usage_cap([out_wr, ridley, tate, other])
     assert ridley["_weight"] < 2.5
     assert tate["_weight"] >= 7.34  # full-time starter keeps the vacated work (and gets some of Ridley's)
+
+
+def test_qb_touchdowns_not_recency_blended():
+    logs = [{"team": "TEN", "week": w, "season": 2026, "pass_attempts": 34, "completions": 21, "pass_yards": 230,
+             "pass_tds": t} for w, t in zip(range(1, 10), [2, 2, 1, 2, 2, 1, 2, 0, 0])]
+    out = nf.qb_pass_rates(logs, "TEN")
+    szn = sum([2, 2, 1, 2, 2, 1, 2, 0, 0]) / 9
+    assert out["pass_td_pg"] > 0.8 * szn

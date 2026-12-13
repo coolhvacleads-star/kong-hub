@@ -1255,7 +1255,7 @@ def qb_pass_rates(logs: list, team: str, *, ramp: float = RAMP_SHARE, snaps: lis
         attempts = rate("pass_attempts")
         completions = rate("completions")
         yards = rate("pass_yards")
-        touchdowns = rate("pass_tds")
+        touchdowns = per_week(rows, "pass_tds", snaps)  # TDs are too lumpy for a 3-game blend (a 0-TD stretch is not a role change)
         n_att = sum(float(row.get("pass_attempts") or 0) for row in rows)
         # A week file that never copied passing_tds stores 0 on every start.
         if attempts and attempts >= 15 and (touchdowns or 0) < 0.15:

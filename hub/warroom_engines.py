@@ -17,9 +17,9 @@ PERSONAS = {
         "motto": "The distribution doesn't care how you feel.",
     },
     "alpha": {
-        "name": "Alpha",
-        "personality": "Arrogant market winner. Thinks the books are slow and loves taking their lunch money. Talks about price, closing line and EV like trophies, but still only bets numbers that are real.",
-        "motto": "The price is the trophy.",
+        "name": "Big Buck Hunter",
+        "personality": "Arrogant market hunter in blaze orange. Reads the last three games, checks who the defense is, and when his number runs far past the book's he hunts the biggest alt line he can still defend. Talks price, closing line and EV like trophies on the wall, loves taking the books' lunch money, and never claims a price he can't see.",
+        "motto": "Trophy alts only. The price is the trophy.",
     },
     "actuary": {
         "name": "The Actuary",
@@ -144,7 +144,7 @@ def professor(packet: dict) -> dict:
     }
 
 
-def alpha(packet: dict) -> dict:
+def _alpha_legacy(packet: dict) -> dict:
     sim = packet.get("sim_p_side")
     novig = packet.get("novig")
     ev = packet.get("ev")
@@ -180,6 +180,93 @@ def alpha(packet: dict) -> dict:
         "note": note,
         "cites": ["ev", "novig", "sim_p_side"] + (["line_move"] if move else []) + (["best_price"] if packet.get("best_price") is not None else []),
     }
+
+
+def _imp(price):
+    if price is None:
+        return None
+    price = float(price)
+    return 100.0 / (price + 100.0) if price > 0 else -price / (-price + 100.0)
+
+
+def _ordinal(n) -> str:
+    n = int(n)
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def _alpha_hunt(packet: dict) -> dict:
+    """Big Buck Hunter: last-3 form x opponent defense -> projection -> pick side and the alt-line hunt."""
+    from hub import alpha_form as af
+    stat, line, form = packet.get("stat"), packet.get("line"), packet.get("form")
+    if stat not in af.SPEC or not isinstance(form, dict) or line is None:
+        return {"hunt": "no last-3 form on file for this prop; priced off the sim"}
+    proj = af.project(form, packet.get("sim_mean"), packet.get("dvp"), packet.get("injury_status"), stat)
+    if proj is None:
+        return {"hunt": "no last-3 form on file for this prop; priced off the sim"}
+    line = float(line)
+    p_model = af.p_over(stat, proj["proj"], line)
+    if p_model is None:
+        return {"hunt": "no spread model for this stat; priced off the sim"}
+    over_price, under_price = packet.get("over_price"), packet.get("under_price")
+    io, iu = _imp(over_price), _imp(under_price)
+    nv_over = io / (io + iu) if io is not None and iu is not None else (io if io is not None else 0.5)
+    p_over = nv_over + max(-af.GUTSY_EDGE, min(af.GUTSY_EDGE, af.MODEL_WEIGHT * (p_model - nv_over)))
+    ev_over = None if over_price is None else ev_per_unit(p_over, int(over_price))
+    ev_under = None if under_price is None else ev_per_unit(1.0 - p_over, int(under_price))
+    # Overs first. An under is only his side when the over is not +EV and the under clears 5%.
+    if ev_over is not None and ev_over > 0:
+        side = "over"
+    elif ev_under is not None and ev_under >= 0.05 and proj["proj"] < line:
+        side = "under"
+    else:
+        side = "over"
+    p_pick = p_over if side == "over" else 1.0 - p_over
+    price = over_price if side == "over" else under_price
+    ev_pick = None if price is None else round(ev_per_unit(p_pick, int(price)), 4)
+    alt = af.hunt(stat, line, proj["proj"], side, packet.get("alt_ladder")) if (ev_pick is not None and ev_pick > -0.02) or side == "over" else None
+    bits = [f"L3 {proj['l3']:g} vs season {proj['season']:g} ({proj['games']} g)"]
+    if proj.get("def_label"):
+        bits.append(proj["def_label"])
+    bits.append(f"I project {proj['proj']:g} against the {line:g} line")
+    if proj.get("limited"):
+        bits.append("limited status, so I lean less on the last three")
+    if alt and alt.get("listed"):
+        bits.append(f"hunt: {side.upper()} {alt['line']:g} at {alt['price']:+d} ({alt.get('book') or 'listed'}), hits {round(alt['p'] * 100)}%, EV {round(alt['ev'] * 100, 1)}%")
+    elif alt:
+        bits.append(f"hunt: {side.upper()} {alt['line']:g} alt, hits {round(alt['p'] * 100)}% in my book; breakeven {alt['breakeven']:+d}, I need {alt['need_price']:+d} or better. "
+                    "No alt price on the free feed, so check DK/FD before you take it")
+    elif ev_pick is not None:
+        bits.append(f"main line it is: {side.upper()} {line:g} at {int(price):+d}, EV {round(ev_pick * 100, 1)}%")
+    if side == "under":
+        bits.append("UNDER: only the under carries the edge")
+    small = bool(alt)
+    return {"proj": proj, "hunt_p_over": round(p_over, 4), "pick_side": side, "pick_price": price, "pick_p": round(p_pick, 4),
+            "pick_ev": ev_pick, "alt": alt, "small_stake": small, "brief": "; ".join(bits)}
+
+
+def alpha(packet: dict) -> dict:
+    out = _alpha_legacy(packet)
+    stat = packet.get("stat")
+    if stat == "anytime_td" and packet.get("chosen_price") is not None and int(packet["chosen_price"]) >= 150:
+        out["small_stake"] = True  # anytime TD at +150 or longer: small stakes only
+    try:
+        hunt = _alpha_hunt(packet)
+    except Exception as exc:
+        hunt = {"hunt": f"hunt skipped ({type(exc).__name__})"}
+    if "proj" not in hunt:
+        out["note"] = out["note"] + "; " + hunt.get("hunt", "")
+        return out
+    side = packet.get("chosen_side") or "over"
+    # Pool math: p stays the probability of the packet's own side, now from his projection.
+    p = hunt["hunt_p_over"] if side in {"over", "yes"} else 1.0 - hunt["hunt_p_over"]
+    games = packet.get("vs_opp_games")
+    lo, hi = _band(p, games, 4)
+    out.update({"p": round(p, 4), "lo": lo, "hi": hi, "stance": _stance(p, side), "note": hunt["brief"] + "; " + out["note"],
+                "cites": out["cites"] + ["l3", "season_avg", "dvp", "projection"]})
+    out.update({k: hunt[k] for k in ("proj", "pick_side", "pick_price", "pick_p", "pick_ev", "alt", "brief")})
+    if hunt.get("small_stake"):
+        out["small_stake"] = True
+    return out
 
 
 def actuary(packet: dict, professor_p: float) -> dict:

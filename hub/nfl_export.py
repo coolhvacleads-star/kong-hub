@@ -39,6 +39,9 @@ from hub.util import utcnow
 PWA_DIR = Path(__file__).resolve().parent.parent / "pwa"
 GHOST_NAME = re.compile(r"^[A-Z]\.[A-Za-z][A-Za-z'\-]*$")
 ROTATION = {"QB": 2, "RB": 3, "WR": 4, "TE": 2}
+# ESPN-active pass catchers the depth chart's 4-WR cut drops (12/14 MNF: Roman Wilson was treated as absent, Travis Hunter was missing).
+# Kept as an extra WR, active, when ESPN's injury feed lists him Active.
+KEEP_BEYOND_ROTATION = {"roman wilson": "PIT", "travis hunter": "JAX"}
 STATS = (
     "pass_yds", "pass_td", "completions", "pass_att", "interceptions",
     "rush_yds", "rush_att", "rush_td",
@@ -534,6 +537,7 @@ def _side_blob(features: dict, players: list[dict], team: str, sunday: dict, blo
     notes = {normalize_person(row["name"]): row.get("note") or "" for row in sunday.get("injuries") or []}
     rows = []
     seen = set()
+    espn_cleared = {normalize_person(row["name"]) for row in sunday.get("injuries") or [] if str(row.get("status") or "").strip().lower() == "active"}
 
     def add(name: str, pos: str, depth: int) -> None:
         if GHOST_NAME.match(name or ""):
@@ -547,7 +551,7 @@ def _side_blob(features: dict, players: list[dict], team: str, sunday: dict, blo
         seen.add(key)
         matches = [player for player in players if normalize_person(player["player_name"]) == key]
         prior = max(matches, key=lambda player: (player.get("carries_n") or 0) + (player.get("targets_n") or 0) + (player.get("pass_attempts_n") or 0)) if matches else None
-        if key in blocked:
+        if key in blocked and not (KEEP_BEYOND_ROTATION.get(key) == team and key in espn_cleared):
             status = "out"
         elif key in tags:
             status = "Q"
@@ -555,7 +559,7 @@ def _side_blob(features: dict, players: list[dict], team: str, sunday: dict, blo
             status = "active"
         rows.append({
             "name": name,
-            "pos": (prior or {}).get("position") or pos,
+            "pos": pos if key in KEEP_BEYOND_ROTATION else ((prior or {}).get("position") or pos),
             "depth": depth,
             "status": status,
             "note": notes.get(key) or (tags.get(key) or {}).get("injury_note") or "",
@@ -591,6 +595,10 @@ def _side_blob(features: dict, players: list[dict], team: str, sunday: dict, blo
         chosen = active[:limit]
         for index, row in enumerate(chosen):
             row["depth"] = index
+        for row in active[limit:]:
+            if KEEP_BEYOND_ROTATION.get(normalize_person(row["name"])) == team and pos == "WR":
+                row["depth"] = len(chosen)
+                chosen = chosen + [row]
         # Keep one out player as the volume source so backups can absorb his share.
         if inactive:
             chosen = chosen + inactive[:1]

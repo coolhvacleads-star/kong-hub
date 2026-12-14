@@ -21,6 +21,8 @@ ENTRANTS = {
     "nick_notes": {"name": "Nick's Notes", "icon": "🧠", "style": "Nick's notes + soft matchups"},
     "kong": {"name": "KONG", "icon": "🦍", "style": "built to beat the field"},
 }
+QB_FORM_STATS = {"pass_yds", "completions"}
+QB_MIN_ATT = 10  # a quarterback week only counts as form when he really played (a backup's 0-for-1 or mop-up week is not his level)
 FORM_COL = {"pass_yds": "pass_yards", "completions": "completions", "rush_yds": "rush_yards", "rush_att": "carries",
             "receptions": "receptions", "rec_yds": "rec_yards"}
 DVP_GROUP = {"rec_yds": {"WR": "WR_REC", "TE": "TE_REC", "RB": "RB_REC"}, "receptions": {"WR": "WR_REC", "TE": "TE_REC", "RB": "RB_REC"},
@@ -64,10 +66,11 @@ def load_form(season: int, week: int, db_path: Path | None = None) -> dict:
         return out
     try:
         conn = sqlite3.connect(str(db_path))
-        cols = ", ".join(sorted(set(FORM_COL.values())))
+        extra = ["pass_attempts"]
+        cols = ", ".join(sorted(set(FORM_COL.values()) | set(extra)))
         rows = conn.execute(f"SELECT player_name, week, {cols} FROM nfl_player_weeks WHERE season=? AND week<? ORDER BY week",
                             (int(season), int(week))).fetchall()
-        names = ["player_name", "week"] + sorted(set(FORM_COL.values()))
+        names = ["player_name", "week"] + sorted(set(FORM_COL.values()) | set(extra))
         by: dict = {}
         for row in rows:
             rec = dict(zip(names, row))
@@ -76,7 +79,8 @@ def load_form(season: int, week: int, db_path: Path | None = None) -> dict:
             ordered = [weeks[w] for w in sorted(weeks)]
             out[name] = {}
             for stat, col in FORM_COL.items():
-                vals = [float(r[col] or 0.0) for r in ordered]
+                weeks_used = [r for r in ordered if float(r.get("pass_attempts") or 0.0) >= QB_MIN_ATT] if stat in QB_FORM_STATS else ordered
+                vals = [float(r[col] or 0.0) for r in weeks_used]
                 if len(vals) >= 4:
                     out[name][stat] = (sum(vals[-3:]) / 3.0, sum(vals) / len(vals), len(vals))
         conn.close()

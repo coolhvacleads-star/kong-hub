@@ -1,0 +1,264 @@
+{
+ "version": 1,
+ "built_at": "2026-12-16T18:40:39Z",
+ "for": "hub/war_learning.py: read-only lessons from Nick's real slips",
+ "legs": [
+  {
+   "slip": "fd-2026-12-13-A",
+   "week": 14,
+   "player": "Kenneth Walker III",
+   "market": "rec_yds",
+   "leg": "Kenneth Walker III 10+ rec yds",
+   "result": "win",
+   "margin": 6.5,
+   "tags": [
+    "hit as expected"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-A",
+   "week": 14,
+   "player": "Emmett Johnson",
+   "market": "rec_yds",
+   "leg": "Emmett Johnson 10+ rec yds",
+   "result": "loss",
+   "margin": -9.5,
+   "tags": [
+    "volume miss",
+    "role cut",
+    "script flip"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-A",
+   "week": 14,
+   "player": "Chase Brown",
+   "market": "rec_yds",
+   "leg": "Chase Brown 15+ rec yds",
+   "result": "win",
+   "margin": 15.5,
+   "tags": [
+    "hit as expected"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-A",
+   "week": 14,
+   "player": "Xavier Worthy",
+   "market": "rec_yds",
+   "leg": "Xavier Worthy 15+ rec yds",
+   "result": "loss",
+   "margin": -14.5,
+   "tags": [
+    "volume miss",
+    "targets, no catches",
+    "script flip"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-A",
+   "week": 14,
+   "player": "Mike Gesicki",
+   "market": "rec_yds",
+   "leg": "Mike Gesicki 10+ rec yds",
+   "result": "win",
+   "margin": 29.5,
+   "tags": [
+    "hit as expected"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-A",
+   "week": 14,
+   "player": "Josh Downs",
+   "market": "rec_yds",
+   "leg": "Josh Downs 40+ rec yds",
+   "result": "loss",
+   "margin": -22.5,
+   "tags": [
+    "short of the number"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-A",
+   "week": 14,
+   "player": "Rashee Rice",
+   "market": "rec_yds",
+   "leg": "Rashee Rice 30+ rec yds",
+   "result": "loss",
+   "margin": -4.5,
+   "tags": [
+    "short of the number"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-A",
+   "week": 14,
+   "player": "Travis Kelce",
+   "market": "rec_yds",
+   "leg": "Travis Kelce 30+ rec yds",
+   "result": "win",
+   "margin": 70.5,
+   "tags": [
+    "hit as expected"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-A",
+   "week": 14,
+   "player": "Andrei Iosivas",
+   "market": "rec_yds",
+   "leg": "Andrei Iosivas 10+ rec yds",
+   "result": "loss",
+   "margin": -9.5,
+   "tags": [
+    "volume miss",
+    "role cut"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-A",
+   "week": 14,
+   "player": "Cyrus Allen",
+   "market": "rec_yds",
+   "leg": "Cyrus Allen 10+ rec yds",
+   "result": "win",
+   "margin": 28.5,
+   "tags": [
+    "hit as expected"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-B",
+   "week": 14,
+   "player": "Cam Ward",
+   "market": "pass_td",
+   "leg": "Cam Ward O1.5 pass TDs",
+   "result": "win",
+   "margin": 0.5,
+   "tags": [
+    "barely cashed"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-B",
+   "week": 14,
+   "player": "Sione Vaki",
+   "market": "rush_yds",
+   "leg": "Sione Vaki 60+ rush yds",
+   "result": "loss",
+   "margin": -23.5,
+   "tags": [
+    "volume miss"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-B",
+   "week": 14,
+   "player": "Xavier Restrepo",
+   "market": "receptions",
+   "leg": "Xavier Restrepo 4+ receptions",
+   "result": "win",
+   "margin": 0.5,
+   "tags": [
+    "barely cashed"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-B",
+   "week": 14,
+   "player": "Amon-Ra St. Brown",
+   "market": "rec_yds",
+   "leg": "Amon-Ra St. Brown 60+ rec yds",
+   "result": "win",
+   "margin": 32.5,
+   "tags": [
+    "hit as expected"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-B",
+   "week": 14,
+   "player": "Kyle Monangai",
+   "market": "anytime_td",
+   "leg": "Kyle Monangai anytime TD -205",
+   "result": "win",
+   "margin": 0.5,
+   "tags": [
+    "hit as expected"
+   ],
+   "clv_pts": 2.5
+  },
+  {
+   "slip": "fd-2026-12-13-B",
+   "week": 14,
+   "player": "Jonathan Taylor",
+   "market": "anytime_td",
+   "leg": "SGP IND @ PHI +272",
+   "result": "win",
+   "margin": 0.5,
+   "tags": [
+    "hit as expected"
+   ],
+   "clv_pts": null
+  },
+  {
+   "slip": "fd-2026-12-13-B",
+   "week": 14,
+   "player": "Saquon Barkley",
+   "market": "anytime_td",
+   "leg": "SGP IND @ PHI +272",
+   "result": "loss",
+   "margin": -0.5,
+   "tags": [
+    "script flip"
+   ],
+   "clv_pts": null
+  }
+ ],
+ "tag_counts": {
+  "hit as expected": 8,
+  "volume miss": 4,
+  "role cut": 2,
+  "script flip": 3,
+  "targets, no catches": 1,
+  "short of the number": 2,
+  "barely cashed": 2
+ },
+ "slip_process": [
+  {
+   "id": "fd-2026-12-13-A",
+   "week": 14,
+   "result": "loss",
+   "legs": 10,
+   "process": [
+    "bad bet: long ladder",
+    "bad bet: role/volume risk"
+   ]
+  },
+  {
+   "id": "fd-2026-12-13-B",
+   "week": 14,
+   "result": "loss",
+   "legs": 6,
+   "process": [
+    "bad bet: long ladder",
+    "bad bet: role/volume risk"
+   ]
+  }
+ ]
+}

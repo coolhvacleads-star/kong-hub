@@ -1,0 +1,1506 @@
+{
+ "version": 1,
+ "built_at": "2026-12-16T18:40:39Z",
+ "sources": "Grades: ESPN final box scores. Snaps: nflverse snap counts. Weather/roof/TD scorers: nflverse play-by-play. Closing lines and sim projections: hub pick archive (last capture before kickoff). Season usage: nflverse weekly stats.",
+ "analysis_only": true,
+ "aggregate": {
+  "slips": 2,
+  "settled": 2,
+  "record": {
+   "win": 0,
+   "loss": 2
+  },
+  "net_dollars": -10.3,
+  "net_units": -2.06,
+  "unit_dollars": 5.0,
+  "charged": 10.3,
+  "legs": 16,
+  "legs_hit": 9,
+  "leg_hit_pct": 0.562,
+  "selections": 17,
+  "selections_hit": 10,
+  "clv_avg_pts": 2.5,
+  "clv_n": 1,
+  "one_leg_away": 0,
+  "by_leg_count": {
+   "6+": {
+    "slips": 2,
+    "won": 0,
+    "net": -10.3
+   }
+  },
+  "top_lessons": [
+   {
+    "tag": "hit as expected",
+    "count": 8,
+    "text": "Hit as expected."
+   },
+   {
+    "tag": "volume miss",
+    "count": 4,
+    "text": "Volume miss: the player got far fewer targets or carries than his season norm or the projection. Check role and workload before taking alt yards."
+   },
+   {
+    "tag": "script flip",
+    "count": 3,
+    "text": "Script flip: the game went the wrong way for this player's role."
+   },
+   {
+    "tag": "role cut",
+    "count": 2,
+    "text": "Role cut: snap share dropped 20+ points vs his recent games. Snap share is the first thing to check."
+   },
+   {
+    "tag": "short of the number",
+    "count": 2,
+    "text": "Short of the number with normal volume."
+   },
+   {
+    "tag": "barely cashed",
+    "count": 2,
+    "text": "Barely cashed: won by 1 or less. Thin margin."
+   },
+   {
+    "tag": "targets, no catches",
+    "count": 1,
+    "text": "Targets with no catches: a low alt can still die on drops or throwaways."
+   }
+  ],
+  "learning": [
+   "Long ladders: 2 tickets with 6+ legs lost even though 9 of 16 legs hit. Every leg has to land.",
+   "Volume miss: the player got far fewer targets or carries than his season norm or the projection. Check role and workload before taking alt yards. (4 missed legs)",
+   "Script flip: the game went the wrong way for this player's role. (3 missed legs)",
+   "Role cut: snap share dropped 20+ points vs his recent games. Snap share is the first thing to check. (2 missed legs)",
+   "Short of the number with normal volume. (2 missed legs)",
+   "Targets with no catches: a low alt can still die on drops or throwaways. (1 missed leg)"
+  ]
+ },
+ "slips": [
+  {
+   "id": "fd-2026-12-13-A",
+   "label": "Slip A · KC @ CIN alt receiving ladder",
+   "date": "2026-12-13",
+   "week": 14,
+   "book": "FanDuel",
+   "type": "parlay",
+   "stake": 5,
+   "fee": 0.15,
+   "charged": 5.15,
+   "to_pay": 272.96,
+   "protect": "3% Bet Protect",
+   "legs_complete": false,
+   "note": "Only 10 legs were visible on the screenshot; the slip may have had more legs off-screen.",
+   "summary": {
+    "legs": 10,
+    "legs_hit": 5,
+    "legs_missed": 5,
+    "result": "loss",
+    "net": -5.15,
+    "charged": 5.15,
+    "verdict": "LOST. 5 legs missed: Emmett Johnson 10+ rec yds, Xavier Worthy 15+ rec yds, Josh Downs 40+ rec yds, Rashee Rice 30+ rec yds, Andrei Iosivas 10+ rec yds. A 10-leg ticket needs every leg; 5 of 10 hit (50%) and it still paid $0.",
+    "one_leg_away": false,
+    "process": [
+     "bad bet: long ladder",
+     "bad bet: role/volume risk"
+    ]
+   },
+   "legs": [
+    {
+     "player": "Kenneth Walker III",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "label": "Kenneth Walker III 10+ rec yds",
+     "price": null,
+     "actual": 16.0,
+     "team": "KC",
+     "snaps": {
+      "snaps": 50,
+      "pct": 0.81,
+      "prior3_pct": 0.62,
+      "prior_games": 1,
+      "team": "KC"
+     },
+     "alt": "10+",
+     "line": 9.5,
+     "side": "over",
+     "margin": 6.5,
+     "result": "win",
+     "box": {
+      "targets": 4.0,
+      "receptions": 3.0,
+      "rec_yds": 16.0,
+      "rush_att": 19.0,
+      "rush_yds": 59.0,
+      "pass_att": 0.0,
+      "completions": 0.0,
+      "pass_yds": 0.0,
+      "pass_td": 0.0,
+      "rush_td": 0.0,
+      "rec_td": 0.0,
+      "on_box_score": true
+     },
+     "close": {
+      "market": "rec_yds",
+      "line": 16.5,
+      "over": -113,
+      "under": -113,
+      "book": "fanduel",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 23.19,
+      "sim_p_over": 0.54
+     },
+     "season_usage": {
+      "games": 5,
+      "targets": 4.0,
+      "carries": 18.4,
+      "receptions": 3.4,
+      "rec_yds": 25.6,
+      "rush_yds": 79.0,
+      "pass_att": 0.0
+     },
+     "why": [
+      "Finished 16 rec yds. Needed 10+ rec yds: cleared by 6.5.",
+      "Targets: 4 (season avg 4.0 over last 5), 3 catches for 16 yds (5.3 per catch).",
+      "Snaps: 50 (81% of offense), prior 1-game avg 62%.",
+      "Hub sim projection 23.2, closing main line 16.5.",
+      "Game script: KC 20 - CIN 30, lost by 10; team plays 60.",
+      "Weather (nflverse game record): Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph.",
+      "CLV n/a: leg price not on the slip"
+     ],
+     "tags": [
+      "hit as expected"
+     ],
+     "context": {
+      "score": "KC 20 - CIN 30",
+      "plays": {
+       "KC": 60.0,
+       "CIN": 64.0
+      },
+      "roof": "outdoors",
+      "weather": "Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph",
+      "wind_mph": 7
+     }
+    },
+    {
+     "player": "Emmett Johnson",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "label": "Emmett Johnson 10+ rec yds",
+     "price": null,
+     "actual": 0.0,
+     "team": "KC",
+     "snaps": {
+      "snaps": 12,
+      "pct": 0.19,
+      "prior3_pct": 0.733,
+      "prior_games": 3,
+      "team": "KC"
+     },
+     "alt": "10+",
+     "line": 9.5,
+     "side": "over",
+     "margin": -9.5,
+     "result": "loss",
+     "box": {
+      "targets": 0.0,
+      "receptions": 0.0,
+      "rec_yds": 0.0,
+      "rush_att": 1.0,
+      "rush_yds": 4.0,
+      "pass_att": 0.0,
+      "completions": 0.0,
+      "pass_yds": 0.0,
+      "pass_td": 0.0,
+      "rush_td": 0.0,
+      "rec_td": 0.0,
+      "on_box_score": true
+     },
+     "close": {
+      "market": "rec_yds",
+      "line": 15.5,
+      "over": -113,
+      "under": -113,
+      "book": "draftkings",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 23.3,
+      "sim_p_over": 0.57
+     },
+     "season_usage": {
+      "games": 5,
+      "targets": 3.6,
+      "carries": 13.8,
+      "receptions": 3.4,
+      "rec_yds": 32.8,
+      "rush_yds": 62.0,
+      "pass_att": 0.0
+     },
+     "why": [
+      "Finished 0 rec yds. Needed 10+ rec yds: missed by 9.5.",
+      "Targets: 0 (season avg 3.6 over last 5), 0 catches for 0 yds.",
+      "Snaps: 12 (19% of offense), prior 3-game avg 73%.",
+      "Hub sim projection 23.3, closing main line 15.5.",
+      "Game script: KC 20 - CIN 30, lost by 10; team plays 60.",
+      "Weather (nflverse game record): Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph.",
+      "CLV n/a: leg price not on the slip"
+     ],
+     "tags": [
+      "volume miss",
+      "role cut",
+      "script flip"
+     ],
+     "context": {
+      "score": "KC 20 - CIN 30",
+      "plays": {
+       "KC": 60.0,
+       "CIN": 64.0
+      },
+      "roof": "outdoors",
+      "weather": "Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph",
+      "wind_mph": 7
+     }
+    },
+    {
+     "player": "Chase Brown",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "label": "Chase Brown 15+ rec yds",
+     "price": null,
+     "actual": 30.0,
+     "team": "CIN",
+     "snaps": {
+      "snaps": 60,
+      "pct": 0.82,
+      "prior3_pct": 0.607,
+      "prior_games": 3,
+      "team": "CIN"
+     },
+     "alt": "15+",
+     "line": 14.5,
+     "side": "over",
+     "margin": 15.5,
+     "result": "win",
+     "box": {
+      "targets": 5.0,
+      "receptions": 4.0,
+      "rec_yds": 30.0,
+      "rush_att": 17.0,
+      "rush_yds": 80.0,
+      "pass_att": 0.0,
+      "completions": 0.0,
+      "pass_yds": 0.0,
+      "pass_td": 0.0,
+      "rush_td": 1.0,
+      "rec_td": 0.0,
+      "on_box_score": true
+     },
+     "close": {
+      "market": "rec_yds",
+      "line": 20.5,
+      "over": -112,
+      "under": -112,
+      "book": "draftkings",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 22.03,
+      "sim_p_over": 0.41
+     },
+     "season_usage": {
+      "games": 5,
+      "targets": 5.4,
+      "carries": 8.2,
+      "receptions": 4.2,
+      "rec_yds": 25.4,
+      "rush_yds": 32.0,
+      "pass_att": 0.0
+     },
+     "why": [
+      "Finished 30 rec yds. Needed 15+ rec yds: cleared by 15.5.",
+      "Targets: 5 (season avg 5.4 over last 5), 4 catches for 30 yds (7.5 per catch).",
+      "Snaps: 60 (82% of offense), prior 3-game avg 61%.",
+      "Hub sim projection 22.0, closing main line 20.5.",
+      "Game script: KC 20 - CIN 30, won by 10; team plays 64.",
+      "Weather (nflverse game record): Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph.",
+      "CLV n/a: leg price not on the slip"
+     ],
+     "tags": [
+      "hit as expected"
+     ],
+     "context": {
+      "score": "KC 20 - CIN 30",
+      "plays": {
+       "KC": 60.0,
+       "CIN": 64.0
+      },
+      "roof": "outdoors",
+      "weather": "Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph",
+      "wind_mph": 7
+     }
+    },
+    {
+     "player": "Xavier Worthy",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "label": "Xavier Worthy 15+ rec yds",
+     "price": null,
+     "actual": 0.0,
+     "team": "KC",
+     "snaps": {
+      "snaps": 32,
+      "pct": 0.52,
+      "prior3_pct": 0.69,
+      "prior_games": 3,
+      "team": "KC"
+     },
+     "alt": "15+",
+     "line": 14.5,
+     "side": "over",
+     "margin": -14.5,
+     "result": "loss",
+     "box": {
+      "targets": 2.0,
+      "receptions": 0.0,
+      "rec_yds": 0.0,
+      "rush_att": 0.0,
+      "rush_yds": 0.0,
+      "pass_att": 0.0,
+      "completions": 0.0,
+      "pass_yds": 0.0,
+      "pass_td": 0.0,
+      "rush_td": 0.0,
+      "rec_td": 0.0,
+      "on_box_score": true
+     },
+     "close": {
+      "market": "rec_yds",
+      "line": 19.5,
+      "over": -116,
+      "under": -108,
+      "book": "draftkings",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 27.18,
+      "sim_p_over": 0.55
+     },
+     "season_usage": {
+      "games": 5,
+      "targets": 4.0,
+      "carries": 0.0,
+      "receptions": 2.2,
+      "rec_yds": 28.2,
+      "rush_yds": 0.0,
+      "pass_att": 0.0
+     },
+     "why": [
+      "Finished 0 rec yds. Needed 15+ rec yds: missed by 14.5.",
+      "Targets: 2 (season avg 4.0 over last 5), 0 catches for 0 yds.",
+      "Snaps: 32 (52% of offense), prior 3-game avg 69%.",
+      "Hub sim projection 27.2, closing main line 19.5.",
+      "Game script: KC 20 - CIN 30, lost by 10; team plays 60.",
+      "Weather (nflverse game record): Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph.",
+      "CLV n/a: leg price not on the slip"
+     ],
+     "tags": [
+      "volume miss",
+      "targets, no catches",
+      "script flip"
+     ],
+     "context": {
+      "score": "KC 20 - CIN 30",
+      "plays": {
+       "KC": 60.0,
+       "CIN": 64.0
+      },
+      "roof": "outdoors",
+      "weather": "Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph",
+      "wind_mph": 7
+     }
+    },
+    {
+     "player": "Mike Gesicki",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "label": "Mike Gesicki 10+ rec yds",
+     "price": null,
+     "actual": 39.0,
+     "team": "CIN",
+     "snaps": {
+      "snaps": 23,
+      "pct": 0.32,
+      "prior3_pct": 0.343,
+      "prior_games": 3,
+      "team": "CIN"
+     },
+     "alt": "10+",
+     "line": 9.5,
+     "side": "over",
+     "margin": 29.5,
+     "result": "win",
+     "box": {
+      "targets": 4.0,
+      "receptions": 2.0,
+      "rec_yds": 39.0,
+      "rush_att": 0.0,
+      "rush_yds": 0.0,
+      "pass_att": 0.0,
+      "completions": 0.0,
+      "pass_yds": 0.0,
+      "pass_td": 0.0,
+      "rush_td": 0.0,
+      "rec_td": 0.0,
+      "on_box_score": true
+     },
+     "close": {
+      "market": "rec_yds",
+      "line": 17.5,
+      "over": -116,
+      "under": -108,
+      "book": "draftkings",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 24.72,
+      "sim_p_over": 0.53
+     },
+     "season_usage": {
+      "games": 5,
+      "targets": 2.6,
+      "carries": 0.0,
+      "receptions": 2.0,
+      "rec_yds": 24.0,
+      "rush_yds": 0.0,
+      "pass_att": 0.0
+     },
+     "why": [
+      "Finished 39 rec yds. Needed 10+ rec yds: cleared by 29.5.",
+      "Targets: 4 (season avg 2.6 over last 5), 2 catches for 39 yds (19.5 per catch).",
+      "Snaps: 23 (32% of offense), prior 3-game avg 34%.",
+      "Hub sim projection 24.7, closing main line 17.5.",
+      "Game script: KC 20 - CIN 30, won by 10; team plays 64.",
+      "Weather (nflverse game record): Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph.",
+      "CLV n/a: leg price not on the slip"
+     ],
+     "tags": [
+      "hit as expected"
+     ],
+     "context": {
+      "score": "KC 20 - CIN 30",
+      "plays": {
+       "KC": 60.0,
+       "CIN": 64.0
+      },
+      "roof": "outdoors",
+      "weather": "Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph",
+      "wind_mph": 7
+     }
+    },
+    {
+     "player": "Josh Downs",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "label": "Josh Downs 40+ rec yds",
+     "price": null,
+     "actual": 17.0,
+     "team": "KC",
+     "snaps": {
+      "snaps": 37,
+      "pct": 0.6,
+      "prior3_pct": 0.323,
+      "prior_games": 3,
+      "team": "KC"
+     },
+     "alt": "40+",
+     "line": 39.5,
+     "side": "over",
+     "margin": -22.5,
+     "result": "loss",
+     "box": {
+      "targets": 5.0,
+      "receptions": 2.0,
+      "rec_yds": 17.0,
+      "rush_att": 0.0,
+      "rush_yds": 0.0,
+      "pass_att": 0.0,
+      "completions": 0.0,
+      "pass_yds": 0.0,
+      "pass_td": 0.0,
+      "rush_td": 0.0,
+      "rec_td": 0.0,
+      "on_box_score": true
+     },
+     "close": {
+      "market": "rec_yds",
+      "line": 50.5,
+      "over": -114,
+      "under": -110,
+      "book": "draftkings",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 43.9,
+      "sim_p_over": 0.33
+     },
+     "season_usage": {
+      "games": 5,
+      "targets": 6.0,
+      "carries": 0.0,
+      "receptions": 4.0,
+      "rec_yds": 47.0,
+      "rush_yds": 0.0,
+      "pass_att": 0.0
+     },
+     "why": [
+      "Finished 17 rec yds. Needed 40+ rec yds: missed by 22.5.",
+      "Targets: 5 (season avg 6.0 over last 5), 2 catches for 17 yds (8.5 per catch).",
+      "Snaps: 37 (60% of offense), prior 3-game avg 32%.",
+      "Hub sim projection 43.9, closing main line 50.5.",
+      "Game script: KC 20 - CIN 30, lost by 10; team plays 60.",
+      "Weather (nflverse game record): Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph.",
+      "CLV n/a: leg price not on the slip"
+     ],
+     "tags": [
+      "short of the number"
+     ],
+     "context": {
+      "score": "KC 20 - CIN 30",
+      "plays": {
+       "KC": 60.0,
+       "CIN": 64.0
+      },
+      "roof": "outdoors",
+      "weather": "Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph",
+      "wind_mph": 7
+     }
+    },
+    {
+     "player": "Rashee Rice",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "label": "Rashee Rice 30+ rec yds",
+     "price": null,
+     "actual": 25.0,
+     "team": "KC",
+     "snaps": {
+      "snaps": 40,
+      "pct": 0.65,
+      "prior3_pct": 0.633,
+      "prior_games": 3,
+      "team": "KC"
+     },
+     "alt": "30+",
+     "line": 29.5,
+     "side": "over",
+     "margin": -4.5,
+     "result": "loss",
+     "box": {
+      "targets": 4.0,
+      "receptions": 3.0,
+      "rec_yds": 25.0,
+      "rush_att": 0.0,
+      "rush_yds": 0.0,
+      "pass_att": 0.0,
+      "completions": 0.0,
+      "pass_yds": 0.0,
+      "pass_td": 0.0,
+      "rush_td": 0.0,
+      "rec_td": 0.0,
+      "on_box_score": true
+     },
+     "close": {
+      "market": "rec_yds",
+      "line": 44.5,
+      "over": -111,
+      "under": -111,
+      "book": "draftkings",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 55.99,
+      "sim_p_over": 0.53
+     },
+     "season_usage": {
+      "games": 5,
+      "targets": 6.2,
+      "carries": 0.0,
+      "receptions": 4.4,
+      "rec_yds": 51.0,
+      "rush_yds": 0.0,
+      "pass_att": 0.0
+     },
+     "why": [
+      "Finished 25 rec yds. Needed 30+ rec yds: missed by 4.5.",
+      "Targets: 4 (season avg 6.2 over last 5), 3 catches for 25 yds (8.3 per catch).",
+      "Snaps: 40 (65% of offense), prior 3-game avg 63%.",
+      "Hub sim projection 56.0, closing main line 44.5.",
+      "Game script: KC 20 - CIN 30, lost by 10; team plays 60.",
+      "Weather (nflverse game record): Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph.",
+      "CLV n/a: leg price not on the slip"
+     ],
+     "tags": [
+      "short of the number"
+     ],
+     "context": {
+      "score": "KC 20 - CIN 30",
+      "plays": {
+       "KC": 60.0,
+       "CIN": 64.0
+      },
+      "roof": "outdoors",
+      "weather": "Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph",
+      "wind_mph": 7
+     }
+    },
+    {
+     "player": "Travis Kelce",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "label": "Travis Kelce 30+ rec yds",
+     "price": null,
+     "actual": 100.0,
+     "team": "KC",
+     "snaps": {
+      "snaps": 54,
+      "pct": 0.87,
+      "prior3_pct": 0.807,
+      "prior_games": 3,
+      "team": "KC"
+     },
+     "alt": "30+",
+     "line": 29.5,
+     "side": "over",
+     "margin": 70.5,
+     "result": "win",
+     "box": {
+      "targets": 10.0,
+      "receptions": 7.0,
+      "rec_yds": 100.0,
+      "rush_att": 0.0,
+      "rush_yds": 0.0,
+      "pass_att": 0.0,
+      "completions": 0.0,
+      "pass_yds": 0.0,
+      "pass_td": 0.0,
+      "rush_td": 0.0,
+      "rec_td": 1.0,
+      "on_box_score": true
+     },
+     "close": {
+      "market": "rec_yds",
+      "line": 48.5,
+      "over": -112,
+      "under": -112,
+      "book": "draftkings",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 47.77,
+      "sim_p_over": 0.39
+     },
+     "season_usage": {
+      "games": 5,
+      "targets": 5.8,
+      "carries": 0.2,
+      "receptions": 3.8,
+      "rec_yds": 52.2,
+      "rush_yds": 0.2,
+      "pass_att": 0.0
+     },
+     "why": [
+      "Finished 100 rec yds. Needed 30+ rec yds: cleared by 70.5.",
+      "Targets: 10 (season avg 5.8 over last 5), 7 catches for 100 yds (14.3 per catch).",
+      "Snaps: 54 (87% of offense), prior 3-game avg 81%.",
+      "Hub sim projection 47.8, closing main line 48.5.",
+      "Game script: KC 20 - CIN 30, lost by 10; team plays 60.",
+      "Weather (nflverse game record): Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph.",
+      "CLV n/a: leg price not on the slip"
+     ],
+     "tags": [
+      "hit as expected"
+     ],
+     "context": {
+      "score": "KC 20 - CIN 30",
+      "plays": {
+       "KC": 60.0,
+       "CIN": 64.0
+      },
+      "roof": "outdoors",
+      "weather": "Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph",
+      "wind_mph": 7
+     }
+    },
+    {
+     "player": "Andrei Iosivas",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "label": "Andrei Iosivas 10+ rec yds",
+     "price": null,
+     "actual": 0.0,
+     "team": "CIN",
+     "snaps": {
+      "snaps": 15,
+      "pct": 0.21,
+      "prior3_pct": 0.745,
+      "prior_games": 2,
+      "team": "CIN"
+     },
+     "alt": "10+",
+     "line": 9.5,
+     "side": "over",
+     "margin": -9.5,
+     "result": "loss",
+     "box": {
+      "targets": 0.0,
+      "receptions": 0.0,
+      "rec_yds": 0.0,
+      "rush_att": 0.0,
+      "rush_yds": 0.0,
+      "pass_att": 0.0,
+      "completions": 0.0,
+      "pass_yds": 0.0,
+      "pass_td": 0.0,
+      "rush_td": 0.0,
+      "rec_td": 0.0,
+      "on_box_score": false
+     },
+     "close": {
+      "market": "rec_yds",
+      "line": 16.5,
+      "over": -111,
+      "under": -113,
+      "book": "draftkings",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 22.2,
+      "sim_p_over": 0.51
+     },
+     "season_usage": {
+      "games": 4,
+      "targets": 3.2,
+      "carries": 0.0,
+      "receptions": 2.0,
+      "rec_yds": 28.8,
+      "rush_yds": 0.0,
+      "pass_att": 0.0
+     },
+     "why": [
+      "Finished 0 rec yds. Needed 10+ rec yds: missed by 9.5.",
+      "Targets: 0 (season avg 3.2 over last 4), 0 catches for 0 yds.",
+      "Snaps: 15 (21% of offense), prior 2-game avg 74%.",
+      "Played snaps but recorded no stat in this market.",
+      "Hub sim projection 22.2, closing main line 16.5.",
+      "Game script: KC 20 - CIN 30, won by 10; team plays 64.",
+      "Weather (nflverse game record): Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph.",
+      "CLV n/a: leg price not on the slip"
+     ],
+     "tags": [
+      "volume miss",
+      "role cut"
+     ],
+     "context": {
+      "score": "KC 20 - CIN 30",
+      "plays": {
+       "KC": 60.0,
+       "CIN": 64.0
+      },
+      "roof": "outdoors",
+      "weather": "Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph",
+      "wind_mph": 7
+     }
+    },
+    {
+     "player": "Cyrus Allen",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "label": "Cyrus Allen 10+ rec yds",
+     "price": null,
+     "actual": 38.0,
+     "team": "KC",
+     "snaps": {
+      "snaps": 32,
+      "pct": 0.52,
+      "prior3_pct": 0.323,
+      "prior_games": 3,
+      "team": "KC"
+     },
+     "alt": "10+",
+     "line": 9.5,
+     "side": "over",
+     "margin": 28.5,
+     "result": "win",
+     "box": {
+      "targets": 3.0,
+      "receptions": 1.0,
+      "rec_yds": 38.0,
+      "rush_att": 0.0,
+      "rush_yds": 0.0,
+      "pass_att": 0.0,
+      "completions": 0.0,
+      "pass_yds": 0.0,
+      "pass_td": 0.0,
+      "rush_td": 0.0,
+      "rec_td": 1.0,
+      "on_box_score": true
+     },
+     "close": {
+      "market": "rec_yds",
+      "line": 11.5,
+      "over": -113,
+      "under": -113,
+      "book": "draftkings",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 21.46,
+      "sim_p_over": 0.63
+     },
+     "season_usage": {
+      "games": 5,
+      "targets": 2.8,
+      "carries": 0.0,
+      "receptions": 1.4,
+      "rec_yds": 23.8,
+      "rush_yds": 0.0,
+      "pass_att": 0.0
+     },
+     "why": [
+      "Finished 38 rec yds. Needed 10+ rec yds: cleared by 28.5.",
+      "Targets: 3 (season avg 2.8 over last 5), 1 catch for 38 yds (38.0 per catch).",
+      "Snaps: 32 (52% of offense), prior 3-game avg 32%.",
+      "Hub sim projection 21.5, closing main line 11.5.",
+      "Game script: KC 20 - CIN 30, lost by 10; team plays 60.",
+      "Weather (nflverse game record): Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph.",
+      "CLV n/a: leg price not on the slip"
+     ],
+     "tags": [
+      "hit as expected"
+     ],
+     "context": {
+      "score": "KC 20 - CIN 30",
+      "plays": {
+       "KC": 60.0,
+       "CIN": 64.0
+      },
+      "roof": "outdoors",
+      "weather": "Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph",
+      "wind_mph": 7
+     }
+    }
+   ],
+   "lessons": [
+    "10-leg ladder at +5359: 5 of 10 legs hit and it still lost. Long ladders need everything to go right.",
+    "Emmett Johnson 10+ rec yds missed: Finished 0 rec yds. Needed 10+ rec yds: missed by 9.5. Targets: 0 (season avg 3.6 over last 5), 0 catches for 0 yds.",
+    "Xavier Worthy 15+ rec yds missed: Finished 0 rec yds. Needed 15+ rec yds: missed by 14.5. Targets: 2 (season avg 4.0 over last 5), 0 catches for 0 yds.",
+    "Josh Downs 40+ rec yds missed: Finished 17 rec yds. Needed 40+ rec yds: missed by 22.5. Targets: 5 (season avg 6.0 over last 5), 2 catches for 17 yds (8.5 per catch).",
+    "Rashee Rice 30+ rec yds missed: Finished 25 rec yds. Needed 30+ rec yds: missed by 4.5. Targets: 4 (season avg 6.2 over last 5), 3 catches for 25 yds (8.3 per catch).",
+    "Andrei Iosivas 10+ rec yds missed: Finished 0 rec yds. Needed 10+ rec yds: missed by 9.5. Targets: 0 (season avg 3.2 over last 4), 0 catches for 0 yds.",
+    "Slip logged from a partial screenshot: legs off-screen are unknown."
+   ],
+   "games": {
+    "KC@CIN": {
+     "score": "KC 20 - CIN 30",
+     "plays": {
+      "KC": 60.0,
+      "CIN": 64.0
+     },
+     "roof": "outdoors",
+     "weather": "Cloudy Temp: 51° F, Humidity: 77%, Wind: SW 7 mph"
+    }
+   }
+  },
+  {
+   "id": "fd-2026-12-13-B",
+   "label": "Slip B · 3-game ladder with TD legs",
+   "date": "2026-12-13",
+   "week": 14,
+   "book": "FanDuel",
+   "type": "sgp+",
+   "stake": 5,
+   "fee": 0.15,
+   "charged": 5.15,
+   "to_pay": 211,
+   "protect": "3% Bet Protect",
+   "legs_complete": true,
+   "note": "Cash out was offered at $5.00 before kickoff.",
+   "summary": {
+    "legs": 6,
+    "legs_hit": 4,
+    "legs_missed": 2,
+    "result": "loss",
+    "net": -5.15,
+    "charged": 5.15,
+    "verdict": "LOST. 2 legs missed: Sione Vaki 60+ rush yds, SGP IND @ PHI +272. A 6-leg ticket needs every leg; 4 of 6 hit (67%) and it still paid $0.",
+    "one_leg_away": false,
+    "process": [
+     "bad bet: long ladder",
+     "bad bet: role/volume risk"
+    ]
+   },
+   "legs": [
+    {
+     "player": "Cam Ward",
+     "game": "TEN@DET",
+     "market": "pass_td",
+     "label": "Cam Ward O1.5 pass TDs",
+     "price": null,
+     "actual": 2.0,
+     "team": "TEN",
+     "snaps": {
+      "snaps": 68,
+      "pct": 1.0,
+      "prior3_pct": 1.0,
+      "prior_games": 3,
+      "team": "TEN"
+     },
+     "line": 1.5,
+     "side": "over",
+     "margin": 0.5,
+     "result": "win",
+     "box": {
+      "targets": 0.0,
+      "receptions": 0.0,
+      "rec_yds": 0.0,
+      "rush_att": 5.0,
+      "rush_yds": 33.0,
+      "pass_att": 40.0,
+      "completions": 29.0,
+      "pass_yds": 256.0,
+      "pass_td": 2.0,
+      "rush_td": 0.0,
+      "rec_td": 0.0,
+      "on_box_score": true
+     },
+     "close": {
+      "market": "pass_td",
+      "line": 1.5,
+      "over": -111,
+      "under": -115,
+      "book": "draftkings",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 0.44,
+      "sim_p_over": 0.08
+     },
+     "season_usage": {
+      "games": 5,
+      "targets": 0.0,
+      "carries": 5.0,
+      "receptions": 0.0,
+      "rec_yds": 0.0,
+      "rush_yds": 26.6,
+      "pass_att": 34.0
+     },
+     "why": [
+      "Finished 2 pass TDs. Needed over 1.5 pass TDs: cleared by 0.5.",
+      "Passing: 29/40, 256 yds, 2 TD.",
+      "Snaps: 68 (100% of offense), prior 3-game avg 100%.",
+      "Hub sim projection 0.4, closing main line 1.5.",
+      "Game script: TEN 24 - DET 31, lost by 7; team plays 68.",
+      "Indoors (dome): weather not a factor.",
+      "CLV n/a: leg price not on the slip"
+     ],
+     "tags": [
+      "barely cashed"
+     ],
+     "context": {
+      "score": "TEN 24 - DET 31",
+      "plays": {
+       "TEN": 68.0,
+       "DET": 65.0
+      },
+      "roof": "dome",
+      "weather": "Controlled Climate Temp: 68° F, Humidity: 70%, Wind: mph",
+      "wind_mph": null
+     }
+    },
+    {
+     "player": "Sione Vaki",
+     "game": "TEN@DET",
+     "market": "rush_yds",
+     "label": "Sione Vaki 60+ rush yds",
+     "price": null,
+     "actual": 36.0,
+     "team": "DET",
+     "snaps": {
+      "snaps": 28,
+      "pct": 0.42,
+      "prior3_pct": 0.283,
+      "prior_games": 3,
+      "team": "DET"
+     },
+     "alt": "60+",
+     "line": 59.5,
+     "side": "over",
+     "margin": -23.5,
+     "result": "loss",
+     "box": {
+      "targets": 2.0,
+      "receptions": 2.0,
+      "rec_yds": 8.0,
+      "rush_att": 7.0,
+      "rush_yds": 36.0,
+      "pass_att": 0.0,
+      "completions": 0.0,
+      "pass_yds": 0.0,
+      "pass_td": 0.0,
+      "rush_td": 0.0,
+      "rec_td": 0.0,
+      "on_box_score": true
+     },
+     "close": {
+      "market": "rush_yds",
+      "line": 69.5,
+      "over": -113,
+      "under": -113,
+      "book": "draftkings",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 92.5,
+      "sim_p_over": 0.56
+     },
+     "season_usage": {
+      "games": 5,
+      "targets": 1.6,
+      "carries": 5.0,
+      "receptions": 1.4,
+      "rec_yds": 6.2,
+      "rush_yds": 22.0,
+      "pass_att": 0.0
+     },
+     "why": [
+      "Finished 36 rush yds. Needed 60+ rush yds: missed by 23.5.",
+      "Carries: 7 (season avg 5.0 over last 5), 5.1 yds per carry.",
+      "Hub sim projected 21.2 carries.",
+      "Snaps: 28 (42% of offense), prior 3-game avg 28%.",
+      "Hub sim projection 92.5, closing main line 69.5.",
+      "Game script: TEN 24 - DET 31, won by 7; team plays 65.",
+      "Indoors (dome): weather not a factor.",
+      "CLV n/a: leg price not on the slip"
+     ],
+     "tags": [
+      "volume miss"
+     ],
+     "context": {
+      "score": "TEN 24 - DET 31",
+      "plays": {
+       "TEN": 68.0,
+       "DET": 65.0
+      },
+      "roof": "dome",
+      "weather": "Controlled Climate Temp: 68° F, Humidity: 70%, Wind: mph",
+      "wind_mph": null
+     }
+    },
+    {
+     "player": "Xavier Restrepo",
+     "game": "TEN@DET",
+     "market": "receptions",
+     "label": "Xavier Restrepo 4+ receptions",
+     "price": null,
+     "actual": 4.0,
+     "team": "TEN",
+     "snaps": {
+      "snaps": 45,
+      "pct": 0.66,
+      "prior3_pct": 0.277,
+      "prior_games": 3,
+      "team": "TEN"
+     },
+     "alt": "4+",
+     "line": 3.5,
+     "side": "over",
+     "margin": 0.5,
+     "result": "win",
+     "box": {
+      "targets": 5.0,
+      "receptions": 4.0,
+      "rec_yds": 19.0,
+      "rush_att": 0.0,
+      "rush_yds": 0.0,
+      "pass_att": 0.0,
+      "completions": 0.0,
+      "pass_yds": 0.0,
+      "pass_td": 0.0,
+      "rush_td": 0.0,
+      "rec_td": 0.0,
+      "on_box_score": true
+     },
+     "close": {
+      "market": "receptions",
+      "line": 3.5,
+      "over": -132,
+      "under": 104,
+      "book": "draftkings",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 3.19,
+      "sim_p_over": 0.34
+     },
+     "season_usage": {
+      "games": 5,
+      "targets": 2.6,
+      "carries": 0.0,
+      "receptions": 2.4,
+      "rec_yds": 18.4,
+      "rush_yds": 0.0,
+      "pass_att": 0.0
+     },
+     "why": [
+      "Finished 4 catches. Needed 4+ receptions: cleared by 0.5.",
+      "Targets: 5 (season avg 2.6 over last 5), 4 catches for 19 yds (4.8 per catch).",
+      "Snaps: 45 (66% of offense), prior 3-game avg 28%.",
+      "Hub sim projection 3.2, closing main line 3.5.",
+      "Game script: TEN 24 - DET 31, lost by 7; team plays 68.",
+      "Indoors (dome): weather not a factor.",
+      "CLV n/a: leg price not on the slip"
+     ],
+     "tags": [
+      "barely cashed"
+     ],
+     "context": {
+      "score": "TEN 24 - DET 31",
+      "plays": {
+       "TEN": 68.0,
+       "DET": 65.0
+      },
+      "roof": "dome",
+      "weather": "Controlled Climate Temp: 68° F, Humidity: 70%, Wind: mph",
+      "wind_mph": null
+     }
+    },
+    {
+     "player": "Amon-Ra St. Brown",
+     "game": "TEN@DET",
+     "market": "rec_yds",
+     "label": "Amon-Ra St. Brown 60+ rec yds",
+     "price": null,
+     "actual": 92.0,
+     "team": "DET",
+     "snaps": {
+      "snaps": 57,
+      "pct": 0.86,
+      "prior3_pct": 0.837,
+      "prior_games": 3,
+      "team": "DET"
+     },
+     "alt": "60+",
+     "line": 59.5,
+     "side": "over",
+     "margin": 32.5,
+     "result": "win",
+     "box": {
+      "targets": 13.0,
+      "receptions": 10.0,
+      "rec_yds": 92.0,
+      "rush_att": 0.0,
+      "rush_yds": 0.0,
+      "pass_att": 0.0,
+      "completions": 0.0,
+      "pass_yds": 0.0,
+      "pass_td": 0.0,
+      "rush_td": 0.0,
+      "rec_td": 1.0,
+      "on_box_score": true
+     },
+     "close": {
+      "market": "rec_yds",
+      "line": 85.5,
+      "over": -113,
+      "under": -113,
+      "book": "draftkings",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 113.71,
+      "sim_p_over": 0.61
+     },
+     "season_usage": {
+      "games": 5,
+      "targets": 8.0,
+      "carries": 0.0,
+      "receptions": 6.0,
+      "rec_yds": 85.6,
+      "rush_yds": 0.0,
+      "pass_att": 0.0
+     },
+     "why": [
+      "Finished 92 rec yds. Needed 60+ rec yds: cleared by 32.5.",
+      "Targets: 13 (season avg 8.0 over last 5), 10 catches for 92 yds (9.2 per catch).",
+      "Snaps: 57 (86% of offense), prior 3-game avg 84%.",
+      "Hub sim projection 113.7, closing main line 85.5.",
+      "Game script: TEN 24 - DET 31, won by 7; team plays 65.",
+      "Indoors (dome): weather not a factor.",
+      "CLV n/a: leg price not on the slip"
+     ],
+     "tags": [
+      "hit as expected"
+     ],
+     "context": {
+      "score": "TEN 24 - DET 31",
+      "plays": {
+       "TEN": 68.0,
+       "DET": 65.0
+      },
+      "roof": "dome",
+      "weather": "Controlled Climate Temp: 68° F, Humidity: 70%, Wind: mph",
+      "wind_mph": null
+     }
+    },
+    {
+     "player": "Kyle Monangai",
+     "game": "CHI@MIA",
+     "market": "anytime_td",
+     "label": "Kyle Monangai anytime TD -205",
+     "price": -205,
+     "actual": 1.0,
+     "team": "CHI",
+     "snaps": {
+      "snaps": 49,
+      "pct": 0.82,
+      "prior3_pct": 0.373,
+      "prior_games": 3,
+      "team": "CHI"
+     },
+     "line": 0.5,
+     "margin": 0.5,
+     "result": "win",
+     "box": {
+      "targets": 2.0,
+      "receptions": 1.0,
+      "rec_yds": 10.0,
+      "rush_att": 21.0,
+      "rush_yds": 82.0,
+      "pass_att": 0.0,
+      "completions": 0.0,
+      "pass_yds": 0.0,
+      "pass_td": 0.0,
+      "rush_td": 1.0,
+      "rec_td": 0.0,
+      "on_box_score": true
+     },
+     "close": {
+      "market": "anytime_td",
+      "line": 0.5,
+      "over": -230,
+      "under": null,
+      "book": "draftkings",
+      "captured_at": "2026-12-13T17:19:13Z",
+      "sim_mean": 0.39,
+      "sim_p_over": 0.4,
+      "clv_pts": 2.5
+     },
+     "season_usage": {
+      "games": 5,
+      "targets": 1.0,
+      "carries": 13.6,
+      "receptions": 0.6,
+      "rec_yds": 6.2,
+      "rush_yds": 53.0,
+      "pass_att": 0.0
+     },
+     "why": [
+      "Scored: 1 rush TD, 0 rec TD.",
+      "Touches: 21 carries + 2 targets.",
+      "Snaps: 49 (82% of offense), prior 3-game avg 37%.",
+      "Closing anytime TD price -230 (draftkings).",
+      "Game script: CHI 29 - MIA 23, won by 6; team plays 57.",
+      "Weather (nflverse game record): Cloudy Temp: 80° F, Humidity: 72%, Wind: SE 17 mph.",
+      "CLV +2.5 pts vs the close."
+     ],
+     "tags": [
+      "hit as expected"
+     ],
+     "context": {
+      "score": "CHI 29 - MIA 23",
+      "plays": {
+       "CHI": 57.0,
+       "MIA": 76.0
+      },
+      "roof": "outdoors",
+      "weather": "Cloudy Temp: 80° F, Humidity: 72%, Wind: SE 17 mph",
+      "wind_mph": 17
+     }
+    },
+    {
+     "label": "SGP IND @ PHI +272",
+     "group": "sgp",
+     "game": "IND@PHI",
+     "price": 272,
+     "result": "loss",
+     "parts": [
+      {
+       "player": "Jonathan Taylor",
+       "game": "IND@PHI",
+       "market": "anytime_td",
+       "label": "Jonathan Taylor anytime TD",
+       "price": null,
+       "actual": 1.0,
+       "team": "IND",
+       "snaps": {
+        "snaps": 69,
+        "pct": 0.88,
+        "prior3_pct": 0.785,
+        "prior_games": 2,
+        "team": "IND"
+       },
+       "line": 0.5,
+       "margin": 0.5,
+       "result": "win",
+       "box": {
+        "targets": 4.0,
+        "receptions": 4.0,
+        "rec_yds": 28.0,
+        "rush_att": 31.0,
+        "rush_yds": 107.0,
+        "pass_att": 0.0,
+        "completions": 0.0,
+        "pass_yds": 0.0,
+        "pass_td": 0.0,
+        "rush_td": 0.0,
+        "rec_td": 1.0,
+        "on_box_score": true
+       },
+       "close": {
+        "market": "anytime_td",
+        "line": 0.5,
+        "over": -125,
+        "under": null,
+        "book": "draftkings",
+        "captured_at": "2026-12-13T17:19:13Z",
+        "sim_mean": 0.35,
+        "sim_p_over": 0.36
+       },
+       "season_usage": {
+        "games": 5,
+        "targets": 4.6,
+        "carries": 13.8,
+        "receptions": 3.6,
+        "rec_yds": 22.8,
+        "rush_yds": 61.2,
+        "pass_att": 0.0
+       },
+       "why": [
+        "Scored: 0 rush TD, 1 rec TD.",
+        "Touches: 31 carries + 4 targets.",
+        "Snaps: 69 (88% of offense), prior 2-game avg 78%.",
+        "Closing anytime TD price -125 (draftkings).",
+        "Game script: IND 27 - PHI 0, won by 27; team plays 77.",
+        "Weather (nflverse game record): Clear Temp: 55° F, Humidity: 61%, Wind: SW 9 mph.",
+        "CLV n/a: leg price not on the slip"
+       ],
+       "tags": [
+        "hit as expected"
+       ],
+       "context": {
+        "score": "IND 27 - PHI 0",
+        "plays": {
+         "IND": 77.0,
+         "PHI": 45.0
+        },
+        "roof": "outdoors",
+        "weather": "Clear Temp: 55° F, Humidity: 61%, Wind: SW 9 mph",
+        "wind_mph": 9
+       }
+      },
+      {
+       "player": "Saquon Barkley",
+       "game": "IND@PHI",
+       "market": "anytime_td",
+       "label": "Saquon Barkley anytime TD",
+       "price": null,
+       "actual": 0.0,
+       "team": "PHI",
+       "snaps": {
+        "snaps": 27,
+        "pct": 0.59,
+        "prior3_pct": 0.397,
+        "prior_games": 3,
+        "team": "PHI"
+       },
+       "line": 0.5,
+       "margin": -0.5,
+       "result": "loss",
+       "box": {
+        "targets": 1.0,
+        "receptions": 1.0,
+        "rec_yds": 8.0,
+        "rush_att": 10.0,
+        "rush_yds": 43.0,
+        "pass_att": 0.0,
+        "completions": 0.0,
+        "pass_yds": 0.0,
+        "pass_td": 0.0,
+        "rush_td": 0.0,
+        "rec_td": 0.0,
+        "on_box_score": true
+       },
+       "close": {
+        "market": "anytime_td",
+        "line": 0.5,
+        "over": 100,
+        "under": null,
+        "book": "draftkings",
+        "captured_at": "2026-12-13T17:19:13Z",
+        "sim_mean": 0.29,
+        "sim_p_over": 0.29
+       },
+       "season_usage": {
+        "games": 5,
+        "targets": 0.6,
+        "carries": 12.2,
+        "receptions": 0.4,
+        "rec_yds": 6.4,
+        "rush_yds": 46.8,
+        "pass_att": 0.0
+       },
+       "why": [
+        "No TD: 0 rush TD, 0 rec TD.",
+        "Touches: 10 carries + 1 targets.",
+        "Snaps: 27 (59% of offense), prior 3-game avg 40%.",
+        "Closing anytime TD price +100 (draftkings).",
+        "Game script: IND 27 - PHI 0, lost by 27; team plays 45.",
+        "Weather (nflverse game record): Clear Temp: 55° F, Humidity: 61%, Wind: SW 9 mph.",
+        "CLV n/a: leg price not on the slip"
+       ],
+       "tags": [
+        "script flip"
+       ],
+       "context": {
+        "score": "IND 27 - PHI 0",
+        "plays": {
+         "IND": 77.0,
+         "PHI": 45.0
+        },
+        "roof": "outdoors",
+        "weather": "Clear Temp: 55° F, Humidity: 61%, Wind: SW 9 mph",
+        "wind_mph": 9
+       }
+      }
+     ],
+     "tags": [
+      "script flip"
+     ],
+     "why": [
+      "Jonathan Taylor anytime TD: WIN",
+      "Saquon Barkley anytime TD: LOSS"
+     ]
+    }
+   ],
+   "lessons": [
+    "6-leg ladder at +4120: 4 of 6 legs hit and it still lost. Long ladders need everything to go right.",
+    "Sione Vaki 60+ rush yds missed: Finished 36 rush yds. Needed 60+ rush yds: missed by 23.5. Carries: 7 (season avg 5.0 over last 5), 5.1 yds per carry.",
+    "Saquon Barkley anytime TD missed: No TD: 0 rush TD, 0 rec TD. Touches: 10 carries + 1 targets."
+   ],
+   "games": {
+    "TEN@DET": {
+     "score": "TEN 24 - DET 31",
+     "plays": {
+      "TEN": 68.0,
+      "DET": 65.0
+     },
+     "roof": "dome",
+     "weather": "Controlled Climate Temp: 68° F, Humidity: 70%, Wind: mph"
+    },
+    "CHI@MIA": {
+     "score": "CHI 29 - MIA 23",
+     "plays": {
+      "CHI": 57.0,
+      "MIA": 76.0
+     },
+     "roof": "outdoors",
+     "weather": "Cloudy Temp: 80° F, Humidity: 72%, Wind: SE 17 mph"
+    },
+    "IND@PHI": {
+     "score": "IND 27 - PHI 0",
+     "plays": {
+      "IND": 77.0,
+      "PHI": 45.0
+     },
+     "roof": "outdoors",
+     "weather": "Clear Temp: 55° F, Humidity: 61%, Wind: SW 9 mph"
+    }
+   }
+  }
+ ],
+ "data_notes": []
+}

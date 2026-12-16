@@ -598,6 +598,7 @@ def _side_blob(features: dict, players: list[dict], team: str, sunday: dict, blo
         for row in active[limit:]:
             if KEEP_BEYOND_ROTATION.get(normalize_person(row["name"])) == team and pos == "WR":
                 row["depth"] = len(chosen)
+                row["kept_extra"] = True
                 chosen = chosen + [row]
         # Keep one out player as the volume source so backups can absorb his share.
         if inactive:

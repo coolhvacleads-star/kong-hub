@@ -162,12 +162,32 @@ def _postfinal_step(args: list[str]) -> int:
     force = os.environ.get("POSTFINAL_FORCE", "") == "true" or "--force" in args
     result = postfinal.process(ROOT / "pwa" / "data", replay=replay, force=force)
     print(json.dumps({"postfinal": result}, default=str)[:3000])
+    _learning_step()
     try:
         from hub import data_store
         print(json.dumps({"kong_data_save": data_store.save(ROOT / "pwa" / "data", "Save hub stats after a final")}, default=str)[:600])
     except Exception as exc:
         print(f"kong-data save skipped: {type(exc).__name__}: {str(exc)[:200]}")
     return 0
+
+
+def _learning_step() -> None:
+    """Refit persona weights from every graded week, then rewrite the walk-forward backtest and CLV report.
+
+    Runs after every weekly review and every post-final update, so grading -> weights -> backtest never stalls.
+    Never fails the publish.
+    """
+    pwa_data = ROOT / "pwa" / "data"
+    try:
+        from hub.war_learning import refit_if_stale
+        print(json.dumps({"persona_grades": refit_if_stale(pwa_data)}, default=str)[:600])
+    except Exception as exc:
+        print(f"persona grades skipped: {type(exc).__name__}: {str(exc)[:200]}")
+    try:
+        from hub.war_learning import refresh
+        print(json.dumps({"war_learning": refresh(pwa_data)}, default=str)[:1200])
+    except Exception as exc:
+        print(f"war learning skipped: {type(exc).__name__}: {str(exc)[:200]}")
 
 
 def _review_step(kind: str) -> None:
@@ -184,6 +204,7 @@ def _review_step(kind: str) -> None:
         print(json.dumps({"review_" + kind: result}, default=str)[:1000])
     except Exception as exc:
         print(f"review {kind} skipped: {type(exc).__name__}: {str(exc)[:200]}")
+    _learning_step()
     try:
         from hub import data_store
         print(json.dumps({"kong_data_save": data_store.save(ROOT / "pwa" / "data", f"Save hub stats after {kind}")}, default=str)[:600])

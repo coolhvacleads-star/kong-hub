@@ -1071,6 +1071,7 @@ def _copy_player(player: dict) -> dict:
         "depth": 9 if player.get("depth") is None else int(player.get("depth")),
         "status": "out" if _is_out(player) else (player.get("status") or "active"),
         "forcedOut": bool(player.get("forcedOut")),
+        "kept_extra": bool(player.get("kept_extra")),
         "target": float(player.get("target") or 0.0),
         "carry": float(player.get("carry") or 0.0),
         "route_pct": player.get("route_pct"),

@@ -772,7 +772,9 @@ function parlayEntryEl(entry, compact) {
   }
   const price = document.createElement("span");
   price.className = "chip";
-  price.textContent = fmtPrice(entry.price) + (entry.p_indep != null ? " · sim " + Math.round(entry.p_indep * 1000) / 10 + "%" : "")
+  price.textContent = entry.singles
+    ? ((entry.legs || []).length === 1 ? "1 single" : (entry.legs || []).length + " singles") + " · no 3-leg parlay"
+    : fmtPrice(entry.price) + (entry.p_indep != null ? " · sim " + Math.round(entry.p_indep * 1000) / 10 + "%" : "")
     + (entry.result === "win" ? " · ✅ HIT " + (entry.units > 0 ? "+" : "") + entry.units + "u" : entry.result === "loss" ? " · ❌ -1u" : entry.locked ? " · 🔒 locked" : "");
   head.append(price);
   card.append(head);
@@ -783,6 +785,7 @@ function parlayEntryEl(entry, compact) {
     const text = document.createElement("span");
     const res = leg.result ? (leg.result === "win" ? " ✅" : leg.result === "loss" ? " ❌" : " ·" + leg.result) : "";
     text.textContent = leg.player + " o" + leg.line + " " + marketLabel(leg.stat) + " " + fmtPrice(leg.price) + " " + (leg.book || "")
+      + (entry.singles && leg.p != null ? " · hit " + Math.round(leg.p * 100) + "%" : "")
       + (leg.sim_mean != null ? " · proj " + leg.sim_mean : "") + formBadge(leg.form) + (leg.dvp && leg.dvp.rank <= 8 ? " 🛡️#" + leg.dvp.rank : "") + res;
     if (leg.form && leg.form.l3 != null) text.title = "Last 3: " + leg.form.l3 + " vs season " + leg.form.season;
     row.append(text);

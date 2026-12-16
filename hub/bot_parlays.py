@@ -279,6 +279,37 @@ def build_game(entrant: str, cands: list[dict], game: dict, taken: set, used: di
     return {"entrant": entrant, **ENTRANTS[entrant], "legs": legs, **_pack(legs), "why": _why(entrant, legs)}
 
 
+def fallback_singles(entrant: str, cands: list[dict], game: dict) -> dict | None:
+    """No 3-leg parlay for this style: post the 1 or 2 single overs the style still rates playable (Nick, 12/16).
+
+    Same scoring rules as the parlay (so Nick's Notes stays overs only and skips its fades). A bet must be at least a
+    coin flip for the style's blended hit chance, and two singles never share a player. MAX_LEG_USE is ignored here:
+    it only keeps the 3-leg contest varied.
+    """
+    def rate(c):
+        sc = _score(entrant, c, game)
+        if sc is None and entrant == "nick_notes" and not _faded(c):
+            # No trusted player or soft matchup in this game: still post its best non-faded overs (overs only).
+            sc = c["p"]
+        return sc
+    scored = [(sc, c) for c in cands if (sc := rate(c)) is not None and c["p"] >= 0.50]
+    scored.sort(key=lambda x: -x[0])
+    picks: list[dict] = []
+    for _, c in scored:
+        if any(c["player"] == q["player"] for q in picks):
+            continue
+        picks.append(c)
+        if len(picks) == 2:
+            break
+    if not picks:
+        return None
+    legs = [dict(c) for c in picks]
+    n = len(legs)
+    return {"entrant": entrant, **ENTRANTS[entrant], "legs": legs, "singles": True, "n_singles": n,
+            **_pack(legs),
+            "why": "No 3-leg parlay for this style here, so " + ("this is the single bet" if n == 1 else "these are the 2 single bets") + " it sees cashing."}
+
+
 def build(payload: dict, data_dir: Path, *, form: dict | None = None, now: datetime | None = None) -> dict:
     now = now or _now()
     season, week = payload.get("season"), payload.get("week")
@@ -306,7 +337,7 @@ def build(payload: dict, data_dir: Path, *, form: dict | None = None, now: datet
         used: dict = {}
         entries = {}
         for entrant in ["nick_notes", "professor", "alpha", "actuary", "coordinator", "kong"]:
-            built = build_game(entrant, cands, game, taken, used)
+            built = build_game(entrant, cands, game, taken, used) or fallback_singles(entrant, cands, game)
             entries[entrant] = built or {"entrant": entrant, **ENTRANTS[entrant], "skip": "no qualifying overs for this style"}
         entries = {k: entries[k] for k in ENTRANTS}
         games[game["id"]] = {"game": game["id"], "kickoff": game.get("kickoff"), "kickoff_ct": game.get("kickoff_ct"),
@@ -343,6 +374,7 @@ def record(data_dir: Path, built: dict, *, now: datetime | None = None) -> dict:
                 continue
             index[key] = {"key": key, "season": built["season"], "week": built["week"], "game": gid, "kickoff": kick,
                           "entrant": entrant, "legs": entry["legs"], "price": entry["price"], "p_indep": entry["p_indep"],
+                          **({"singles": True} if entry.get("singles") else {}),
                           "ev": entry["ev"], "why": entry.get("why"), "logged_at": _stamp(now)}
             added += 1
     log["entries"] = sorted(index.values(), key=lambda e: (e["season"], e["week"], e.get("kickoff") or "", e["game"], e["entrant"]))
@@ -388,8 +420,23 @@ def grade(data_dir: Path, *, now: datetime | None = None, box_fn=None, finals: d
             parlay = {"legs": [dict(l) for l in entry["legs"]], "price": entry["price"], "stake": 1.0}
             grader.parlay(parlay)
             entry["legs"] = parlay["legs"]
-            entry["result"] = parlay["result"]
-            entry["units"] = parlay.get("units_flat")
+            if entry.get("singles"):
+                # Singles are graded one bet at a time, 1u flat each; units are the sum across them.
+                from hub.weekly_review import profit
+                units = 0.0
+                graded_legs = 0
+                for leg in parlay["legs"]:
+                    res = leg.get("result") if leg.get("result") in ("win", "loss", "push") else None
+                    u = profit(leg.get("price"), res, 1.0) if res else None
+                    if u is not None:
+                        units += u
+                        graded_legs += 1
+                hits = sum(1 for l in parlay["legs"] if l.get("result") == "win")
+                entry["result"] = parlay["result"] if not graded_legs else ("win" if hits == graded_legs else "loss" if hits == 0 else "split")
+                entry["units"] = round(units, 3) if graded_legs else None
+            else:
+                entry["result"] = parlay["result"]
+                entry["units"] = parlay.get("units_flat")
             entry["legs_hit"] = sum(1 for l in parlay["legs"] if l.get("result") == "win")
             entry["graded_at"] = _stamp(now)
             graded += 1

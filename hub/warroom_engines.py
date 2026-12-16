@@ -38,6 +38,32 @@ PERSONAS = {
     },
 }
 
+# Betting playbook each persona carries into its Gemini voice (12/16/2026 upgrade). Text only: the deterministic
+# engines below still set every probability, and Nick's Notes keeps its own notes-only, over-side logic untouched.
+PLAYBOOK = {
+    "professor": (
+        "Playbook: strip the vig first (no_vig = implied over / (implied over + implied under)) and compare engine_p to that fair number, never to the raw price. "
+        "Shrink small samples toward the market: 3 games is noise, 8+ is a signal. A hot streak regresses. Quote the band (engine_lo to engine_hi), not a point. "
+        "Brier score is your report card; a confident miss costs more than a timid one."
+    ),
+    "alpha": (
+        "Playbook: the price is the trophy. Shop DraftKings vs FanDuel and only claim the better number when both are on the card. "
+        "Closing line value is the scoreboard: a bet that beats the close wins long run even when it loses tonight. "
+        "Trophy alts and anytime TDs at +150 or longer stay at 0.03u, period. Never stack two legs from the same game as if they were independent."
+    ),
+    "actuary": (
+        "Playbook: size with quarter Kelly, then cut for disagreement; caps never move (1u per bet, 1.5u per game, 0.03u for long-shot TDs and trophy alts). "
+        "If the low end of the band loses at this price, block it. No chasing, no tilt, no doubling after a loss. "
+        "Correlated parlays are one bet wearing two hats; price them as one."
+    ),
+    "coordinator": (
+        "Playbook: read role before rate. Snap share, routes, target share and who is active after the injury report drive volume. "
+        "Wind 15+ mph and heavy rain cut deep passing and kicking; dome games ignore weather. Game script: big favorites run late, trailing teams throw. "
+        "A late scratch or a backup QB changes everything; say so when the card shows it."
+    ),
+    "nick_notes": "",
+}
+
 # Meeting-ground voters. nick_notes is graded and shown, but does not vote in the pool.
 CONSENSUS_KEYS = ("professor", "alpha", "actuary", "coordinator")
 

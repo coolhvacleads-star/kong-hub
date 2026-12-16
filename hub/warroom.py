@@ -55,7 +55,12 @@ SHARP = (
     "Use only the JSON numbers you are given. If a field is null, say no data. "
     "Do not invent a stat, a price, a defender, or a weather reading. "
     "Every sentence that contains a number must cite the field name it came from, "
-    "and that number must be the value of that field."
+    "and that number must be the value of that field. "
+    "Fundamentals: judge every edge against the no-vig fair probability, not the posted price. "
+    "Better price at DraftKings or FanDuel is free money; worse price is a tax. "
+    "Beating the closing line is the long-run proof of an edge. Size with fractional Kelly inside the caps. "
+    "Small samples get shrunk toward the market. Same-game legs are correlated. "
+    "Weather, injuries, role and snap share move volume before they move talent. Never promise a lock."
 )
 
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
@@ -975,10 +980,35 @@ def _card(packet: dict, engines: dict, voices: dict, brain: dict, debate: list, 
         "risk": {"verdict": "allow" if engines["actuary"].get("clears") else "veto", "note": engines["actuary"].get("note"), "cites": engines["actuary"].get("cites") or []},
         "trader": (trader if trader and not trader.get("error") else None) or {"verdict": decision["verdict"], "side": side, "confidence": pooled, "note": f"consensus_p {pooled}", "cites": ["sim_p_side"]},
         "decision": decision,
+        "fundamentals": fundamentals(packet, pooled),
         "source": "personas",
     }
     _explain_card(card)
     return card
+
+
+def fundamentals(packet: dict, pooled: float | None) -> dict:
+    """No-vig fair odds, hold, Kelly sizing and the pick-time line for CLV. Display only; stakes are set in _card."""
+    try:
+        from hub.war_learning import fair_american, hold, kelly_units, novig
+        side = packet.get("chosen_side")
+        over = side in ("over", "yes")
+        op, up = packet.get("over_price"), packet.get("under_price")
+        fair_side = novig(op, up) if over else novig(up, op)
+        price = packet.get("chosen_price")
+        cap = THIN_STAKE if packet.get("stat") == "anytime_td" and price is not None and int(price) >= 150 else MAX_STAKE
+        return {
+            "novig_side": None if fair_side is None else round(fair_side, 4),
+            "fair_price": fair_american(fair_side),
+            "hold": hold(op, up),
+            "kelly_quarter_u": None if pooled is None or price is None else kelly_units(pooled, price, 0.25, cap),
+            "stake_cap_u": cap,
+            "pick_line": packet.get("line"),
+            "pick_price": price,
+            "pick_book": packet.get("book"),
+        }
+    except Exception as exc:
+        return {"error": type(exc).__name__}
 
 
 def _explain_card(card: dict) -> None:
@@ -994,7 +1024,7 @@ def _explain_card(card: dict) -> None:
 
 def run_prop(packet: dict, client, cache: dict, brain: dict | None = None) -> dict:
     from hub.warroom_brain import fresh
-    from hub.warroom_engines import PERSONAS, evaluate
+    from hub.warroom_engines import PERSONAS, PLAYBOOK, evaluate
     brain = brain or fresh()
     engines = evaluate(packet)
     voices = {}
@@ -1003,7 +1033,7 @@ def run_prop(packet: dict, client, cache: dict, brain: dict | None = None) -> di
             client, cache,
             {**packet, "engine_p": engine["p"], "engine_lo": engine["lo"], "engine_hi": engine["hi"]},
             key,
-            PERSONAS[key]["personality"] + " Speak in first person, in that voice ('I picked this because...'). State your stance from engine_p. Use only numbers from the packet. Do not invent a number.",
+            PERSONAS[key]["personality"] + " " + PLAYBOOK.get(key, "") + " Speak in first person, in that voice ('I picked this because...'). State your stance from engine_p. Use only numbers from the packet. Do not invent a number.",
             ANALYST_MODEL,
         )
         voices[key] = voiced
@@ -1208,7 +1238,7 @@ def _document(payload: dict, cards: list[dict], *, status: str, calls) -> dict:
         "bet_of_the_night": None if night is None else {"id": night["packet"]["id"], "player": night["packet"].get("player"), "stake": night["decision"]["stake"], "side": night["decision"]["side"], "thin": bool(night["decision"].get("thin")), "why": night.get("why")},
         "props": cards,
         "picks_of_week": _picks_of_week(cards, payload),
-        "backtest": backtest_rules(_review_rows()),
+        "backtest": _backtest_block(),
     }
     try:
         from hub.referees import attach_warroom
@@ -1328,7 +1358,28 @@ def _attach_bot_parlays(document: dict, payload: dict, data: Path) -> None:
         print(f"bot parlays skipped: {type(exc).__name__}")
 
 
+def _backtest_block(data: Path | None = None) -> dict:
+    """Walk-forward held-out backtest over every graded week (war_learning). Falls back to the old Week 9 check."""
+    try:
+        from hub.war_learning import build_report
+        report = build_report(data or PWA_DATA)
+        if report.get("ready"):
+            return {k: report[k] for k in ("season", "week", "held_out", "method", "plain_sim", "old_war_room", "war_room",
+                                           "beats_plain_sim", "trusted", "weights", "note")}
+    except Exception as exc:
+        print(f"walk-forward backtest skipped: {type(exc).__name__}: {str(exc)[:200]}")
+    return backtest_rules(_review_rows())
+
+
 def _write_backtest(data: Path) -> None:
+    try:
+        from hub.war_learning import refresh
+        result = refresh(data)
+        if result.get("refreshed"):
+            print(json.dumps({"war_learning": result}, default=str)[:800])
+            return
+    except Exception as exc:
+        print(f"war learning refresh skipped: {type(exc).__name__}: {str(exc)[:200]}")
     report = backtest_rules(_review_rows())
     cached = data / "parlay-backtest.json"
     if cached.exists():

@@ -2366,3 +2366,48 @@ article.wr-night, article.slip[data-wr-game] { scroll-margin-top: calc(var(--hdr
   #install { order: 4; }
   #refresh { order: 5; }
 }
+
+/* iPad: every Home section fits on one screen (Nick, 12/16) */
+@media (min-width: 700px) and (min-height: 700px) {
+  body:has(.kh-home) { padding-bottom: 92px; }
+  body:has(.kh-home) .page-titles { margin: 6px 0 6px; }
+  body:has(.kh-home) .page-titles #title { font-size: 22px; }
+  body:has(.kh-home) .page-titles #stamp { font-size: 14px; margin-top: 2px; }
+  .kh-home { max-width: none; padding: 0; }
+  .kh-hero { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; padding: 8px 18px; margin: 0 0 10px; border-radius: 18px; }
+  .kh-hero h2 { font-size: 24px; margin: 0; }
+  .kh-hero p { font-size: 14px; margin-left: auto; }
+  .kh-pills {
+    grid-template-columns: 1fr 1fr; gap: 10px 14px;
+    grid-auto-rows: minmax(60px, calc((100dvh - 330px) / 8));
+  }
+  .kh-pill { min-height: 0; height: 100%; padding: 6px 14px 6px 14px; gap: 12px; }
+  .kh-pill.hero { grid-column: 1 / -1; min-height: 0; }
+  .kh-ico, .kh-pill.hero .kh-ico { width: 46px; height: 46px; }
+  .kh-ico svg, .kh-pill.hero .kh-ico svg { width: 24px; height: 24px; }
+  .kh-txt strong, .kh-pill strong { font-size: 19px; }
+  .kh-pill.hero .kh-txt strong { font-size: 23px; }
+  .kh-txt em { font-size: 13px; }
+  .kh-go { width: 30px; height: 30px; font-size: 22px; }
+}
+@media (min-width: 1000px) and (orientation: landscape) {
+  .kh-pills {
+    grid-template-columns: 1fr 1fr 1fr; gap: 10px 14px;
+    grid-auto-rows: minmax(60px, calc((100dvh - 320px) / 6));
+  }
+  .kh-pill.hero { grid-column: 1 / -1; }
+}
+@media (min-width: 700px) and (min-height: 700px) {
+  body:has(.kh-home) { padding-bottom: 0; }
+  body:has(.kh-home) #app::after { display: none; }
+  .kh-pills { grid-auto-rows: minmax(56px, calc((100dvh - 300px) / 8)); }
+}
+@media (min-width: 1000px) and (orientation: landscape) {
+  .kh-pills { grid-auto-rows: minmax(56px, calc((100dvh - 290px) / 6)); }
+}
+@media (min-width: 700px) and (min-height: 700px) {
+  .kh-pills { grid-auto-rows: minmax(56px, calc((100dvh - 356px) / 8)); }
+}
+@media (min-width: 1000px) and (orientation: landscape) {
+  .kh-pills { grid-auto-rows: minmax(56px, calc((100dvh - 346px) / 6)); }
+}

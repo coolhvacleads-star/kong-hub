@@ -108,8 +108,8 @@ function paintTeam(node, abbr) {
   node.style.setProperty("--team", style.primary);
   node.style.setProperty("--team2", style.secondary);
 }
-const KONG_SHELL = "v89";
-const state = { tab: "board", data: null, meta: null, player: null, stat: "rush_yds", line: 59, odds: "", side: "over", gameId: null, matchPane: "sim", sim: null, simModel: null, modelSplits: null, scenario: null, scenarioActive: false, outs: {}, sort: { key: "name", dir: 1 }, filters: { q: "", game: "", team: "", pos: "", stat: "", min: 0, day: "sunday" }, refs: null, refsLoading: false, refName: "", teamStats: null };
+const KONG_SHELL = "v90";
+const state = { tab: "home", data: null, meta: null, player: null, stat: "rush_yds", line: 59, odds: "", side: "over", gameId: null, matchPane: "sim", sim: null, simModel: null, modelSplits: null, scenario: null, scenarioActive: false, outs: {}, sort: { key: "name", dir: 1 }, filters: { q: "", game: "", team: "", pos: "", stat: "", min: 0, day: "sunday" }, refs: null, refsLoading: false, refName: "", teamStats: null };
 
 function fmtLine(n) {
   const x = Number(n);
@@ -918,6 +918,7 @@ function warCard(row, night) {
   card.className = "slip";
   const decision = row.decision || {};
   const packet = row.packet || {};
+  if (packet.game) { card.dataset.wrGame = packet.game; if (night) card.dataset.wrNight = "1"; }
   const head = document.createElement("button");
   head.type = "button";
   head.className = "home-streak";
@@ -3161,7 +3162,7 @@ function render() {
   if (typeof closeAllTips === "function") closeAllTips();
   setTimeout(updateBackBtn, 0);
   const reviewWeek = state.review && state.review.week ? state.review.week : "";
-  const title = { stats: (state.statsFor && state.statsFor.name ? state.statsFor.name + " · Season stats" : "Season stats"), board: "Board", games: "Matchups", match: "Matchup", calc: "Calculator", bankroll: "Bankroll", slip: "Bet slip", review: reviewWeek ? ("Week " + reviewWeek + " Review") : "Review", streaks: "Alt streaks", warroom: "War Room", locker: lockerTitle(), refs: refsTitle(), notes: "Notes", player: state.player || "Player" };
+  const title = { home: "Home", scriptpick: "Game Script", statspick: "Team & Player Stats", stats: (state.statsFor && state.statsFor.name ? state.statsFor.name + " · Season stats" : "Season stats"), board: "Board", games: "Matchups", match: "Matchup", calc: "Calculator", bankroll: "Bankroll", slip: "Bet slip", review: reviewWeek ? ("Week " + reviewWeek + " Review") : "Review", streaks: "Alt streaks", warroom: "War Room", locker: lockerTitle(), refs: refsTitle(), notes: "Notes", player: state.player || "Player" };
   const live = document.getElementById("week-live");
   if (live && state.data) live.textContent = "WEEK " + state.data.week + " LIVE SIM";
   document.getElementById("title").textContent = title[state.tab] || "Board";
@@ -3176,10 +3177,21 @@ function render() {
     ? "Week " + state.data.week + " · " + (state.data.n_sims ? state.data.n_sims.toLocaleString() + " draws · " : "") + formatUpdatedCt(when)
       + (state.sync ? " · " + state.sync : "")
     : "No published week. Run nfl-publish.";
-  const navTab = state.tab === "player" || state.tab === "stats" ? "board" : state.tab === "match" ? "games" : state.tab;
+  const navTab = state.tab === "home" ? "home" : state.tab === "player" || state.tab === "stats" ? "board" : state.tab === "match" ? (state.matchPane === "script" ? "scriptpick" : state.matchPane === "stats" ? "statspick" : "games") : state.tab;
+  document.body.dataset.tab = state.tab;
+  document.body.dataset.pane = state.tab === "match" ? (state.matchPane || "sim") : "";
+  if (state.tab === "match" && state.matchPane === "script") document.getElementById("title").textContent = "Game Script";
+  if (state.tab === "match" && state.matchPane === "stats") document.getElementById("title").textContent = "Team & Player Stats";
   document.querySelectorAll("nav button").forEach(btn => btn.classList.toggle("on", btn.dataset.tab === navTab));
   const app = document.getElementById("app");
   app.innerHTML = "";
+  if (state.tab === "home") {
+    renderHome(app);
+    scrubText(app);
+    syncStickyVars();
+    updateHomeBtn();
+    return;
+  }
   if (!state.data && state.tab !== "notes") {
     app.textContent = "The week file did not load. Use Refresh when a new JSON is published.";
     return;
@@ -3203,10 +3215,13 @@ function render() {
   else if (state.tab === "locker") renderLocker(app);
   else if (state.tab === "refs") renderRefs(app);
   else if (state.tab === "stats") renderStats(app);
+  else if (state.tab === "scriptpick" || state.tab === "statspick") renderGamePicker(app, state.tab === "scriptpick" ? "script" : "stats");
   else renderPlayer(app);
   if (state.tab !== "stats" && !app.querySelector(".jump-nav")) insertJumpNav(app, [], null);
+  if (state.tab === "warroom") enhanceWarRoom(app);
   scrubText(app);
   syncStickyVars();
+  updateHomeBtn();
 }
 
 // v79: safety net so a stray null/NaN from a data file never shows up as raw text.
@@ -3904,7 +3919,7 @@ function chart(q, line) {
 
 
 const navStack = [];
-const NAV_KEYS = ["tab", "player", "stat", "line", "odds", "side", "gameId", "override", "sim", "live", "statsFor", "warOpen", "reviewWeek", "statsYear", "lockerTeam", "lockerFilter", "refName"];
+const NAV_KEYS = ["tab", "matchPane", "pickPane", "player", "stat", "line", "odds", "side", "gameId", "override", "sim", "live", "statsFor", "warOpen", "reviewWeek", "statsYear", "lockerTeam", "lockerFilter", "refName"];
 function snapNav() {
   const snap = { y: window.scrollY, outs: Object.assign({}, state.outs || {}) };
   NAV_KEYS.forEach(key => { snap[key] = state[key]; });
@@ -3995,6 +4010,7 @@ function weatherFor(player) {
 
 function openMatch(id) {
   pushNav();
+  state.matchPane = "sim";
   const same = state.sim && state.sim.gameId === id;
   state.gameId = id;
   state.tab = "match";
@@ -4108,7 +4124,7 @@ function openLine(open) {
 function matchPaneBar(game) {
   const bar = document.createElement("div");
   bar.className = "match-panes";
-  [["sim", "Sim"], ["coaches", "Coaches"]].forEach(([id, label]) => {
+  [["sim", "Sim"], ["script", "Game Script"], ["stats", "Team & Player Stats"], ["coaches", "Coaches"]].forEach(([id, label]) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "pane-tab" + (state.matchPane === id ? " on" : "");
@@ -4330,8 +4346,8 @@ function renderMatch(app) {
   }
   const back = document.createElement("button");
   back.className = "ghost";
-  back.textContent = "← All matchups";
-  back.onclick = () => navTo("games");
+  back.textContent = state.matchPane === "script" ? "← All games · Game Script" : state.matchPane === "stats" ? "← All games · Team & Player Stats" : "← All matchups";
+  back.onclick = () => navTo(state.matchPane === "script" ? "scriptpick" : state.matchPane === "stats" ? "statspick" : "games");
   app.append(back);
   if (!state.matchPane) state.matchPane = "sim";
   app.append(matchPaneBar(game));
@@ -4480,6 +4496,7 @@ function renderMatch(app) {
     ["sec-box", "Box score"],
   ], app.querySelector(".match-panes"));
   addPaneJump(jump, "coaches", "Coaches");
+  splitMatchPane(app, game);
 }
 
 function addPaneJump(nav, pane, label) {
@@ -7205,7 +7222,7 @@ function sectionNav(items) {
     btn.textContent = label;
     btn.onclick = () => {
       const el = document.getElementById(id);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (el) el.scrollIntoView({ block: "start" });
     };
     nav.append(btn);
   });
@@ -7959,3 +7976,358 @@ if (!window.__kongTipBound) {
   window.addEventListener("orientationchange", () => closeAllTips());
 }
 
+
+// ==== UI pill redesign: home menu, Game Script / Team & Player Stats tabs, War Room game jump bar ====
+(function pillRedesignIcons() {
+  window.KH_ICONS = {
+    star: "<path d='M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.4l-5.6 2.9 1.1-6.2L3 9.7l6.2-.9z'/>",
+    board: "<rect x='3' y='3' width='7' height='7' rx='1.5'/><rect x='14' y='3' width='7' height='7' rx='1.5'/><rect x='3' y='14' width='7' height='7' rx='1.5'/><rect x='14' y='14' width='7' height='7' rx='1.5'/>",
+    war: "<path d='M4 18V6h4l4 5 4-5h4v12h-4v-6l-4 5-4-5v6z'/>",
+    script: "<rect x='5' y='3' width='14' height='18' rx='2'/><path d='M9 8h6M9 12h6M9 16h3'/><path d='M15 15l2 2 3-4'/>",
+    stats: "<path d='M4 20V10M10 20V4M16 20v-7M22 20H2'/>",
+    games: "<path d='M4 7h6l2 3h8v9H4z'/><path d='M8 7V5h8v2'/>",
+    streaks: "<path d='M3 17l5-6 4 3 8-9'/><path d='M14 5h6v6'/>",
+    calc: "<rect x='4' y='3' width='16' height='18' rx='2'/><path d='M8 8h8M8 12h3M13 12h3M8 16h3M13 16h3'/>",
+    bank: "<path d='M4 18V6'/><path d='M4 18h16'/><path d='M7 14l3-4 3 2 5-7'/>",
+    locker: "<path d='M5 4h14v16H5z'/><path d='M9 4v16M5 9h4M5 14h4'/><path d='M13 9h5M13 13h5'/>",
+    refs: "<rect x='6' y='3' width='12' height='18' rx='2'/><path d='M6 8h12M6 12h12M6 16h12'/>",
+    review: "<path d='M4 19V5'/><path d='M4 19h16'/><path d='M8 15l3-4 3 2 4-6'/>",
+    notes: "<path d='M6 3h9l5 5v13H6z'/><path d='M15 3v5h5'/><path d='M8 12h8M8 16h6'/>",
+    slip: "<path d='M7 3h10a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z'/>",
+  };
+})();
+
+function khEnsureWarroom() {
+  if (state.warroom || state.warLoading) return;
+  state.warLoading = true;
+  fetch("data/warroom.json", { cache: "no-store" }).then(res => res.ok ? res.json() : null).then(data => {
+    state.warroom = data || { status: "skipped", message: "War Room runs on the next scheduled GitHub job", props: [] };
+    state.warLoading = false;
+    if (state.tab === "home" || state.tab === "warroom") render();
+  }).catch(() => { state.warLoading = false; });
+}
+
+function goHome() {
+  if (state.tab === "home") { window.scrollTo(0, 0); return; }
+  pushNav();
+  state.tab = "home";
+  render();
+  window.scrollTo(0, 0);
+}
+
+function updateHomeBtn() {
+  let btn = document.getElementById("kong-home");
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.id = "kong-home";
+    btn.type = "button";
+    btn.className = "kong-home";
+    btn.setAttribute("aria-label", "Back to Home");
+    btn.innerHTML = "<span aria-hidden='true'>&#8962;</span> Home";
+    btn.onclick = goHome;
+    const top = document.querySelector("header .top");
+    if (top) top.appendChild(btn);
+    else document.body.appendChild(btn);
+  }
+  const onHome = state.tab === "home";
+  btn.hidden = onHome;
+  btn.style.display = onHome ? "none" : "inline-flex";
+  let crumb = document.getElementById("kong-crumb");
+  const titles = document.querySelector(".page-titles") || document.querySelector("header .titles");
+  if (!crumb && titles) {
+    crumb = document.createElement("button");
+    crumb.id = "kong-crumb";
+    crumb.type = "button";
+    crumb.className = "kong-crumb";
+    crumb.onclick = goHome;
+    titles.insertBefore(crumb, titles.firstChild);
+  }
+  if (crumb) {
+    crumb.hidden = onHome;
+    const t = document.getElementById("title");
+    crumb.textContent = "\u2302 Home  \u203a  " + (t ? t.textContent : "");
+  }
+  updateTopFab();
+}
+
+function updateTopFab() {
+  let fab = document.getElementById("kong-top-fab");
+  if (!fab) {
+    fab = document.createElement("button");
+    fab.id = "kong-top-fab";
+    fab.type = "button";
+    fab.className = "kong-top-fab";
+    fab.setAttribute("aria-label", "Back to top");
+    fab.innerHTML = "<span aria-hidden='true'>&#8593;</span> Top";
+    fab.onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
+    document.body.appendChild(fab);
+    window.addEventListener("scroll", () => fab.classList.toggle("show", window.scrollY > 500), { passive: true });
+  }
+  fab.classList.toggle("show", window.scrollY > 500);
+}
+
+function homePill(opts) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "kh-pill" + (opts.hero ? " hero" : "");
+  btn.style.setProperty("--a", opts.a);
+  btn.style.setProperty("--b", opts.b);
+  btn.dataset.go = opts.key;
+  const ico = document.createElement("span");
+  ico.className = "kh-ico";
+  ico.innerHTML = "<svg viewBox='0 0 24 24' aria-hidden='true'>" + (window.KH_ICONS[opts.icon] || "") + "</svg>";
+  const txt = document.createElement("span");
+  txt.className = "kh-txt";
+  const strong = document.createElement("strong");
+  strong.textContent = opts.title;
+  const em = document.createElement("em");
+  em.textContent = opts.sub || "";
+  txt.append(strong, em);
+  if (opts.badge) {
+    const b = document.createElement("span");
+    b.className = "kh-badge";
+    b.textContent = opts.badge;
+    txt.append(b);
+  }
+  const go = document.createElement("span");
+  go.className = "kh-go";
+  go.setAttribute("aria-hidden", "true");
+  go.textContent = "\u203a";
+  btn.append(ico, txt, go);
+  btn.onclick = opts.on;
+  return btn;
+}
+
+function renderHome(app) {
+  khEnsureWarroom();
+  const wrap = document.createElement("section");
+  wrap.className = "kh-home";
+  const hero = document.createElement("div");
+  hero.className = "kh-hero";
+  const wk = state.data ? "Week " + state.data.week : "Kong Hub";
+  const next = state.data ? (state.data.games || []).filter(g => !g.completed).slice().sort((a, b) => String(a.kickoff || a.date || "").localeCompare(String(b.kickoff || b.date || "")))[0] : null;
+  hero.innerHTML = "<span class='kh-kicker'>" + wk + " \u00b7 PICK YOUR SPOT</span><h2>Kong Hub</h2>";
+  if (next) {
+    const n = document.createElement("p");
+    n.textContent = "Next up: " + next.away + " @ " + next.home + (next.kickoff_ct ? " \u00b7 " + next.kickoff_ct : "");
+    hero.append(n);
+  }
+  wrap.append(hero);
+
+  const wr = state.warroom;
+  const botn = wr && wr.bet_of_the_night;
+  let botnSub = "Tonight's top play from the War Room";
+  let botnBadge = "";
+  if (botn && botn.player) {
+    const row = (wr.props || []).find(r => r.packet && r.packet.id === botn.id);
+    const pk = row && row.packet ? row.packet : {};
+    const price = row && row.decision && row.decision.price != null ? row.decision.price : null;
+    let mk = "";
+    try { mk = pk.stat ? " " + marketLabel(pk.stat) : ""; } catch (e) { mk = pk.stat ? " " + pk.stat : ""; }
+    botnSub = botn.player + " " + (botn.side || "") + (pk.line != null && pk.stat !== "anytime_td" ? " " + pk.line : "") + mk
+      + (price != null ? " " + (price > 0 ? "+" + price : price) : "") + (botn.stake != null ? " \u00b7 " + botn.stake + "u" : "");
+    if (pk.game) botnBadge = pk.game.replace("@", " @ ");
+  } else if (state.warLoading) botnSub = "Loading the War Room card\u2026";
+
+  let slipN = 0;
+  try { slipN = loadSlip().length; } catch (e) {}
+  const items = [
+    { key: "botn", hero: true, icon: "star", title: "Bet of the Night", sub: botnSub, badge: botnBadge, a: "#F59E0B", b: "#F43F5E", on: () => { state.khJumpNight = true; navTo("warroom"); } },
+    { key: "board", icon: "board", title: "The Card \u00b7 Prop Board", sub: "Every prop, DK & FD prices, EV and filters", a: "#06B6D4", b: "#3B82F6", on: () => navTo("board") },
+    { key: "warroom", icon: "war", title: "War Room", sub: "Four personas, one meeting ground \u00b7 jump to any game", a: "#8B5CF6", b: "#EC4899", on: () => navTo("warroom") },
+    { key: "scriptpick", icon: "script", title: "Game Script", sub: "Pick a game \u00b7 set the score, pace and pass/run lean", a: "#10B981", b: "#06B6D4", on: () => navTo("scriptpick") },
+    { key: "statspick", icon: "stats", title: "Team & Player Stats", sub: "Pick a game \u00b7 team ranks, EPA, player usage, box score", a: "#3B82F6", b: "#6366F1", on: () => navTo("statspick") },
+    { key: "games", icon: "games", title: "Matchups", sub: "Every game, sim 1,000\u00d7 or 10,000\u00d7, weather, coaches", a: "#F97316", b: "#F59E0B", on: () => navTo("games") },
+    { key: "streaks", icon: "streaks", title: "Alt Line Streaks", sub: "10 straight only matters if the price still pays", a: "#14B8A6", b: "#22C55E", on: () => navTo("streaks") },
+    { key: "calc", icon: "calc", title: "Calculator", sub: "Hit odds and fair price for any line", a: "#0EA5E9", b: "#2563EB", on: () => navTo("calc") },
+    { key: "bankroll", icon: "bank", title: "Bankroll", sub: "Unit sizes and the bankroll sim", a: "#22C55E", b: "#84CC16", on: () => navTo("bankroll") },
+    { key: "locker", icon: "locker", title: "Locker Room Chatter", sub: "32 teams \u00b7 beat notes, pressers and usage", a: "#A855F7", b: "#6366F1", on: () => navTo("locker") },
+    { key: "refs", icon: "refs", title: "Refs", sub: "Referee tendencies and flags per game", a: "#EAB308", b: "#F97316", on: () => navTo("refs") },
+    { key: "review", icon: "review", title: "Review", sub: "How last week's picks graded", a: "#64748B", b: "#3B82F6", on: () => navTo("review") },
+    { key: "notes", icon: "notes", title: "Notes", sub: "Send Kong a note or idea \u00b7 saved in the hub", a: "#F43F5E", b: "#A855F7", on: () => navTo("notes") },
+    { key: "slip", icon: "slip", title: "Bet Slip", sub: slipN ? slipN + " leg" + (slipN === 1 ? "" : "s") + " on your slip" : "Your saved legs", a: "#06B6D4", b: "#10B981", on: () => navTo("slip") },
+  ];
+  const list = document.createElement("div");
+  list.className = "kh-pills";
+  items.forEach(it => list.append(homePill(it)));
+  wrap.append(list);
+  app.append(wrap);
+}
+
+function renderGamePicker(app, pane) {
+  state.pickPane = pane;
+  const intro = document.createElement("p");
+  intro.className = "kh-pick-intro";
+  intro.textContent = pane === "script"
+    ? "Pick a game to open its Game Script: projected score, blowout, pace, weather and pass/run lean."
+    : "Pick a game to open Team & Player Stats: team ranks, EPA and pressure, player usage and the sim box score.";
+  app.append(intro);
+  const games = (state.data.games || []).slice();
+  const grid = document.createElement("div");
+  grid.className = "kh-game-grid";
+  games.forEach(g => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "kh-game" + (g.completed ? " done" : "");
+    try {
+      btn.style.setProperty("--a", club(g.away).primary);
+      btn.style.setProperty("--b", club(g.home).primary);
+    } catch (e) {}
+    const teams = document.createElement("span");
+    teams.className = "kh-game-teams";
+    try { teams.append(logoEl(g.away, "sm")); } catch (e) {}
+    teams.append(document.createTextNode(" " + g.away + "  @  " + g.home + " "));
+    try { teams.append(logoEl(g.home, "sm")); } catch (e) {}
+    const meta = document.createElement("span");
+    meta.className = "kh-game-meta";
+    meta.textContent = (g.completed ? "FINAL \u00b7 " : "") + (g.kickoff_ct || "") + (g.spread_label ? " \u00b7 " + g.spread_label : "") + (g.total != null ? " \u00b7 O/U " + g.total : "");
+    const go = document.createElement("span");
+    go.className = "kh-go";
+    go.textContent = "\u203a";
+    btn.append(teams, meta, go);
+    btn.onclick = () => { openMatch(g.id); state.matchPane = pane; render(); window.scrollTo(0, 0); };
+    grid.append(btn);
+  });
+  app.append(grid);
+}
+
+function splitMatchPane(app, game) {
+  const pane = state.matchPane || "sim";
+  const scenario = app.querySelector("article.scenario");
+  const players = scenario ? scenario.querySelector(".sc-block.players") : null;
+  const kids = [...app.children];
+  const isJump = el => el.classList.contains("jump-nav");
+  const isStatsEl = el => el.classList.contains("team-stats") || el.id === "sec-team-stats" || el.id === "sec-metrics" || el.id === "sec-box";
+  if (pane === "sim") {
+    kids.forEach(el => {
+      if (el === scenario || el.classList.contains("scenario-parlay") || el.classList.contains("scenario-compare") || isStatsEl(el)) el.remove();
+    });
+  } else if (pane === "script") {
+    kids.forEach(el => {
+      if (isJump(el) || el.classList.contains("match-panes") || el.classList.contains("scoreboard") || el === scenario
+        || el.classList.contains("scenario-parlay") || el.classList.contains("scenario-compare") || el.classList.contains("ghost")) return;
+      el.remove();
+    });
+    if (players) players.remove();
+    if (scenario) {
+      const h = scenario.querySelector("h2 span");
+      if (h) h.textContent = "Game Script \u00b7 " + game.away + " @ " + game.home;
+    }
+  } else if (pane === "stats") {
+    kids.forEach(el => {
+      if (isJump(el) || el.classList.contains("match-panes") || el.classList.contains("scoreboard") || el.classList.contains("ghost") || isStatsEl(el)) return;
+      el.remove();
+    });
+    if (players) {
+      const card = document.createElement("article");
+      card.className = "slip scenario kh-players";
+      const h = document.createElement("h2");
+      h.textContent = "Player stats & usage";
+      card.append(h, players);
+      const hint = document.createElement("p");
+      hint.className = "hint";
+      hint.textContent = "Usage and yards tweaks here change the script. Run Sim 1,000\u00d7 or 10,000\u00d7 to apply them.";
+      card.append(hint);
+      const box = app.querySelector("#sec-box");
+      if (box) app.insertBefore(card, box); else app.append(card);
+    }
+    if (!app.querySelector(".team-stats, #sec-team-stats")) {
+      const miss = document.createElement("p");
+      miss.className = "hint";
+      miss.textContent = "Team stats are not in this publish yet.";
+      app.append(miss);
+    }
+    if (!app.querySelector("#sec-box")) {
+      const tip = document.createElement("p");
+      tip.className = "hint";
+      tip.textContent = "Run Sim 1,000\u00d7 or 10,000\u00d7 on the scoreboard to add the sim box score.";
+      app.append(tip);
+    }
+  }
+  let jump = app.querySelector(".jump-nav");
+  if (jump && pane !== "sim") {
+    const lists = {
+      script: [["sec-script", "Game script"], ["sec-house", "House line"], ["sec-refs", "Refs"], ["sec-compare", "Scenario"]],
+      stats: [["sec-team-stats", "Team stats"], ["sec-metrics", "EPA / pressure"], ["sec-house", "House line"], ["sec-refs", "Refs"], ["sec-box", "Box score"]],
+    };
+    if (lists[pane]) {
+      const fresh = sectionNav(lists[pane]);
+      jump.replaceWith(fresh);
+      jump = fresh;
+    }
+  }
+  if (jump) {
+    [...jump.querySelectorAll("button.pane-jump")].forEach(b => { if (pane !== "sim") b.remove(); });
+    if (pane === "sim") {
+      const ids = {"Game script": "sec-script", "QB": "sec-pos-QB", "RB": "sec-pos-RB", "WR": "sec-pos-WR", "TE": "sec-pos-TE", "OL / DL": "sec-trenches", "Unit edge": "sec-unit-edge", "Lineup": "sec-lineup", "Team stats": "sec-team-stats", "EPA / pressure": "sec-metrics", "Scenario": "sec-compare", "Box score": "sec-box"};
+      [...jump.querySelectorAll("button")].forEach(b => { const id = ids[b.textContent.trim()]; if (id && !document.getElementById(id)) b.remove(); });
+    }
+    if (pane === "sim") {
+      [["script", "Game Script"], ["stats", "Team & Player Stats"]].forEach(([p, label]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "pane-jump";
+        b.textContent = label;
+        b.onclick = () => { state.matchPane = p; render(); window.scrollTo(0, 0); };
+        jump.insertBefore(b, jump.firstChild);
+      });
+    }
+    if (pane === "stats" && app.querySelector(".kh-players")) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "Players";
+      b.onclick = () => { const el = app.querySelector(".kh-players"); if (el) el.scrollIntoView({ block: "start" }); };
+      jump.insertBefore(b, jump.firstChild);
+    }
+  }
+}
+
+function enhanceWarRoom(app) {
+  const old = app.querySelector(":scope > .jump-nav");
+  if (old) old.remove();
+  const cards = [...app.querySelectorAll("article.slip[data-wr-game]")];
+  const order = [];
+  const first = {};
+  cards.forEach(c => {
+    const g = c.dataset.wrGame;
+    if (!first[g]) { first[g] = c; order.push(g); }
+    if (c.dataset.wrNight) c.classList.add("wr-night");
+  });
+  order.forEach((g, i) => {
+    const tag = document.createElement("div");
+    tag.className = "wr-game-head";
+    tag.id = "wr-head-" + (i + 1);
+    const gm = state.data && (state.data.games || []).find(x => (x.away + "@" + x.home) === g);
+    tag.textContent = "\ud83c\udfc8 " + g.replace("@", " @ ") + (gm && gm.kickoff_ct ? " \u00b7 " + gm.kickoff_ct : "");
+    first[g].parentNode.insertBefore(tag, first[g]);
+  });
+  const bar = document.createElement("nav");
+  bar.className = "jump-nav wr-jump";
+  bar.setAttribute("aria-label", "Jump to game");
+  const mk = (label, fn, cls) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    if (cls) b.className = cls;
+    b.onclick = fn;
+    bar.append(b);
+    return b;
+  };
+  const night = app.querySelector("article.wr-night");
+  if (night) mk("\u2b50 Bet of the Night", () => night.scrollIntoView({ block: "start" }), "wr-night-chip");
+  order.forEach((g, i) => {
+    const b = mk(g.replace("@", " @ "), () => {
+      const el = document.getElementById("wr-head-" + (i + 1)) || first[g];
+      el.scrollIntoView({ block: "start" });
+      bar.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+      bar.scrollTo({ left: b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2, behavior: "smooth" });
+    }, "wr-game-chip");
+    b.dataset.game = g;
+  });
+  mk("\u2191 Top", () => window.scrollTo({ top: 0, behavior: "smooth" }), "jump-top");
+  app.insertBefore(bar, app.firstChild);
+  if (state.khJumpNight && night) {
+    state.khJumpNight = false;
+    setTimeout(() => { const n = document.querySelector("article.wr-night"); if (n) n.scrollIntoView({ block: "start" }); }, 350);
+  } else if (state.warroom) state.khJumpNight = false;
+}

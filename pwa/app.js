@@ -3845,6 +3845,11 @@ function drawQuote(app, player, stat, block, line) {
 }
 
 function renderSlip(app) {
+  renderSlipReviews(app);
+  const savedHead = document.createElement("p");
+  savedHead.className = "sr-h sr-saved";
+  savedHead.textContent = "Saved legs (this device)";
+  app.append(savedHead);
   const slip = loadSlip();
   const graded = slip.filter(row => row.result);
   const wins = graded.filter(row => row.result === "win").length;
@@ -8330,4 +8335,120 @@ function enhanceWarRoom(app) {
     state.khJumpNight = false;
     setTimeout(() => { const n = document.querySelector("article.wr-night"); if (n) n.scrollIntoView({ block: "start" }); }, 350);
   } else if (state.warroom) state.khJumpNight = false;
+}
+
+/* ==== Slips postmortems (Nick, 12/16): every real slip Nick sends, graded and explained ==== */
+function srMoney(n) { return n == null ? "—" : (n < 0 ? "-$" : "+$") + Math.abs(n).toFixed(2); }
+function srEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function srMark(r) { return r === "win" ? "✓" : r === "loss" ? "✗" : r === "push" ? "=" : "…"; }
+function srLeg(p, sub) {
+  const box = srEl("div", "sr-leg " + (p.result || "") + (sub ? " sr-sub" : ""));
+  const head = srEl("div", "sr-leg-head");
+  head.append(srEl("span", "sr-mark", srMark(p.result)), srEl("span", "sr-leg-name", p.label));
+  if (!p.parts && p.actual != null) head.append(srEl("span", "sr-actual", "actual " + (Number.isInteger(p.actual) ? p.actual : p.actual)));
+  box.append(head);
+  if (p.parts) p.parts.forEach(q => box.append(srLeg(q, true)));
+  const why = srEl("ul", "sr-why");
+  (p.why || []).forEach(w => { if (!p.parts || !/: (WIN|LOSS)$/.test(w)) why.append(srEl("li", null, w)); });
+  if (why.children.length) box.append(why);
+  const tags = (p.tags || []).filter(t => t !== "hit as expected");
+  if (tags.length) {
+    const row = srEl("div", "sr-tags");
+    tags.forEach(t => row.append(srEl("span", "sr-tag" + (/miss|cut|flip|bad|injury|above/.test(t) ? " bad" : /beat the close|expected/.test(t) ? " good" : ""), t)));
+    box.append(row);
+  }
+  return box;
+}
+function srSlip(s, open) {
+  const d = document.createElement("details");
+  d.className = "slip sr-slip " + ((s.summary && s.summary.result) || "");
+  if (open) d.open = true;
+  const sum = document.createElement("summary");
+  const sm = s.summary || {};
+  const top = srEl("div", "sr-slip-top");
+  top.append(srEl("strong", null, s.label || s.id), srEl("span", "sr-res " + (sm.result || ""), String(sm.result || "pending").toUpperCase()));
+  sum.append(top);
+  const meta = [s.date, s.book, "$" + Number(s.charged || s.stake || 0).toFixed(2) + " charged", "to pay $" + Number(s.to_pay || 0).toFixed(2),
+    (sm.legs_hit != null ? sm.legs_hit + "/" + sm.legs + " legs hit" : ""), sm.net != null ? "net " + srMoney(sm.net) : ""].filter(Boolean).join(" · ");
+  sum.append(srEl("div", "meta", meta));
+  sum.append(srEl("div", "sr-open-hint", "Tap for the postmortem"));
+  d.append(sum);
+  const body = srEl("div", "sr-body");
+  if (sm.verdict) body.append(srEl("p", "sr-verdict", sm.verdict));
+  if ((sm.process || []).length) {
+    const row = srEl("div", "sr-tags");
+    sm.process.forEach(t => row.append(srEl("span", "sr-tag " + (/bad/.test(t) ? "bad" : "good"), t)));
+    body.append(row);
+  }
+  (s.legs || []).forEach(l => body.append(srLeg(l)));
+  if ((s.lessons || []).length) {
+    body.append(srEl("div", "sr-h", "Lessons from this slip"));
+    const ul = srEl("ul", "sr-lessons");
+    s.lessons.forEach(t => ul.append(srEl("li", null, t)));
+    body.append(ul);
+  }
+  if (s.note) body.append(srEl("p", "meta", s.note));
+  d.append(body);
+  return d;
+}
+function renderSlipReviews(app) {
+  const wrap = srEl("section", "sr-wrap");
+  app.append(wrap);
+  const draw = d => {
+    wrap.innerHTML = "";
+    if (!d || !(d.slips || []).length) {
+      wrap.append(srEl("p", "meta", "No reviewed slips yet. Send Kong your slip and the postmortem lands here after the games are final."));
+      return;
+    }
+    const a = d.aggregate || {};
+    const panel = srEl("article", "slip sr-learn");
+    panel.append(srEl("strong", "sr-title", "📚 What we're learning"));
+    const k = srEl("div", "review-kpis sr-kpis");
+    const rec = a.record || {};
+    [["Record", (rec.win || 0) + "-" + (rec.loss || 0), a.settled + " settled slip" + (a.settled === 1 ? "" : "s")],
+     ["Net", srMoney(a.net_dollars), (a.net_units > 0 ? "+" : "") + a.net_units + "u at $" + a.unit_dollars + "/u"],
+     ["Leg hit rate", Math.round((a.leg_hit_pct || 0) * 100) + "%", a.legs_hit + " of " + a.legs + " legs"],
+     ["CLV", a.clv_avg_pts == null ? "n/a" : (a.clv_avg_pts > 0 ? "+" : "") + a.clv_avg_pts + " pts", a.clv_n ? a.clv_n + " priced leg" + (a.clv_n === 1 ? "" : "s") : "no leg prices logged"]
+    ].forEach(([kk, v, sub]) => {
+      const t = srEl("div", "statcard");
+      t.append(srEl("div", "k", kk), srEl("div", "v", v), srEl("div", "meta", sub));
+      k.append(t);
+    });
+    panel.append(k);
+    const ul = srEl("ul", "sr-lessons");
+    (a.learning || []).forEach(t => ul.append(srEl("li", null, t)));
+    panel.append(ul);
+    wrap.append(panel);
+    const pills = srEl("div", "sr-pills");
+    const list = srEl("div", "sr-list");
+    const slips = d.slips.slice().reverse();
+    const show = id => {
+      list.innerHTML = "";
+      [...pills.children].forEach(b => b.classList.toggle("on", b.dataset.id === id));
+      slips.filter(s => id === "all" || s.id === id).forEach(s => list.append(srSlip(s, id !== "all")));
+    };
+    if (slips.length > 1) {
+      const all = srEl("button", "sr-pill on", "All slips");
+      all.type = "button"; all.dataset.id = "all"; all.onclick = () => show("all");
+      pills.append(all);
+      slips.forEach(s => {
+        const b = srEl("button", "sr-pill", (s.label || s.id).split(" · ")[0] + " · " + s.date.slice(5).replace("-", "/"));
+        b.type = "button"; b.dataset.id = s.id; b.onclick = () => show(s.id);
+        pills.append(b);
+      });
+      wrap.append(pills);
+    }
+    wrap.append(list);
+    show("all");
+    wrap.append(srEl("p", "meta sr-src", d.sources + " Built " + ctTime(d.built_at) + ". Analysis only."));
+  };
+  if (state.slipReviews !== undefined) { draw(state.slipReviews); return; }
+  wrap.append(srEl("p", "meta", "Loading slip postmortems…"));
+  if (!state.slipReviewsLoading) {
+    state.slipReviewsLoading = true;
+    fetch("data/slip_reviews.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
+      state.slipReviews = j; state.slipReviewsLoading = false;
+      if (state.tab === "slip") render();
+    });
+  }
 }

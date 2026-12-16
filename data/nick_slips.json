@@ -1,0 +1,173 @@
+{
+ "version": 1,
+ "note": "Nick's real sportsbook slips, logged by Kong from the slips Nick sends (screenshots or text). Source log: /workspace/kong-bets/nick_bets_log.md. scripts/slip_review.py grades these after the games are final and writes pwa/data/slip_reviews.json.",
+ "unit_dollars": 5,
+ "slips": [
+  {
+   "id": "fd-2026-12-13-A",
+   "label": "Slip A · KC @ CIN alt receiving ladder",
+   "date": "2026-12-13",
+   "season": 2026,
+   "week": 14,
+   "book": "FanDuel",
+   "type": "parlay",
+   "stake": 5,
+   "fee": 0.15,
+   "charged": 5.15,
+   "to_pay": 272.96,
+   "bonus": false,
+   "protect": "3% Bet Protect",
+   "legs_complete": false,
+   "logged_from": "Nick's FanDuel screenshot, 12/13 9:57 AM CT",
+   "note": "Only 10 legs were visible on the screenshot; the slip may have had more legs off-screen.",
+   "legs": [
+    {
+     "player": "Kenneth Walker III",
+     "logged_as": "K. Walker III",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "side": "over",
+     "threshold": 10
+    },
+    {
+     "player": "Emmett Johnson",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "side": "over",
+     "threshold": 10
+    },
+    {
+     "player": "Chase Brown",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "side": "over",
+     "threshold": 15
+    },
+    {
+     "player": "Xavier Worthy",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "side": "over",
+     "threshold": 15
+    },
+    {
+     "player": "Mike Gesicki",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "side": "over",
+     "threshold": 10
+    },
+    {
+     "player": "Josh Downs",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "side": "over",
+     "threshold": 40
+    },
+    {
+     "player": "Rashee Rice",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "side": "over",
+     "threshold": 30
+    },
+    {
+     "player": "Travis Kelce",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "side": "over",
+     "threshold": 30
+    },
+    {
+     "player": "Andrei Iosivas",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "side": "over",
+     "threshold": 10
+    },
+    {
+     "player": "Cyrus Allen",
+     "game": "KC@CIN",
+     "market": "rec_yds",
+     "side": "over",
+     "threshold": 10
+    }
+   ]
+  },
+  {
+   "id": "fd-2026-12-13-B",
+   "label": "Slip B · 3-game ladder with TD legs",
+   "date": "2026-12-13",
+   "season": 2026,
+   "week": 14,
+   "book": "FanDuel",
+   "type": "sgp+",
+   "stake": 5,
+   "fee": 0.15,
+   "charged": 5.15,
+   "to_pay": 211,
+   "bonus": false,
+   "protect": "3% Bet Protect",
+   "legs_complete": true,
+   "logged_from": "Nick's FanDuel screenshot, 12/13 9:57 AM CT",
+   "note": "Cash out was offered at $5.00 before kickoff.",
+   "legs": [
+    {
+     "player": "Cam Ward",
+     "game": "TEN@DET",
+     "market": "pass_td",
+     "side": "over",
+     "line": 1.5
+    },
+    {
+     "player": "Sione Vaki",
+     "game": "TEN@DET",
+     "market": "rush_yds",
+     "side": "over",
+     "threshold": 60
+    },
+    {
+     "player": "Xavier Restrepo",
+     "game": "TEN@DET",
+     "market": "receptions",
+     "side": "over",
+     "threshold": 4
+    },
+    {
+     "player": "Amon-Ra St. Brown",
+     "game": "TEN@DET",
+     "market": "rec_yds",
+     "side": "over",
+     "threshold": 60
+    },
+    {
+     "player": "Kyle Monangai",
+     "game": "CHI@MIA",
+     "market": "anytime_td",
+     "side": "yes",
+     "price": -205
+    },
+    {
+     "group": "sgp",
+     "label": "SGP IND @ PHI +272",
+     "game": "IND@PHI",
+     "price": 272,
+     "parts": [
+      {
+       "player": "Jonathan Taylor",
+       "game": "IND@PHI",
+       "market": "anytime_td",
+       "side": "yes"
+      },
+      {
+       "player": "Saquon Barkley",
+       "game": "IND@PHI",
+       "market": "anytime_td",
+       "side": "yes"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

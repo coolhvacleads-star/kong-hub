@@ -4422,7 +4422,23 @@ function renderMatch(app) {
     const btn = document.createElement("button");
     btn.className = cls;
     btn.textContent = label;
-    btn.onclick = () => runSim(game, n);
+    btn.onclick = () => {
+      // Show "Simulating…" and let the browser paint it before the sim locks the page.
+      const label = btn.textContent;
+      const row = btn.parentElement;
+      const btns = row ? [...row.querySelectorAll("button")] : [btn];
+      btns.forEach(b => { b.disabled = true; });
+      btn.textContent = "Simulating…";
+      setTimeout(() => {
+        try {
+          runSim(game, n);
+        } catch (err) {
+          btns.forEach(b => { b.disabled = false; });
+          btn.textContent = label;
+          alert("Sim error: " + (err && err.message ? err.message : err));
+        }
+      }, 30);
+    };
     row.append(btn);
   });
   head.append(split, tug, meta);
@@ -8207,7 +8223,7 @@ function splitMatchPane(app, game) {
   const isStatsEl = el => el.classList.contains("team-stats") || el.id === "sec-team-stats" || el.id === "sec-metrics" || el.id === "sec-box";
   if (pane === "sim") {
     kids.forEach(el => {
-      if (el === scenario || el.classList.contains("scenario-parlay") || el.classList.contains("scenario-compare") || isStatsEl(el)) el.remove();
+      if (el === scenario || el.classList.contains("scenario-parlay") || el.classList.contains("scenario-compare") || (isStatsEl(el) && el.id !== "sec-box")) el.remove();
     });
   } else if (pane === "script") {
     kids.forEach(el => {

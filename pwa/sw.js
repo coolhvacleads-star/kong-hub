@@ -1,12 +1,12 @@
 const SHELL = ["./", "./index.html", "./app.css", "./app.js", "./sim-engine.js", "./bankroll-sim.js", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open("kong-shell-v93").then((cache) => cache.addAll(SHELL)));
+  event.waitUntil(caches.open("kong-shell-v94").then((cache) => cache.addAll(SHELL)));
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("kong-shell") && key !== "kong-shell-v93").map((key) => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("kong-shell") && key !== "kong-shell-v94").map((key) => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", (event) => {

@@ -88,6 +88,9 @@ jobs:
           rm -rf pwa && mkdir pwa
           git archive FETCH_HEAD | tar -x -C pwa
           ls pwa/data | wc -l
+      - name: Keep the committed slip postmortems
+        run: |
+          if git cat-file -e HEAD:data/slip_reviews.json 2>/dev/null; then mkdir -p pwa/data && git show HEAD:data/slip_reviews.json > pwa/data/slip_reviews.json; fi
       - name: Review, settle, refit weights, re-decide picks
         run: python scripts/pages_job.py postfinal
       - name: Scan the public folder

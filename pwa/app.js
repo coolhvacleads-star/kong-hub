@@ -108,8 +108,8 @@ function paintTeam(node, abbr) {
   node.style.setProperty("--team", style.primary);
   node.style.setProperty("--team2", style.secondary);
 }
-const KONG_SHELL = "v89";
-const state = { tab: "board", data: null, meta: null, player: null, stat: "rush_yds", line: 59, odds: "", side: "over", gameId: null, matchPane: "sim", sim: null, simModel: null, modelSplits: null, scenario: null, scenarioActive: false, outs: {}, sort: { key: "name", dir: 1 }, filters: { q: "", game: "", team: "", pos: "", stat: "", min: 0, day: "sunday" }, refs: null, refsLoading: false, refName: "", teamStats: null };
+const KONG_SHELL = "v90";
+const state = { tab: "home", data: null, meta: null, player: null, stat: "rush_yds", line: 59, odds: "", side: "over", gameId: null, matchPane: "sim", sim: null, simModel: null, modelSplits: null, scenario: null, scenarioActive: false, outs: {}, sort: { key: "name", dir: 1 }, filters: { q: "", game: "", team: "", pos: "", stat: "", min: 0, day: "sunday" }, refs: null, refsLoading: false, refName: "", teamStats: null };
 
 function fmtLine(n) {
   const x = Number(n);
@@ -918,6 +918,7 @@ function warCard(row, night) {
   card.className = "slip";
   const decision = row.decision || {};
   const packet = row.packet || {};
+  if (packet.game) { card.dataset.wrGame = packet.game; if (night) card.dataset.wrNight = "1"; }
   const head = document.createElement("button");
   head.type = "button";
   head.className = "home-streak";
@@ -3161,7 +3162,7 @@ function render() {
   if (typeof closeAllTips === "function") closeAllTips();
   setTimeout(updateBackBtn, 0);
   const reviewWeek = state.review && state.review.week ? state.review.week : "";
-  const title = { stats: (state.statsFor && state.statsFor.name ? state.statsFor.name + " · Season stats" : "Season stats"), board: "Board", games: "Matchups", match: "Matchup", calc: "Calculator", bankroll: "Bankroll", slip: "Bet slip", review: reviewWeek ? ("Week " + reviewWeek + " Review") : "Review", streaks: "Alt streaks", warroom: "War Room", locker: lockerTitle(), refs: refsTitle(), notes: "Notes", player: state.player || "Player" };
+  const title = { home: "Home", scriptpick: "Game Script", statspick: "Team & Player Stats", stats: (state.statsFor && state.statsFor.name ? state.statsFor.name + " · Season stats" : "Season stats"), board: "Board", games: "Matchups", match: "Matchup", calc: "Calculator", bankroll: "Bankroll", slip: "Bet slip", review: reviewWeek ? ("Week " + reviewWeek + " Review") : "Review", streaks: "Alt streaks", warroom: "War Room", juicy: "Juicy Matchup", locker: lockerTitle(), refs: refsTitle(), notes: "Notes", player: state.player || "Player" };
   const live = document.getElementById("week-live");
   if (live && state.data) live.textContent = "WEEK " + state.data.week + " LIVE SIM";
   document.getElementById("title").textContent = title[state.tab] || "Board";
@@ -3176,10 +3177,21 @@ function render() {
     ? "Week " + state.data.week + " · " + (state.data.n_sims ? state.data.n_sims.toLocaleString() + " draws · " : "") + formatUpdatedCt(when)
       + (state.sync ? " · " + state.sync : "")
     : "No published week. Run nfl-publish.";
-  const navTab = state.tab === "player" || state.tab === "stats" ? "board" : state.tab === "match" ? "games" : state.tab;
+  const navTab = state.tab === "home" ? "home" : state.tab === "player" || state.tab === "stats" ? "board" : state.tab === "match" ? (state.matchPane === "script" ? "scriptpick" : state.matchPane === "stats" ? "statspick" : "games") : state.tab;
+  document.body.dataset.tab = state.tab;
+  document.body.dataset.pane = state.tab === "match" ? (state.matchPane || "sim") : "";
+  if (state.tab === "match" && state.matchPane === "script") document.getElementById("title").textContent = "Game Script";
+  if (state.tab === "match" && state.matchPane === "stats") document.getElementById("title").textContent = "Team & Player Stats";
   document.querySelectorAll("nav button").forEach(btn => btn.classList.toggle("on", btn.dataset.tab === navTab));
   const app = document.getElementById("app");
   app.innerHTML = "";
+  if (state.tab === "home") {
+    renderHome(app);
+    scrubText(app);
+    syncStickyVars();
+    updateHomeBtn();
+    return;
+  }
   if (!state.data && state.tab !== "notes") {
     app.textContent = "The week file did not load. Use Refresh when a new JSON is published.";
     return;
@@ -3202,11 +3214,15 @@ function render() {
   else if (state.tab === "warroom") renderWarRoom(app);
   else if (state.tab === "locker") renderLocker(app);
   else if (state.tab === "refs") renderRefs(app);
+  else if (state.tab === "juicy") renderJuicy(app);
   else if (state.tab === "stats") renderStats(app);
+  else if (state.tab === "scriptpick" || state.tab === "statspick") renderGamePicker(app, state.tab === "scriptpick" ? "script" : "stats");
   else renderPlayer(app);
   if (state.tab !== "stats" && !app.querySelector(".jump-nav")) insertJumpNav(app, [], null);
+  if (state.tab === "warroom") enhanceWarRoom(app);
   scrubText(app);
   syncStickyVars();
+  updateHomeBtn();
 }
 
 // v79: safety net so a stray null/NaN from a data file never shows up as raw text.
@@ -3830,6 +3846,11 @@ function drawQuote(app, player, stat, block, line) {
 }
 
 function renderSlip(app) {
+  renderSlipReviews(app);
+  const savedHead = document.createElement("p");
+  savedHead.className = "sr-h sr-saved";
+  savedHead.textContent = "Saved legs (this device)";
+  app.append(savedHead);
   const slip = loadSlip();
   const graded = slip.filter(row => row.result);
   const wins = graded.filter(row => row.result === "win").length;
@@ -3904,7 +3925,7 @@ function chart(q, line) {
 
 
 const navStack = [];
-const NAV_KEYS = ["tab", "player", "stat", "line", "odds", "side", "gameId", "override", "sim", "live", "statsFor", "warOpen", "reviewWeek", "statsYear", "lockerTeam", "lockerFilter", "refName"];
+const NAV_KEYS = ["tab", "matchPane", "pickPane", "player", "stat", "line", "odds", "side", "gameId", "override", "sim", "live", "statsFor", "warOpen", "reviewWeek", "statsYear", "lockerTeam", "lockerFilter", "refName"];
 function snapNav() {
   const snap = { y: window.scrollY, outs: Object.assign({}, state.outs || {}) };
   NAV_KEYS.forEach(key => { snap[key] = state[key]; });
@@ -3995,6 +4016,7 @@ function weatherFor(player) {
 
 function openMatch(id) {
   pushNav();
+  state.matchPane = "sim";
   const same = state.sim && state.sim.gameId === id;
   state.gameId = id;
   state.tab = "match";
@@ -4108,7 +4130,7 @@ function openLine(open) {
 function matchPaneBar(game) {
   const bar = document.createElement("div");
   bar.className = "match-panes";
-  [["sim", "Sim"], ["coaches", "Coaches"]].forEach(([id, label]) => {
+  [["sim", "Sim"], ["script", "Game Script"], ["stats", "Team & Player Stats"], ["coaches", "Coaches"]].forEach(([id, label]) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "pane-tab" + (state.matchPane === id ? " on" : "");
@@ -4330,8 +4352,8 @@ function renderMatch(app) {
   }
   const back = document.createElement("button");
   back.className = "ghost";
-  back.textContent = "← All matchups";
-  back.onclick = () => navTo("games");
+  back.textContent = state.matchPane === "script" ? "← All games · Game Script" : state.matchPane === "stats" ? "← All games · Team & Player Stats" : "← All matchups";
+  back.onclick = () => navTo(state.matchPane === "script" ? "scriptpick" : state.matchPane === "stats" ? "statspick" : "games");
   app.append(back);
   if (!state.matchPane) state.matchPane = "sim";
   app.append(matchPaneBar(game));
@@ -4480,6 +4502,7 @@ function renderMatch(app) {
     ["sec-box", "Box score"],
   ], app.querySelector(".match-panes"));
   addPaneJump(jump, "coaches", "Coaches");
+  splitMatchPane(app, game);
 }
 
 function addPaneJump(nav, pane, label) {
@@ -7205,7 +7228,7 @@ function sectionNav(items) {
     btn.textContent = label;
     btn.onclick = () => {
       const el = document.getElementById(id);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (el) el.scrollIntoView({ block: "start" });
     };
     nav.append(btn);
   });
@@ -7959,3 +7982,614 @@ if (!window.__kongTipBound) {
   window.addEventListener("orientationchange", () => closeAllTips());
 }
 
+
+// ==== UI pill redesign: home menu, Game Script / Team & Player Stats tabs, War Room game jump bar ====
+(function pillRedesignIcons() {
+  window.KH_ICONS = {
+    star: "<path d='M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.4l-5.6 2.9 1.1-6.2L3 9.7l6.2-.9z'/>",
+    board: "<rect x='3' y='3' width='7' height='7' rx='1.5'/><rect x='14' y='3' width='7' height='7' rx='1.5'/><rect x='3' y='14' width='7' height='7' rx='1.5'/><rect x='14' y='14' width='7' height='7' rx='1.5'/>",
+    war: "<path d='M4 18V6h4l4 5 4-5h4v12h-4v-6l-4 5-4-5v6z'/>",
+    script: "<rect x='5' y='3' width='14' height='18' rx='2'/><path d='M9 8h6M9 12h6M9 16h3'/><path d='M15 15l2 2 3-4'/>",
+    stats: "<path d='M4 20V10M10 20V4M16 20v-7M22 20H2'/>",
+    games: "<path d='M4 7h6l2 3h8v9H4z'/><path d='M8 7V5h8v2'/>",
+    streaks: "<path d='M3 17l5-6 4 3 8-9'/><path d='M14 5h6v6'/>",
+    calc: "<rect x='4' y='3' width='16' height='18' rx='2'/><path d='M8 8h8M8 12h3M13 12h3M8 16h3M13 16h3'/>",
+    bank: "<path d='M4 18V6'/><path d='M4 18h16'/><path d='M7 14l3-4 3 2 5-7'/>",
+    locker: "<path d='M5 4h14v16H5z'/><path d='M9 4v16M5 9h4M5 14h4'/><path d='M13 9h5M13 13h5'/>",
+    refs: "<rect x='6' y='3' width='12' height='18' rx='2'/><path d='M6 8h12M6 12h12M6 16h12'/>",
+    review: "<path d='M4 19V5'/><path d='M4 19h16'/><path d='M8 15l3-4 3 2 4-6'/>",
+    notes: "<path d='M6 3h9l5 5v13H6z'/><path d='M15 3v5h5'/><path d='M8 12h8M8 16h6'/>",
+    slip: "<path d='M7 3h10a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z'/>",
+  };
+})();
+
+function khEnsureWarroom() {
+  if (state.warroom || state.warLoading) return;
+  state.warLoading = true;
+  fetch("data/warroom.json", { cache: "no-store" }).then(res => res.ok ? res.json() : null).then(data => {
+    state.warroom = data || { status: "skipped", message: "War Room runs on the next scheduled GitHub job", props: [] };
+    state.warLoading = false;
+    if (state.tab === "home" || state.tab === "warroom") render();
+  }).catch(() => { state.warLoading = false; });
+}
+
+function goHome() {
+  if (state.tab === "home") { window.scrollTo(0, 0); return; }
+  pushNav();
+  state.tab = "home";
+  render();
+  window.scrollTo(0, 0);
+}
+
+function updateHomeBtn() {
+  let btn = document.getElementById("kong-home");
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.id = "kong-home";
+    btn.type = "button";
+    btn.className = "kong-home";
+    btn.setAttribute("aria-label", "Back to Home");
+    btn.innerHTML = "<span aria-hidden='true'>&#8962;</span> Home";
+    btn.onclick = goHome;
+    const top = document.querySelector("header .top");
+    if (top) top.appendChild(btn);
+    else document.body.appendChild(btn);
+  }
+  const onHome = state.tab === "home";
+  btn.hidden = onHome;
+  btn.style.display = onHome ? "none" : "inline-flex";
+  let crumb = document.getElementById("kong-crumb");
+  const titles = document.querySelector(".page-titles") || document.querySelector("header .titles");
+  if (!crumb && titles) {
+    crumb = document.createElement("button");
+    crumb.id = "kong-crumb";
+    crumb.type = "button";
+    crumb.className = "kong-crumb";
+    crumb.onclick = goHome;
+    titles.insertBefore(crumb, titles.firstChild);
+  }
+  if (crumb) {
+    crumb.hidden = onHome;
+    const t = document.getElementById("title");
+    crumb.textContent = "\u2302 Home  \u203a  " + (t ? t.textContent : "");
+  }
+  updateTopFab();
+}
+
+function updateTopFab() {
+  let fab = document.getElementById("kong-top-fab");
+  if (!fab) {
+    fab = document.createElement("button");
+    fab.id = "kong-top-fab";
+    fab.type = "button";
+    fab.className = "kong-top-fab";
+    fab.setAttribute("aria-label", "Back to top");
+    fab.innerHTML = "<span aria-hidden='true'>&#8593;</span> Top";
+    fab.onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
+    document.body.appendChild(fab);
+    window.addEventListener("scroll", () => fab.classList.toggle("show", window.scrollY > 500), { passive: true });
+  }
+  fab.classList.toggle("show", window.scrollY > 500);
+}
+
+function homePill(opts) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "kh-pill" + (opts.hero ? " hero" : "");
+  btn.style.setProperty("--a", opts.a);
+  btn.style.setProperty("--b", opts.b);
+  btn.dataset.go = opts.key;
+  const ico = document.createElement("span");
+  ico.className = "kh-ico";
+  ico.innerHTML = "<svg viewBox='0 0 24 24' aria-hidden='true'>" + (window.KH_ICONS[opts.icon] || "") + "</svg>";
+  const txt = document.createElement("span");
+  txt.className = "kh-txt";
+  const strong = document.createElement("strong");
+  strong.textContent = opts.title;
+  const em = document.createElement("em");
+  em.textContent = opts.sub || "";
+  txt.append(strong, em);
+  if (opts.badge) {
+    const b = document.createElement("span");
+    b.className = "kh-badge";
+    b.textContent = opts.badge;
+    txt.append(b);
+  }
+  const go = document.createElement("span");
+  go.className = "kh-go";
+  go.setAttribute("aria-hidden", "true");
+  go.textContent = "\u203a";
+  btn.append(ico, txt, go);
+  btn.onclick = opts.on;
+  return btn;
+}
+
+function renderHome(app) {
+  khEnsureWarroom();
+  const wrap = document.createElement("section");
+  wrap.className = "kh-home";
+  const hero = document.createElement("div");
+  hero.className = "kh-hero";
+  const wk = state.data ? "Week " + state.data.week : "Kong Hub";
+  const next = state.data ? (state.data.games || []).filter(g => !g.completed).slice().sort((a, b) => String(a.kickoff || a.date || "").localeCompare(String(b.kickoff || b.date || "")))[0] : null;
+  hero.innerHTML = "<span class='kh-kicker'>" + wk + " \u00b7 PICK YOUR SPOT</span><h2>Kong Hub</h2>";
+  if (next) {
+    const n = document.createElement("p");
+    n.textContent = "Next up: " + next.away + " @ " + next.home + (next.kickoff_ct ? " \u00b7 " + next.kickoff_ct : "");
+    hero.append(n);
+  }
+  wrap.append(hero);
+
+  const wr = state.warroom;
+  const botn = wr && wr.bet_of_the_night;
+  let botnSub = "Tonight's top play from the War Room";
+  let botnBadge = "";
+  if (botn && botn.player) {
+    const row = (wr.props || []).find(r => r.packet && r.packet.id === botn.id);
+    const pk = row && row.packet ? row.packet : {};
+    const price = row && row.decision && row.decision.price != null ? row.decision.price : null;
+    let mk = "";
+    try { mk = pk.stat ? " " + marketLabel(pk.stat) : ""; } catch (e) { mk = pk.stat ? " " + pk.stat : ""; }
+    botnSub = botn.player + " " + (botn.side || "") + (pk.line != null && pk.stat !== "anytime_td" ? " " + pk.line : "") + mk
+      + (price != null ? " " + (price > 0 ? "+" + price : price) : "") + (botn.stake != null ? " \u00b7 " + botn.stake + "u" : "");
+    if (pk.game) botnBadge = pk.game.replace("@", " @ ");
+  } else if (state.warLoading) botnSub = "Loading the War Room card\u2026";
+
+  let slipN = 0;
+  try { slipN = loadSlip().length; } catch (e) {}
+  const items = [
+    { key: "botn", hero: true, icon: "star", title: "Bet of the Night", sub: botnSub, badge: botnBadge, a: "#F59E0B", b: "#F43F5E", on: () => { state.khJumpNight = true; navTo("warroom"); } },
+    { key: "board", icon: "board", title: "The Card \u00b7 Prop Board", sub: "Every prop, DK & FD prices, EV and filters", a: "#06B6D4", b: "#3B82F6", on: () => navTo("board") },
+    { key: "warroom", icon: "war", title: "War Room", sub: "Four personas, one meeting ground \u00b7 jump to any game", a: "#8B5CF6", b: "#EC4899", on: () => navTo("warroom") },
+    { key: "juicy", icon: "juicy", title: "Juicy Matchup", sub: "Soft defenses, big roles \u00b7 QB, RB, WR, TE edges", a: "#EF4444", b: "#F59E0B", on: () => navTo("juicy") },
+    { key: "scriptpick", icon: "script", title: "Game Script", sub: "Pick a game \u00b7 set the score, pace and pass/run lean", a: "#10B981", b: "#06B6D4", on: () => navTo("scriptpick") },
+    { key: "statspick", icon: "stats", title: "Team & Player Stats", sub: "Pick a game \u00b7 team ranks, EPA, player usage, box score", a: "#3B82F6", b: "#6366F1", on: () => navTo("statspick") },
+    { key: "games", icon: "games", title: "Matchups", sub: "Every game, sim 1,000\u00d7 or 10,000\u00d7, weather, coaches", a: "#F97316", b: "#F59E0B", on: () => navTo("games") },
+    { key: "streaks", icon: "streaks", title: "Alt Line Streaks", sub: "10 straight only matters if the price still pays", a: "#14B8A6", b: "#22C55E", on: () => navTo("streaks") },
+    { key: "calc", icon: "calc", title: "Calculator", sub: "Hit odds and fair price for any line", a: "#0EA5E9", b: "#2563EB", on: () => navTo("calc") },
+    { key: "bankroll", icon: "bank", title: "Bankroll", sub: "Unit sizes and the bankroll sim", a: "#22C55E", b: "#84CC16", on: () => navTo("bankroll") },
+    { key: "locker", icon: "locker", title: "Locker Room Chatter", sub: "32 teams \u00b7 beat notes, pressers and usage", a: "#A855F7", b: "#6366F1", on: () => navTo("locker") },
+    { key: "refs", icon: "refs", title: "Refs", sub: "Referee tendencies and flags per game", a: "#EAB308", b: "#F97316", on: () => navTo("refs") },
+    { key: "review", icon: "review", title: "Review", sub: "How last week's picks graded", a: "#64748B", b: "#3B82F6", on: () => navTo("review") },
+    { key: "notes", icon: "notes", title: "Notes", sub: "Send Kong a note or idea \u00b7 saved in the hub", a: "#F43F5E", b: "#A855F7", on: () => navTo("notes") },
+    { key: "slip", icon: "slip", title: "Bet Slip", sub: slipN ? slipN + " leg" + (slipN === 1 ? "" : "s") + " on your slip" : "Your saved legs", a: "#06B6D4", b: "#10B981", on: () => navTo("slip") },
+  ];
+  const list = document.createElement("div");
+  list.className = "kh-pills";
+  items.forEach(it => list.append(homePill(it)));
+  wrap.append(list);
+  app.append(wrap);
+}
+
+function renderGamePicker(app, pane) {
+  state.pickPane = pane;
+  const intro = document.createElement("p");
+  intro.className = "kh-pick-intro";
+  intro.textContent = pane === "script"
+    ? "Pick a game to open its Game Script: projected score, blowout, pace, weather and pass/run lean."
+    : "Pick a game to open Team & Player Stats: team ranks, EPA and pressure, player usage and the sim box score.";
+  app.append(intro);
+  const games = (state.data.games || []).slice();
+  const grid = document.createElement("div");
+  grid.className = "kh-game-grid";
+  games.forEach(g => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "kh-game" + (g.completed ? " done" : "");
+    try {
+      btn.style.setProperty("--a", club(g.away).primary);
+      btn.style.setProperty("--b", club(g.home).primary);
+    } catch (e) {}
+    const teams = document.createElement("span");
+    teams.className = "kh-game-teams";
+    try { teams.append(logoEl(g.away, "sm")); } catch (e) {}
+    teams.append(document.createTextNode(" " + g.away + "  @  " + g.home + " "));
+    try { teams.append(logoEl(g.home, "sm")); } catch (e) {}
+    const meta = document.createElement("span");
+    meta.className = "kh-game-meta";
+    meta.textContent = (g.completed ? "FINAL \u00b7 " : "") + (g.kickoff_ct || "") + (g.spread_label ? " \u00b7 " + g.spread_label : "") + (g.total != null ? " \u00b7 O/U " + g.total : "");
+    const go = document.createElement("span");
+    go.className = "kh-go";
+    go.textContent = "\u203a";
+    btn.append(teams, meta, go);
+    btn.onclick = () => { openMatch(g.id); state.matchPane = pane; render(); window.scrollTo(0, 0); };
+    grid.append(btn);
+  });
+  app.append(grid);
+}
+
+function splitMatchPane(app, game) {
+  const pane = state.matchPane || "sim";
+  const scenario = app.querySelector("article.scenario");
+  const players = scenario ? scenario.querySelector(".sc-block.players") : null;
+  const kids = [...app.children];
+  const isJump = el => el.classList.contains("jump-nav");
+  const isStatsEl = el => el.classList.contains("team-stats") || el.id === "sec-team-stats" || el.id === "sec-metrics" || el.id === "sec-box";
+  if (pane === "sim") {
+    kids.forEach(el => {
+      if (el === scenario || el.classList.contains("scenario-parlay") || el.classList.contains("scenario-compare") || isStatsEl(el)) el.remove();
+    });
+  } else if (pane === "script") {
+    kids.forEach(el => {
+      if (isJump(el) || el.classList.contains("match-panes") || el.classList.contains("scoreboard") || el === scenario
+        || el.classList.contains("scenario-parlay") || el.classList.contains("scenario-compare") || el.classList.contains("ghost")) return;
+      el.remove();
+    });
+    if (players) players.remove();
+    if (scenario) {
+      const h = scenario.querySelector("h2 span");
+      if (h) h.textContent = "Game Script \u00b7 " + game.away + " @ " + game.home;
+    }
+  } else if (pane === "stats") {
+    kids.forEach(el => {
+      if (isJump(el) || el.classList.contains("match-panes") || el.classList.contains("scoreboard") || el.classList.contains("ghost") || isStatsEl(el)) return;
+      el.remove();
+    });
+    if (players) {
+      const card = document.createElement("article");
+      card.className = "slip scenario kh-players";
+      const h = document.createElement("h2");
+      h.textContent = "Player stats & usage";
+      card.append(h, players);
+      const hint = document.createElement("p");
+      hint.className = "hint";
+      hint.textContent = "Usage and yards tweaks here change the script. Run Sim 1,000\u00d7 or 10,000\u00d7 to apply them.";
+      card.append(hint);
+      const box = app.querySelector("#sec-box");
+      if (box) app.insertBefore(card, box); else app.append(card);
+    }
+    if (!app.querySelector(".team-stats, #sec-team-stats")) {
+      const miss = document.createElement("p");
+      miss.className = "hint";
+      miss.textContent = "Team stats are not in this publish yet.";
+      app.append(miss);
+    }
+    if (!app.querySelector("#sec-box")) {
+      const tip = document.createElement("p");
+      tip.className = "hint";
+      tip.textContent = "Run Sim 1,000\u00d7 or 10,000\u00d7 on the scoreboard to add the sim box score.";
+      app.append(tip);
+    }
+  }
+  let jump = app.querySelector(".jump-nav");
+  if (jump && pane !== "sim") {
+    const lists = {
+      script: [["sec-script", "Game script"], ["sec-house", "House line"], ["sec-refs", "Refs"], ["sec-compare", "Scenario"]],
+      stats: [["sec-team-stats", "Team stats"], ["sec-metrics", "EPA / pressure"], ["sec-house", "House line"], ["sec-refs", "Refs"], ["sec-box", "Box score"]],
+    };
+    if (lists[pane]) {
+      const fresh = sectionNav(lists[pane]);
+      jump.replaceWith(fresh);
+      jump = fresh;
+    }
+  }
+  if (jump) {
+    [...jump.querySelectorAll("button.pane-jump")].forEach(b => { if (pane !== "sim") b.remove(); });
+    if (pane === "sim") {
+      const ids = {"Game script": "sec-script", "QB": "sec-pos-QB", "RB": "sec-pos-RB", "WR": "sec-pos-WR", "TE": "sec-pos-TE", "OL / DL": "sec-trenches", "Unit edge": "sec-unit-edge", "Lineup": "sec-lineup", "Team stats": "sec-team-stats", "EPA / pressure": "sec-metrics", "Scenario": "sec-compare", "Box score": "sec-box"};
+      [...jump.querySelectorAll("button")].forEach(b => { const id = ids[b.textContent.trim()]; if (id && !document.getElementById(id)) b.remove(); });
+    }
+    if (pane === "sim") {
+      [["script", "Game Script"], ["stats", "Team & Player Stats"]].forEach(([p, label]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "pane-jump";
+        b.textContent = label;
+        b.onclick = () => { state.matchPane = p; render(); window.scrollTo(0, 0); };
+        jump.insertBefore(b, jump.firstChild);
+      });
+    }
+    if (pane === "stats" && app.querySelector(".kh-players")) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "Players";
+      b.onclick = () => { const el = app.querySelector(".kh-players"); if (el) el.scrollIntoView({ block: "start" }); };
+      jump.insertBefore(b, jump.firstChild);
+    }
+  }
+}
+
+function enhanceWarRoom(app) {
+  const old = app.querySelector(":scope > .jump-nav");
+  if (old) old.remove();
+  const cards = [...app.querySelectorAll("article.slip[data-wr-game]")];
+  const order = [];
+  const first = {};
+  cards.forEach(c => {
+    const g = c.dataset.wrGame;
+    if (!first[g]) { first[g] = c; order.push(g); }
+    if (c.dataset.wrNight) c.classList.add("wr-night");
+  });
+  order.forEach((g, i) => {
+    const tag = document.createElement("div");
+    tag.className = "wr-game-head";
+    tag.id = "wr-head-" + (i + 1);
+    const gm = state.data && (state.data.games || []).find(x => (x.away + "@" + x.home) === g);
+    tag.textContent = "\ud83c\udfc8 " + g.replace("@", " @ ") + (gm && gm.kickoff_ct ? " \u00b7 " + gm.kickoff_ct : "");
+    first[g].parentNode.insertBefore(tag, first[g]);
+  });
+  const bar = document.createElement("nav");
+  bar.className = "jump-nav wr-jump";
+  bar.setAttribute("aria-label", "Jump to game");
+  const mk = (label, fn, cls) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    if (cls) b.className = cls;
+    b.onclick = fn;
+    bar.append(b);
+    return b;
+  };
+  const night = app.querySelector("article.wr-night");
+  if (night) mk("\u2b50 Bet of the Night", () => night.scrollIntoView({ block: "start" }), "wr-night-chip");
+  order.forEach((g, i) => {
+    const b = mk(g.replace("@", " @ "), () => {
+      const el = document.getElementById("wr-head-" + (i + 1)) || first[g];
+      el.scrollIntoView({ block: "start" });
+      bar.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+      bar.scrollTo({ left: b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2, behavior: "smooth" });
+    }, "wr-game-chip");
+    b.dataset.game = g;
+  });
+  mk("\u2191 Top", () => window.scrollTo({ top: 0, behavior: "smooth" }), "jump-top");
+  app.insertBefore(bar, app.firstChild);
+  if (state.khJumpNight && night) {
+    state.khJumpNight = false;
+    setTimeout(() => { const n = document.querySelector("article.wr-night"); if (n) n.scrollIntoView({ block: "start" }); }, 350);
+  } else if (state.warroom) state.khJumpNight = false;
+}
+
+
+// ==== Juicy Matchup: ranked player-vs-defense edges (data/matchups.json). Informational only. ====
+(function juicyIcon() { if (window.KH_ICONS) window.KH_ICONS.juicy = "<path d='M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-9.5z'/>"; })();
+
+function khEnsureJuicy() {
+  if (state.juicy || state.juicyLoading) return;
+  state.juicyLoading = true;
+  fetch("data/matchups.json", { cache: "no-store" }).then(res => res.ok ? res.json() : null).then(data => {
+    state.juicy = data || { edges: [], games: [], missing: true };
+    state.juicyLoading = false;
+    if (state.tab === "juicy") render();
+  }).catch(() => { state.juicy = { edges: [], games: [], missing: true }; state.juicyLoading = false; if (state.tab === "juicy") render(); });
+}
+
+function jmEl(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function jmOdds(p) { return p == null ? "" : (p > 0 ? "+" + p : String(p)); }
+
+function jmPropText(e) {
+  const p = e.prop || {};
+  if (p.stat === "anytime_td") return "Anytime TD";
+  return (e.under_only ? "UNDER " : "Over ") + p.line + " " + (p.label || p.stat);
+}
+
+function jmCard(e) {
+  const card = jmEl("article", "jm-card" + (e.under_only ? " under" : ""));
+  card.id = "jm-" + (e.rank || 0);
+  try { card.style.setProperty("--tc", club(e.team).primary); } catch (x) {}
+  // 1) player
+  const head = jmEl("div", "jm-head");
+  const who = jmEl("div", "jm-who");
+  who.append(jmEl("strong", "jm-name", e.player), jmEl("span", "jm-meta", e.team + " " + e.pos + " vs " + e.opp + (e.kickoff_ct ? " \u00b7 " + e.kickoff_ct : "")));
+  const score = jmEl("div", "jm-score");
+  score.append(jmEl("b", "", String(Math.round(e.score))), jmEl("small", "", "#" + e.rank));
+  head.append(who, score);
+  card.append(head);
+  // 2) prop
+  const p = e.prop || {};
+  const prop = jmEl("div", "jm-prop");
+  prop.append(jmEl("span", "jm-side" + (e.under_only ? " under" : ""), jmPropText(e)));
+  prop.append(jmEl("span", "jm-price", (p.book || "") + " " + jmOdds(p.price)));
+  (p.other || []).forEach(o => prop.append(jmEl("span", "jm-alt", o.book + " " + (p.stat === "anytime_td" ? "" : o.line + " ") + jmOdds(o.price))));
+  if (e.under_only) prop.append(jmEl("span", "jm-flag", "UNDER ONLY \u2014 no over carries the edge"));
+  if (p.no_price_edge) prop.append(jmEl("span", "jm-flag", "Matchup only \u2014 no sim edge at this price yet"));
+  card.append(prop);
+  if (e.flag) card.append(jmEl("div", "jm-q", "\u26a0\ufe0f " + e.flag));
+  // 3) why
+  card.append(jmEl("p", "jm-why", e.why || ""));
+  // 4) details
+  const list = jmEl("ul", "jm-facts");
+  (e.factors || []).forEach(f => {
+    const li = jmEl("li", f.good === true ? "good" : f.good === false ? "meh" : "");
+    li.append(jmEl("b", "", f.label), jmEl("span", "", " " + f.value), jmEl("em", "", f.src));
+    list.append(li);
+  });
+  card.append(list);
+  const inj = e.injuries || [];
+  const ib = jmEl("div", "jm-inj");
+  ib.append(jmEl("b", "", "Injuries"));
+  if (!inj.length) ib.append(jmEl("span", "jm-none", " No starters out on either side of this matchup."));
+  inj.forEach(x => {
+    const row = jmEl("div", "jm-irow");
+    const tag = x.side === "player" ? "Player" : x.side === "opponent" ? e.opp + " D" : e.team + " cast";
+    row.append(jmEl("span", "jm-ist " + (x.status === "out" ? "out" : "q"), x.status === "out" ? "OUT" : "Q"));
+    row.append(jmEl("span", "", " " + x.name + " (" + x.pos + ", " + x.role + ", " + tag + ")" + (x.text ? " \u2014 " + x.text : "")));
+    row.append(jmEl("em", "", x.source));
+    ib.append(row);
+  });
+  card.append(ib);
+  return card;
+}
+
+function renderJuicy(app) {
+  khEnsureJuicy();
+  const d = state.juicy;
+  if (!d) { app.append(jmEl("p", "jm-load", "Loading Juicy Matchup\u2026")); return; }
+  const wrap = jmEl("section", "jm");
+  const intro = jmEl("div", "jm-intro");
+  intro.append(jmEl("h2", "", "\ud83d\udd25 Juicy Matchup \u00b7 Week " + (d.week || (state.data && state.data.week) || "")));
+  intro.append(jmEl("p", "", "Soft defenses, big roles, banged-up units. Ranked by matchup score (0\u2013100). Overs lead; an UNDER is flagged in red. Info only \u2014 it does not move the Bet of the Night, Nick's Notes or the War Room."));
+  if (d.injuries_updated_ct) intro.append(jmEl("p", "jm-stamp", "Injury desk " + d.injuries_updated_ct + " \u00b7 " + (typeof formatUpdatedCt === "function" ? formatUpdatedCt(d.generated_at) : d.generated_at)));
+  wrap.append(intro);
+  if (d.missing || !(d.edges || []).length) {
+    wrap.append(jmEl("p", "jm-load", "No Juicy Matchup file yet. It builds on the next publish run."));
+    app.append(wrap);
+    return;
+  }
+  const pos = state.juicyPos || "All";
+  const filt = jmEl("div", "jm-pos");
+  ["All", "QB", "RB", "WR", "TE"].forEach(k => {
+    const b = jmEl("button", k === pos ? "on" : "", k);
+    b.type = "button";
+    b.onclick = () => { state.juicyPos = k; render(); window.scrollTo(0, 0); };
+    filt.append(b);
+  });
+  wrap.append(filt);
+  const edges = (d.edges || []).filter(e => pos === "All" || e.pos === pos);
+  // Top 5 strip
+  const top = jmEl("div", "jm-top");
+  top.id = "jm-top5";
+  top.append(jmEl("h3", "", "\ud83d\udd25 Top 5 " + (pos === "All" ? "this week" : pos + "s")));
+  edges.slice(0, 5).forEach(e => {
+    const b = jmEl("button", "jm-top-row" + (e.under_only ? " under" : ""));
+    b.type = "button";
+    b.append(jmEl("b", "", String(Math.round(e.score))), jmEl("span", "", e.player + " \u00b7 " + jmPropText(e)), jmEl("em", "", e.game.replace("@", " @ ")));
+    b.onclick = () => { const el = document.getElementById("jm-" + e.rank); if (el) el.scrollIntoView({ block: "start" }); };
+    top.append(b);
+  });
+  wrap.append(top);
+  const games = (d.games || []).filter(g => edges.some(e => e.game === g.id));
+  const bar = jmEl("nav", "jump-nav wr-jump jm-jump");
+  bar.setAttribute("aria-label", "Jump to game");
+  const mk = (label, fn, cls) => { const b = jmEl("button", cls || "", label); b.type = "button"; b.onclick = () => { fn(); bar.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); bar.scrollTo({ left: b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2, behavior: "smooth" }); }; bar.append(b); return b; };
+  mk("\ud83d\udd25 Top 5", () => document.getElementById("jm-top5").scrollIntoView({ block: "start" }), "wr-night-chip");
+  games.forEach((g, i) => mk(g.away + " @ " + g.home, () => { const el = document.getElementById("jm-g-" + i); if (el) el.scrollIntoView({ block: "start" }); }, "wr-game-chip"));
+  mk("\u2191 Top", () => window.scrollTo({ top: 0, behavior: "smooth" }), "jump-top");
+  games.forEach((g, i) => {
+    const rows = edges.filter(e => e.game === g.id);
+    const h = jmEl("div", "wr-game-head jm-game-head", "\ud83c\udfc8 " + g.away + " @ " + g.home + (g.kickoff_ct ? " \u00b7 " + g.kickoff_ct : "") + " \u00b7 O/U " + g.total + (g.spread_label ? " \u00b7 " + g.spread_label : ""));
+    h.id = "jm-g-" + i;
+    wrap.append(h);
+    const grid = jmEl("div", "jm-grid");
+    rows.forEach(e => grid.append(jmCard(e)));
+    wrap.append(grid);
+  });
+  const foot = jmEl("footer", "jm-foot");
+  foot.append(jmEl("b", "", "Where every number comes from"));
+  Object.entries(d.sources || {}).forEach(([k, v]) => foot.append(jmEl("p", "", k.replace(/_/g, " ") + ": " + v)));
+  foot.append(jmEl("p", "", "Risk: matchup scores rank spots, they do not guarantee a hit. Best price, right size, no chasing."));
+  wrap.append(foot);
+  app.append(bar);
+  app.append(wrap);
+}
+
+/* ==== Slips postmortems (Nick, 12/16): every real slip Nick sends, graded and explained ==== */
+function srMoney(n) { return n == null ? "—" : (n < 0 ? "-$" : "+$") + Math.abs(n).toFixed(2); }
+function srEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function srMark(r) { return r === "win" ? "✓" : r === "loss" ? "✗" : r === "push" ? "=" : "…"; }
+function srLeg(p, sub) {
+  const box = srEl("div", "sr-leg " + (p.result || "") + (sub ? " sr-sub" : ""));
+  const head = srEl("div", "sr-leg-head");
+  head.append(srEl("span", "sr-mark", srMark(p.result)), srEl("span", "sr-leg-name", p.label));
+  if (!p.parts && p.actual != null) head.append(srEl("span", "sr-actual", "actual " + (Number.isInteger(p.actual) ? p.actual : p.actual)));
+  box.append(head);
+  if (p.parts) p.parts.forEach(q => box.append(srLeg(q, true)));
+  const why = srEl("ul", "sr-why");
+  (p.why || []).forEach(w => { if (!p.parts || !/: (WIN|LOSS)$/.test(w)) why.append(srEl("li", null, w)); });
+  if (why.children.length) box.append(why);
+  const tags = (p.tags || []).filter(t => t !== "hit as expected");
+  if (tags.length) {
+    const row = srEl("div", "sr-tags");
+    tags.forEach(t => row.append(srEl("span", "sr-tag" + (/miss|cut|flip|bad|injury|above/.test(t) ? " bad" : /beat the close|expected/.test(t) ? " good" : ""), t)));
+    box.append(row);
+  }
+  return box;
+}
+function srSlip(s, open) {
+  const d = document.createElement("details");
+  d.className = "slip sr-slip " + ((s.summary && s.summary.result) || "");
+  if (open) d.open = true;
+  const sum = document.createElement("summary");
+  const sm = s.summary || {};
+  const top = srEl("div", "sr-slip-top");
+  top.append(srEl("strong", null, s.label || s.id), srEl("span", "sr-res " + (sm.result || ""), String(sm.result || "pending").toUpperCase()));
+  sum.append(top);
+  const meta = [s.date, s.book, "$" + Number(s.charged || s.stake || 0).toFixed(2) + " charged", "to pay $" + Number(s.to_pay || 0).toFixed(2),
+    (sm.legs_hit != null ? sm.legs_hit + "/" + sm.legs + " legs hit" : ""), sm.net != null ? "net " + srMoney(sm.net) : ""].filter(Boolean).join(" · ");
+  sum.append(srEl("div", "meta", meta));
+  sum.append(srEl("div", "sr-open-hint", "Tap for the postmortem"));
+  d.append(sum);
+  const body = srEl("div", "sr-body");
+  if (sm.verdict) body.append(srEl("p", "sr-verdict", sm.verdict));
+  if ((sm.process || []).length) {
+    const row = srEl("div", "sr-tags");
+    sm.process.forEach(t => row.append(srEl("span", "sr-tag " + (/bad/.test(t) ? "bad" : "good"), t)));
+    body.append(row);
+  }
+  (s.legs || []).forEach(l => body.append(srLeg(l)));
+  if ((s.lessons || []).length) {
+    body.append(srEl("div", "sr-h", "Lessons from this slip"));
+    const ul = srEl("ul", "sr-lessons");
+    s.lessons.forEach(t => ul.append(srEl("li", null, t)));
+    body.append(ul);
+  }
+  if (s.note) body.append(srEl("p", "meta", s.note));
+  d.append(body);
+  return d;
+}
+function renderSlipReviews(app) {
+  const wrap = srEl("section", "sr-wrap");
+  app.append(wrap);
+  const draw = d => {
+    wrap.innerHTML = "";
+    if (!d || !(d.slips || []).length) {
+      wrap.append(srEl("p", "meta", "No reviewed slips yet. Send Kong your slip and the postmortem lands here after the games are final."));
+      return;
+    }
+    const a = d.aggregate || {};
+    const panel = srEl("article", "slip sr-learn");
+    panel.append(srEl("strong", "sr-title", "📚 What we're learning"));
+    const k = srEl("div", "review-kpis sr-kpis");
+    const rec = a.record || {};
+    [["Record", (rec.win || 0) + "-" + (rec.loss || 0), a.settled + " settled slip" + (a.settled === 1 ? "" : "s")],
+     ["Net", srMoney(a.net_dollars), (a.net_units > 0 ? "+" : "") + a.net_units + "u at $" + a.unit_dollars + "/u"],
+     ["Leg hit rate", Math.round((a.leg_hit_pct || 0) * 100) + "%", a.legs_hit + " of " + a.legs + " legs"],
+     ["CLV", a.clv_avg_pts == null ? "n/a" : (a.clv_avg_pts > 0 ? "+" : "") + a.clv_avg_pts + " pts", a.clv_n ? a.clv_n + " priced leg" + (a.clv_n === 1 ? "" : "s") : "no leg prices logged"]
+    ].forEach(([kk, v, sub]) => {
+      const t = srEl("div", "statcard");
+      t.append(srEl("div", "k", kk), srEl("div", "v", v), srEl("div", "meta", sub));
+      k.append(t);
+    });
+    panel.append(k);
+    const ul = srEl("ul", "sr-lessons");
+    (a.learning || []).forEach(t => ul.append(srEl("li", null, t)));
+    panel.append(ul);
+    wrap.append(panel);
+    const pills = srEl("div", "sr-pills");
+    const list = srEl("div", "sr-list");
+    const slips = d.slips.slice().reverse();
+    const show = id => {
+      list.innerHTML = "";
+      [...pills.children].forEach(b => b.classList.toggle("on", b.dataset.id === id));
+      slips.filter(s => id === "all" || s.id === id).forEach(s => list.append(srSlip(s, id !== "all")));
+    };
+    if (slips.length > 1) {
+      const all = srEl("button", "sr-pill on", "All slips");
+      all.type = "button"; all.dataset.id = "all"; all.onclick = () => show("all");
+      pills.append(all);
+      slips.forEach(s => {
+        const b = srEl("button", "sr-pill", (s.label || s.id).split(" · ")[0] + " · " + s.date.slice(5).replace("-", "/"));
+        b.type = "button"; b.dataset.id = s.id; b.onclick = () => show(s.id);
+        pills.append(b);
+      });
+      wrap.append(pills);
+    }
+    wrap.append(list);
+    show("all");
+    wrap.append(srEl("p", "meta sr-src", d.sources + " Built " + ctTime(d.built_at) + ". Analysis only."));
+  };
+  if (state.slipReviews !== undefined) { draw(state.slipReviews); return; }
+  wrap.append(srEl("p", "meta", "Loading slip postmortems…"));
+  if (!state.slipReviewsLoading) {
+    state.slipReviewsLoading = true;
+    fetch("data/slip_reviews.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
+      state.slipReviews = j; state.slipReviewsLoading = false;
+      if (state.tab === "slip") render();
+    });
+  }
+}

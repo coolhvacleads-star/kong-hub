@@ -41,6 +41,7 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:
             print(f"weather refresh skipped: {type(exc).__name__}")
         _team_stats_step()
+        _matchups_step()
         _review_step("capture")
         return 0
     if mode == "lockerroom":
@@ -76,9 +77,18 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps(publish(conn, data), default=str)[:2000])
     _refs_step(assignments_only=True)
     _team_stats_step()
+    _matchups_step()
     _review_step("capture")
     return 0
 
+
+def _matchups_step() -> None:
+    """Juicy Matchup edges (pwa/data/matchups.json). Informational; never fails the publish."""
+    try:
+        from hub.matchup_edges import publish as publish_matchups
+        print(json.dumps({"matchups": publish_matchups(ROOT)}, default=str)[:600])
+    except Exception as exc:
+        print(f"matchups skipped: {type(exc).__name__}: {str(exc)[:200]}")
 
 
 def _team_stats_step() -> None:

@@ -59,6 +59,8 @@ jobs:
         run: |
           git checkout HEAD -- hub scripts pwa/app.js pwa/sw.js pwa/sim-engine.js pwa/bankroll-sim.js pwa/app.css pwa/index.html || true
           git checkout HEAD -- pwa/data/model-v48.json pwa/data/notes.json || true
+          # Slip postmortems: committed copy wins over the bundle and the live site (refresh with scripts/slip_review.py)
+          if git cat-file -e HEAD:data/slip_reviews.json 2>/dev/null; then mkdir -p pwa/data && git show HEAD:data/slip_reviews.json > pwa/data/slip_reviews.json; fi
       - name: Keep the newest Beat (X) compile from main
         run: |
           if git cat-file -e HEAD:data/beat-x.json 2>/dev/null; then

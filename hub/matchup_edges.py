@@ -311,6 +311,8 @@ def pick_prop(p: dict) -> dict | None:
     if worst and worst["edge"] < -0.08 and worst["stat"] != "anytime_td" and worst.get("under_price") is not None:
         worst = dict(worst, side="under", price=worst["under_price"], edge_text=worst["edge_text"] + " (UNDER only)")
         return worst
+    if best is not None:
+        best = dict(best, no_price_edge=True)
     return best
 
 
@@ -582,6 +584,8 @@ def why(e: dict) -> str:
     s1 = s1[0].upper() + s1[1:]
     if e["under_only"]:
         return f"{s1} UNDER ONLY: {play}. The matchup is soft but the volume is not there."
+    if prop.get("no_price_edge"):
+        return f"{s1} The matchup is juicy but the book priced it in ({prop['edge_text']}). Watch {play}; play it only at a better number."
     return f"{s1} {play} hits."
 
 

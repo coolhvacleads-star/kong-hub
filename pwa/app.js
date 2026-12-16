@@ -8382,6 +8382,7 @@ function jmCard(e) {
   prop.append(jmEl("span", "jm-price", (p.book || "") + " " + jmOdds(p.price)));
   (p.other || []).forEach(o => prop.append(jmEl("span", "jm-alt", o.book + " " + (p.stat === "anytime_td" ? "" : o.line + " ") + jmOdds(o.price))));
   if (e.under_only) prop.append(jmEl("span", "jm-flag", "UNDER ONLY \u2014 no over carries the edge"));
+  if (p.no_price_edge) prop.append(jmEl("span", "jm-flag", "Matchup only \u2014 no sim edge at this price yet"));
   card.append(prop);
   if (e.flag) card.append(jmEl("div", "jm-q", "\u26a0\ufe0f " + e.flag));
   // 3) why

@@ -2534,3 +2534,160 @@ body, body:has(.kh-home) { padding-bottom: calc(16px + env(safe-area-inset-botto
 #app::after { display: none; }
 html { scroll-padding-bottom: 0; }
 .kong-top-fab { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+
+
+/* ==== Week 15 UI fixes: iPad Game Script scroll, bet-side rank colors, source spacing, player modal ==== */
+.sc-scroll-hint {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sc-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 10px;
+}
+.scenario-compare {
+  overflow: visible;
+}
+.scenario-compare .sc-table-scroll table {
+  display: table;
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+}
+.scenario-compare .sc-table-scroll th,
+.scenario-compare .sc-table-scroll td {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.scenario-compare .sc-table-scroll th:first-child,
+.scenario-compare .sc-table-scroll td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #0F172A;
+  box-shadow: 1px 0 0 #1E293B;
+}
+.box-card .table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Juicy Matchup bet-side rank colors (1-12 green, 13-22 neutral, 23-32 red) & source tag spacing */
+.jm-rk {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.92em;
+  margin-left: 2px;
+}
+.jm-rk-good { color: #34D399; background: rgba(52, 211, 153, 0.14); }
+.jm-rk-mid  { color: #CBD5E1; background: rgba(148, 163, 184, 0.14); }
+.jm-rk-bad  { color: #FB7185; background: rgba(251, 113, 133, 0.14); }
+.jm-facts em, .jm-irow em { margin-left: 6px; opacity: 0.75; }
+.jm-plink, .kh-auto-plink {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(148, 163, 184, 0.45);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.jm-plink:hover, .kh-auto-plink:hover { color: #38BDF8; text-decoration-color: #38BDF8; }
+
+/* Player Stats Modal / Drawer */
+.kh-pmodal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.kh-pmodal-card {
+  width: min(560px, 100%);
+  max-height: min(86vh, 760px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: #0F172A;
+  color: #F8FAFC;
+  border: 1px solid #334155;
+  border-top: 4px solid var(--tc, #38BDF8);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+.kh-pmodal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.kh-pmodal-who { display: flex; align-items: center; gap: 12px; }
+.kh-pmodal-who h3 { margin: 0; font-size: 19px; line-height: 1.2; }
+.kh-pmodal-sub { font-size: 13px; color: #94A3B8; margin-top: 2px; }
+.kh-pmodal-inj { font-size: 12px; color: #FBBF24; margin-top: 4px; font-weight: 600; }
+.kh-pmodal-close {
+  background: #1E293B;
+  color: #E2E8F0;
+  border: 1px solid #334155;
+  border-radius: 999px;
+  width: 34px;
+  height: 34px;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.kh-pmodal-sec { margin-top: 12px; padding-top: 10px; border-top: 1px solid #1E293B; }
+.kh-pmodal-sec h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #94A3B8; }
+.kh-pmodal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.kh-pmodal-stat {
+  background: #1E293B;
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kh-pmodal-stat span { font-size: 11px; color: #94A3B8; }
+.kh-pmodal-stat strong { font-size: 14px; color: #F8FAFC; }
+.kh-pmodal-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.kh-pmodal-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #1E293B;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.kh-pmodal-list li span { color: #94A3B8; }
+.kh-pmodal-list li em { font-style: normal; color: #38BDF8; font-weight: 600; }
+.kh-pmodal-foot { margin-top: 14px; display: flex; justify-content: flex-end; }
+.kh-pmodal-btn {
+  background: #0EA5E9;
+  color: #082F49;
+  border: 0;
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}

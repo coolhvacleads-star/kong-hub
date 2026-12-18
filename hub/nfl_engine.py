@@ -964,7 +964,7 @@ def prepare_side(side: dict, opp: dict, spec: dict, env: dict, *, home: bool) ->
     _shape_carries(live)
     rushers = [player for player in live if player["_carry"] > 0]
     favored = (-home_spread if home else home_spread)
-    rush_target = _clamp(25.0 + favored * 0.28, 24.0, 29.0)
+    rush_target = _clamp(25.0 + favored * 0.35, 21.0, 30.0)
     base_rate = _clamp(float(side.get("passRate") or 0.56) + float(side.get("proe") or 0.0) * 0.5, 0.50, 0.58)
     if qb is not None and not proven:
         base_rate = _clamp(base_rate - 0.06, 0.46, 0.52)
@@ -1126,6 +1126,7 @@ def _copy_player(player: dict) -> dict:
         "rush_pg": float(player.get("rush_pg") or 0.0),
         "rec_pg": None if player.get("rec_pg") is None else float(player.get("rec_pg")),
         "tgt_pg": None if player.get("tgt_pg") is None else float(player.get("tgt_pg")),
+        "tgt_pg_season": None if player.get("tgt_pg_season") is None else float(player.get("tgt_pg_season")),
         "bookRecs": None if player.get("bookRecs") is None else float(player.get("bookRecs")),
         "qb_rush_pg": None if player.get("qb_rush_pg") is None else float(player.get("qb_rush_pg")),
         "qb_rush_ypc": None if player.get("qb_rush_ypc") is None else float(player.get("qb_rush_ypc")),
@@ -1667,8 +1668,9 @@ def _anchor_anytime(player: dict) -> None:
     blended = 0.45 * model + 0.55 * market
     blended = min(max(blended, market - 0.03), market + 0.03)
     blended = v88_td(blended, player.get("pos"))
-    # Week 9: anytime yes of +150 or longer hit well below the price. Do not publish a probability above that price.
-    if price not in (None, "") and float(price) >= 150:
+    # Week 9 & 15: anytime yes of +150 or longer (market <= 40%), and QB rushing-TD props, must not exceed the market price.
+    is_longshot = (price not in (None, "") and float(price) >= 150) or (market <= 0.40)
+    if is_longshot or player.get("pos") == "QB":
         blended = min(blended, market)
     blended = min(max(blended, 0.005), 0.85)
     want = -math.log(max(1e-6, 1.0 - blended))

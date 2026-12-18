@@ -288,6 +288,9 @@ def stamp_engine(engine: dict, offers: dict) -> None:
             touchdown = _posted_td(offers, name, team)
             if touchdown is not None:
                 player["bookTd"] = touchdown
+            td_yes_prices = [int(o["yes"]) for o in (offers.get((name, team, "anytime_td")) or {}).values() if o.get("yes") is not None]
+            if td_yes_prices:
+                player["any_yes"] = round(sum(td_yes_prices) / len(td_yes_prices))
 
 
 def _posted_td(offers: dict, name: str, team: str) -> float | None:

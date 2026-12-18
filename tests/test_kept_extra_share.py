@@ -39,3 +39,23 @@ def test_untouched_players_are_not_changed():
     a = _wr("A", 0, .25)
     ns.restore_kept_extra_share([a])
     assert a["target"] == .25 and a["route_pct"] == 0.6
+
+
+def test_role_cap_preserves_season_tgt_pg_for_kept_extra_restore():
+    from hub.role_cap import apply_high_usage_cap
+    wilson = _wr(
+        "Wilson", 4, 0.0, True,
+        route_pct=0.25, tprr=0.0, tgt_pg=4.2,
+        role_targets=1.0, role_n=3,
+        role_log=[{"week": 12, "carries": 0, "targets": 1, "snap": 0.4},
+                  {"week": 13, "carries": 0, "targets": 1, "snap": 0.4},
+                  {"week": 14, "carries": 0, "targets": 1, "snap": 0.4}],
+        _weight=4.5, _gadget=0.0,
+    )
+    wr1 = _wr("WR1", 0, 0.25, role_targets=8.0, role_n=3, _weight=8.0, _gadget=0.0)
+    apply_high_usage_cap([wr1, wilson])
+    assert wilson.get("tgt_pg_season") == 4.2
+    assert wilson["tgt_pg"] == 1.0  # capped
+    ns.restore_kept_extra_share([wr1, wilson])
+    # 0.6*1.0 + 0.4*4.2 = 2.28 -> 2.28/32 = 0.07125 (vs crushed 1.0/32 = 0.03125)
+    assert wilson["target"] > 0.065

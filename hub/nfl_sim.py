@@ -1236,7 +1236,7 @@ def restore_kept_extra_share(live: list[dict]) -> None:
         if not player.get("kept_extra") or player.get("pos") != "WR" or player.get("status") == "out":
             continue
         recent = _num(player.get("role_targets")) if int(player.get("role_n") or 0) >= 2 else 0.0
-        season = _num(player.get("tgt_pg"))
+        season = _num(player.get("tgt_pg_season") if player.get("tgt_pg_season") is not None else player.get("tgt_pg"))
         if recent > 0 and season > 0:
             rate = 0.6 * recent + 0.4 * season
         else:

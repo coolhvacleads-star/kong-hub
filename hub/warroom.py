@@ -1207,11 +1207,29 @@ def _cap_thin_stakes(cards: list[dict]) -> None:
         _explain_card(card)
 
 
+def _is_qb_atd(card: dict) -> bool:
+    pkt = card.get("packet") or {}
+    return pkt.get("stat") == "anytime_td" and (pkt.get("pos") or "").upper() == "QB"
+
+
+def _botn_rank_key(card: dict) -> tuple:
+    dec = card.get("decision") or {}
+    ev = dec.get("ev")
+    ev = -9.0 if ev is None else float(ev)
+    # Prefer real non-thin bets over thin 0.03u plays, and diversify away from noisy QB ATD longshots
+    # when any non-QB-ATD play carries positive EV.
+    not_thin = not bool(dec.get("thin"))
+    not_qb_atd = not _is_qb_atd(card)
+    has_pos_ev = ev > 0.0
+    return (not_thin, not_qb_atd and has_pos_ev, ev)
+
+
 def _name_botn(cards: list[dict]) -> None:
     """Always name one play. If nothing clears the Actuary, take the best at 0.03u and flag it thin."""
     live = [card for card in cards if card["decision"]["verdict"] == "BET"]
     if not live and cards:
-        night = max(cards, key=lambda card: card["decision"].get("ev") or -9)
+        pool = [c for c in cards if not _is_qb_atd(c) and (c["decision"].get("ev") or -9) > 0] or cards
+        night = max(pool, key=lambda card: card["decision"].get("ev") or -9)
         night["decision"]["verdict"] = "BET"
         night["decision"]["stake"] = THIN_STAKE
         night["decision"]["thin"] = True
@@ -1225,7 +1243,7 @@ def _name_botn(cards: list[dict]) -> None:
 
 def _document(payload: dict, cards: list[dict], *, status: str, calls) -> dict:
     bets = [card for card in cards if card["decision"]["verdict"] == "BET"]
-    night = max(bets, key=lambda card: (card["decision"].get("ev") or -9, not card["decision"].get("thin"))) if bets else None
+    night = max(bets, key=_botn_rank_key) if bets else None
     document = {
         "season": payload.get("season"),
         "week": payload.get("week"),

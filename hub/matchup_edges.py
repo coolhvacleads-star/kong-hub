@@ -91,6 +91,29 @@ def _ord(n: int) -> str:
     return f"{n}{suffix}"
 
 
+def _bet_rank(over_rank: int | None, is_under: bool, total: int = 32) -> int | None:
+    """Rank from the bet's side: 1st always means best for the bet (1-12 green, 13-22 neutral, 23-32 red)."""
+    if not over_rank or over_rank < 1 or over_rank > total:
+        return None
+    return (total + 1 - over_rank) if is_under else over_rank
+
+
+def _rank_tier(rank: int | None) -> str | None:
+    if rank is None:
+        return None
+    if rank <= 12:
+        return "good"
+    if rank <= 22:
+        return "mid"
+    return "bad"
+
+
+def _rank_tag(rank: int | None, total: int = 32) -> str:
+    if rank is None:
+        return ""
+    return f"({_ord(rank)} out of {total})"
+
+
 def _short(name: str) -> str:
     parts = (name or "").split()
     return parts[-1] if len(parts) > 1 and parts[-1] not in ("Jr.", "Jr", "Sr.", "II", "III", "IV") else (parts[-2] if len(parts) > 2 else name)
@@ -99,7 +122,7 @@ def _short(name: str) -> str:
 # ---------- play-by-play defense rates ----------
 
 def pbp_defense(frame, week: int) -> dict:
-    """Per defense: EPA/dropback, sack rate, EPA/rush, non-QB rush YPC allowed (weeks < week)."""
+    """Per defense: season & L3 EPA/dropback, sack rate, EPA/rush, non-QB YPC, pass/rush/QB-rush yds/g allowed."""
     if frame is None or len(frame) == 0:
         return {}
     f = frame
@@ -111,16 +134,39 @@ def pbp_defense(frame, week: int) -> dict:
     need = {"defteam", "epa"}
     if not need.issubset(f.columns):
         return {}
+    passers = set(f["passer_player_id"].dropna().unique()) if "passer_player_id" in f.columns else set()
     drop = f[f.get("qb_dropback", 0) == 1] if "qb_dropback" in f.columns else f.iloc[0:0]
-    rush = f[(f.get("rush_attempt", 0) == 1)] if "rush_attempt" in f.columns else f.iloc[0:0]
-    if len(rush) and "qb_scramble" in rush.columns:
-        rush = rush[rush["qb_scramble"] != 1]
-    if len(rush) and "qb_kneel" in rush.columns:
-        rush = rush[rush["qb_kneel"] != 1]
-    # Drop rushes by players who also threw passes (QB designed runs), so YPC reads as RB-ish rushes.
-    if len(rush) and "rusher_player_id" in rush.columns and "passer_player_id" in f.columns:
-        passers = set(f["passer_player_id"].dropna().unique())
-        rush = rush[~rush["rusher_player_id"].isin(passers)]
+    all_rush = f[(f.get("rush_attempt", 0) == 1)] if "rush_attempt" in f.columns else f.iloc[0:0]
+    if len(all_rush) and "qb_kneel" in all_rush.columns:
+        all_rush = all_rush[all_rush["qb_kneel"] != 1]
+    # Separate QB rushes (scrambles + designed runs by passers) vs non-QB rushes
+    if len(all_rush):
+        is_scr = (all_rush["qb_scramble"] == 1) if "qb_scramble" in all_rush.columns else False
+        is_passer = all_rush["rusher_player_id"].isin(passers) if ("rusher_player_id" in all_rush.columns and passers) else False
+        is_qb_rush = is_scr | is_passer
+        qb_rush = all_rush[is_qb_rush]
+        rush = all_rush[~is_qb_rush]
+    else:
+        qb_rush = all_rush
+        rush = all_rush
+
+    # Games played per defense (and last-3 week sets)
+    team_weeks = {}
+    if "week" in f.columns:
+        for team, grp in f.groupby("defteam"):
+            wks = sorted(int(w) for w in grp["week"].dropna().unique())
+            if wks:
+                team_weeks[team] = wks
+                out.setdefault(team, {})["g"] = len(wks)
+                out[team]["l3_n"] = min(3, len(wks))
+
+    def _l3_slice(df, team):
+        wks = team_weeks.get(team) or []
+        if not wks or "week" not in df.columns:
+            return df.iloc[0:0]
+        last3 = set(wks[-3:])
+        return df[df["week"].isin(last3)]
+
     for team, grp in drop.groupby("defteam"):
         n = len(grp)
         row = out.setdefault(team, {})
@@ -128,15 +174,53 @@ def pbp_defense(frame, week: int) -> dict:
         row["epa_db"] = round(float(grp["epa"].mean()), 3)
         if "sack" in grp.columns:
             row["sack_rate"] = round(float(grp["sack"].fillna(0).mean()), 3)
+        g = max(1, row.get("g") or 1)
+        if "yards_gained" in grp.columns:
+            # Net passing yards per game (dropbacks excluding scrambles)
+            pass_only = grp[grp["qb_scramble"] != 1] if "qb_scramble" in grp.columns else grp
+            row["pass_ypg"] = round(float(pass_only["yards_gained"].fillna(0).sum()) / g, 1)
+        l3 = _l3_slice(grp, team)
+        if len(l3):
+            row["epa_db_l3"] = round(float(l3["epa"].mean()), 3)
+            if "yards_gained" in l3.columns:
+                p_l3 = l3[l3["qb_scramble"] != 1] if "qb_scramble" in l3.columns else l3
+                row["pass_ypg_l3"] = round(float(p_l3["yards_gained"].fillna(0).sum()) / max(1, row.get("l3_n") or 1), 1)
+
+    for team, grp in all_rush.groupby("defteam"):
+        row = out.setdefault(team, {})
+        g = max(1, row.get("g") or 1)
+        if "yards_gained" in grp.columns:
+            row["rush_ypg"] = round(float(grp["yards_gained"].fillna(0).sum()) / g, 1)
+            l3 = _l3_slice(grp, team)
+            if len(l3):
+                row["rush_ypg_l3"] = round(float(l3["yards_gained"].fillna(0).sum()) / max(1, row.get("l3_n") or 1), 1)
+
     for team, grp in rush.groupby("defteam"):
         row = out.setdefault(team, {})
         row["rushes"] = len(grp)
         row["epa_rush"] = round(float(grp["epa"].mean()), 3)
         if "yards_gained" in grp.columns:
             row["ypc"] = round(float(grp["yards_gained"].fillna(0).mean()), 2)
-    for key in ("epa_db", "sack_rate", "epa_rush", "ypc"):
-        vals = {t: r[key] for t, r in out.items() if key in r}
-        # rank 1 = most generous to the offense
+        l3 = _l3_slice(grp, team)
+        if len(l3):
+            row["epa_rush_l3"] = round(float(l3["epa"].mean()), 3)
+            if "yards_gained" in l3.columns:
+                row["ypc_l3"] = round(float(l3["yards_gained"].fillna(0).mean()), 2)
+
+    # QB rushing allowed (scrambles + designed QB runs)
+    for team in list(team_weeks.keys()):
+        row = out.setdefault(team, {})
+        g = max(1, row.get("g") or 1)
+        grp = qb_rush[qb_rush["defteam"] == team] if len(qb_rush) else qb_rush
+        yds = float(grp["yards_gained"].fillna(0).sum()) if ("yards_gained" in grp.columns and len(grp)) else 0.0
+        row["qb_rush_ypg"] = round(yds / g, 1)
+        l3 = _l3_slice(grp, team) if len(grp) else grp
+        l3_yds = float(l3["yards_gained"].fillna(0).sum()) if ("yards_gained" in l3.columns and len(l3)) else 0.0
+        row["qb_rush_ypg_l3"] = round(l3_yds / max(1, row.get("l3_n") or 1), 1)
+
+    for key in ("epa_db", "sack_rate", "epa_rush", "ypc", "qb_rush_ypg"):
+        vals = {t: r[key] for t, r in out.items() if t != "_league" and key in r}
+        # rank 1 = most generous to the offense (over-side 1st)
         higher_worse = key != "sack_rate"
         order = sorted(vals, key=lambda t: -vals[t] if higher_worse else vals[t])
         for i, t in enumerate(order, 1):
@@ -318,7 +402,7 @@ def pick_prop(p: dict) -> dict | None:
 
 # ---------- scoring ----------
 
-def build(week: dict, team_stats: dict | None, locker: dict | None, pbp: dict | None) -> dict:
+def build(week: dict, team_stats: dict | None, locker: dict | None, pbp: dict | None, dvp_data: dict | None = None) -> dict:
     season, wk = week.get("season"), week.get("week")
     games = [g for g in week.get("games") or [] if not g.get("completed") and g.get("status_state") in (None, "pre")]
     totals = sorted([(_f(g.get("total")) or 0, g["id"]) for g in games], reverse=True)
@@ -385,40 +469,131 @@ def build(week: dict, team_stats: dict | None, locker: dict | None, pbp: dict | 
             spread_team = hs if side_key == "home" else -hs  # negative = favorite
         comps, facts = {}, []
 
-        def fact(label, value, src, good=None):
-            facts.append({"label": label, "value": value, "src": src, "good": good})
+        is_under = (prop.get("side") == "under")
+        pstat = prop.get("stat") or ""
+        is_rb_rec = (pos == "RB" and pstat in ("rec_yds", "receptions"))
+        is_qb_rush = (pos == "QB" and pstat in ("rush_yds", "rush_att"))
+        is_run_prop = (pos == "RB" and not is_rb_rec) or is_qb_rush
 
-        # Defense vs position
-        if dvp.get("mult") is not None:
-            comps["dvp"] = (_clamp((_f(dvp["mult"]) - 1) / 0.12), 18)
-            fact("Defense vs " + pos, f"{opp} allows {dvp.get('ypg')} {dvp.get('group','').split('_')[0]} {'pass' if dvp.get('group')=='QB_PASS' else ('rush' if dvp.get('group')=='RB_RUSH' else 'rec')} yds/g ({_most(int(dvp.get('rank') or 0))} of 32)", SRC_DVP, (_f(dvp['mult']) or 1) > 1)
-        # Team defense ranks (rank 1 = fewest allowed)
-        if pos == "RB":
+        def fact(label, value, src, good=None, bet_rank=None):
+            row = {"label": label, "value": value, "src": src, "good": good}
+            if bet_rank is not None:
+                row["bet_rank"] = int(bet_rank)
+                row["rank_tier"] = _rank_tier(int(bet_rank))
+                if good is None:
+                    row["good"] = (int(bet_rank) <= 12)
+            facts.append(row)
+
+        # Pick the DvP split that matches BOTH position AND prop stat
+        opp_dvp_teams = ((dvp_data or {}).get("teams") or {}).get(opp) or {}
+        if is_rb_rec:
+            dvp_row = opp_dvp_teams.get("RB_REC") or {}
+            dvp_group_lbl = "RB rec yds/g"
+            dvp_title = "Defense vs RB receiving"
+        elif is_qb_rush:
+            dvp_row = None  # handled via PBP QB rushing allowed below
+            dvp_group_lbl = "QB rush yds/g"
+            dvp_title = "Defense vs QB rushing"
+        elif pos == "RB":
+            dvp_row = opp_dvp_teams.get("RB_RUSH") or (dvp if dvp.get("group") == "RB_RUSH" else {})
+            dvp_group_lbl = "RB rush yds/g"
+            dvp_title = "Defense vs RB rushing"
+        elif pos == "QB":
+            dvp_row = opp_dvp_teams.get("QB_PASS") or (dvp if dvp.get("group") == "QB_PASS" else {})
+            dvp_group_lbl = "QB pass yds/g"
+            dvp_title = "Defense vs QB passing"
+        elif pos == "WR":
+            dvp_row = opp_dvp_teams.get("WR_REC") or (dvp if dvp.get("group") == "WR_REC" else {})
+            dvp_group_lbl = "WR rec yds/g"
+            dvp_title = "Defense vs WR"
+        else:
+            dvp_row = opp_dvp_teams.get("TE_REC") or (dvp if dvp.get("group") == "TE_REC" else {})
+            dvp_group_lbl = "TE rec yds/g"
+            dvp_title = "Defense vs TE"
+
+        # Defense vs position / prop type
+        if is_qb_rush and pd_.get("qb_rush_ypg") is not None:
+            over_rk = pd_.get("qb_rush_ypg_rank")
+            brk = _bet_rank(over_rk, is_under)
+            lg_qbr = league.get("qb_rush_ypg") or 20.0
+            comps["dvp"] = (_clamp((pd_["qb_rush_ypg"] - lg_qbr) / 10.0) * (-1 if is_under else 1), 18)
+            l3_s = f" · L3: {pd_['qb_rush_ypg_l3']:.1f}" if pd_.get("qb_rush_ypg_l3") is not None else ""
+            fact(dvp_title, f"{opp} allows {pd_['qb_rush_ypg']:.1f} QB rush yds/g{l3_s} {_rank_tag(brk)}", SRC_PBP, brk is not None and brk <= 12, bet_rank=brk)
+        elif dvp_row and (dvp_row.get("ypg") is not None):
+            mult = _f(dvp_row.get("mult_yds") if "mult_yds" in dvp_row else dvp_row.get("mult")) or 1.0
+            over_rk = int(dvp_row.get("rank") or 0) or None
+            brk = _bet_rank(over_rk, is_under)
+            comps["dvp"] = (_clamp((mult - 1) / 0.12) * (-1 if is_under else 1), 18)
+            fact(dvp_title, f"{opp} allows {dvp_row.get('ypg')} {dvp_group_lbl} {_rank_tag(brk)}", SRC_DVP, brk is not None and brk <= 12, bet_rank=brk)
+
+        # Team defense ranks (team-stats rank 1 = fewest allowed, so over_rank = 33 - rk)
+        if is_run_prop:
             rk = ts_def.get("rush_ypg_rank")
             if rk:
-                comps["unit"] = (_clamp((rk - 16.5) / 15.5), 8)
-                fact("Run D", f"{ts_def.get('rush_ypg')} rush yds/g allowed ({_most(33 - rk)} of 32)", SRC_TS, rk > 16)
-            if pd_.get("ypc") is not None:
+                over_rk = 33 - int(rk)
+                brk = _bet_rank(over_rk, is_under)
+                comps["unit"] = (_clamp((int(rk) - 16.5) / 15.5) * (-1 if is_under else 1), 8)
+                l3_s = f" · L3: {pd_['rush_ypg_l3']:.1f}" if pd_.get("rush_ypg_l3") is not None else ""
+                fact("Run D (all rushers)", f"{ts_def.get('rush_ypg')} total rush yds/g allowed{l3_s} {_rank_tag(brk)}", SRC_TS, brk is not None and brk <= 12, bet_rank=brk)
+            if not is_qb_rush and pd_.get("ypc") is not None:
                 lyp = league.get("ypc") or 4.3
-                comps["epa"] = (_clamp(((pd_["ypc"] - lyp) / 0.6) * 0.5 + ((pd_.get("epa_rush", 0) - league.get("epa_rush", 0)) / 0.08) * 0.5), 10)
-                fact("Rush efficiency allowed", f"{pd_['ypc']} YPC (non-QB rushes), EPA/rush {pd_.get('epa_rush'):+.3f} ({_ord(pd_.get('ypc_rank', 0))}-worst YPC of 32)", SRC_PBP, pd_["ypc"] > lyp)
+                over_rk = pd_.get("ypc_rank")
+                brk = _bet_rank(over_rk, is_under)
+                comps["epa"] = (_clamp(((pd_["ypc"] - lyp) / 0.6) * 0.5 + ((pd_.get("epa_rush", 0) - league.get("epa_rush", 0)) / 0.08) * 0.5) * (-1 if is_under else 1), 10)
+                l3_s = f" · L3: {pd_['ypc_l3']:.2f} YPC" if pd_.get("ypc_l3") is not None else ""
+                fact("Rush efficiency allowed", f"{pd_['ypc']} YPC (non-QB rushes), EPA/rush {pd_.get('epa_rush'):+.3f}{l3_s} {_rank_tag(brk)}", SRC_PBP, brk is not None and brk <= 12, bet_rank=brk)
         else:
             rk = ts_def.get("pass_ypg_rank")
             if rk:
-                comps["unit"] = (_clamp((rk - 16.5) / 15.5), 8)
-                fact("Pass D", f"{ts_def.get('pass_ypg')} pass yds/g allowed ({_most(33 - rk)} of 32)", SRC_TS, rk > 16)
+                over_rk = 33 - int(rk)
+                brk = _bet_rank(over_rk, is_under)
+                comps["unit"] = (_clamp((int(rk) - 16.5) / 15.5) * (-1 if is_under else 1), 8)
+                l3_s = f" · L3: {pd_['pass_ypg_l3']:.1f}" if pd_.get("pass_ypg_l3") is not None else ""
+                fact("Pass D", f"{ts_def.get('pass_ypg')} pass yds/g allowed{l3_s} {_rank_tag(brk)}", SRC_TS, brk is not None and brk <= 12, bet_rank=brk)
             if pd_.get("epa_db") is not None:
-                comps["epa"] = (_clamp((pd_["epa_db"] - league.get("epa_db", 0)) / 0.12), 10)
-                fact("EPA/dropback allowed", f"{pd_['epa_db']:+.3f} ({_ord(pd_.get('epa_db_rank', 0))}-worst of 32)", SRC_PBP, pd_["epa_db"] > league.get("epa_db", 0))
-        if pos == "QB":
+                over_rk = pd_.get("epa_db_rank")
+                brk = _bet_rank(over_rk, is_under)
+                comps["epa"] = (_clamp((pd_["epa_db"] - league.get("epa_db", 0)) / 0.12) * (-1 if is_under else 1), 10)
+                l3_s = f" · L3: {pd_['epa_db_l3']:+.3f}" if pd_.get("epa_db_l3") is not None else ""
+                fact("EPA/dropback allowed", f"{pd_['epa_db']:+.3f}{l3_s} {_rank_tag(brk)}", SRC_PBP, brk is not None and brk <= 12, bet_rank=brk)
+        if pos == "QB" and not is_qb_rush:
             pr = press.get(opp)
             if pr is not None and lg_press:
-                comps["press"] = (_clamp((lg_press - pr) / 0.06), 10)
-                fact("Pass rush", f"{opp} pressure rate {_pct(pr, 1)} (league {_pct(lg_press, 1)})", SRC_PRESS, pr < lg_press)
+                comps["press"] = (_clamp((lg_press - pr) / 0.06) * (-1 if is_under else 1), 10)
+                fact("Pass rush", f"{opp} pressure rate {_pct(pr, 1)} (league {_pct(lg_press, 1)})", SRC_PRESS, (pr > lg_press) if is_under else (pr < lg_press))
             if pd_.get("sack_rate") is not None:
-                fact("Sack rate", f"{_pct(pd_['sack_rate'], 1)} of dropbacks", SRC_PBP, pd_["sack_rate"] < league.get("sack_rate", 0.07))
+                over_rk = pd_.get("sack_rate_rank")
+                brk = _bet_rank(over_rk, is_under)
+                fact("Sack rate", f"{_pct(pd_['sack_rate'], 1)} of dropbacks {_rank_tag(brk)}", SRC_PBP, brk is not None and brk <= 12, bet_rank=brk)
+
+        # Player Season vs Last 3 games (Fix #4)
+        p_l3_bits = []
+        s_snap, l3_snap = _f(p.get("snap_pct_szn")), _f(p.get("snap_pct_l3"))
+        if s_snap is not None and l3_snap is not None:
+            p_l3_bits.append(f"Snaps: {_pct(s_snap)} szn / {_pct(l3_snap)} L3")
+        if pos == "RB":
+            rc = _f(p.get("role_carries"))
+            rt = _f(p.get("role_targets"))
+            if rc is not None:
+                p_l3_bits.append(f"Carries: {car:.1f} proj / {rc:.1f} L3")
+            if rt is not None and (is_rb_rec or rt >= 1.5):
+                p_l3_bits.append(f"Targets: {tgt:.1f} proj / {rt:.1f} L3")
+        elif pos in ("WR", "TE"):
+            rt = _f(p.get("role_targets"))
+            if rt is not None:
+                p_l3_bits.append(f"Targets: {tgt:.1f} proj / {rt:.1f} L3")
+        elif pos == "QB":
+            tr = p.get("trend") or {}
+            cpoe = tr.get("cpoe") or {}
+            air = tr.get("air") or {}
+            if cpoe.get("szn") is not None and cpoe.get("l3") is not None:
+                p_l3_bits.append(f"CPOE: {cpoe['szn']:+.1f}% szn / {cpoe['l3']:+.1f}% L3")
+            if air.get("szn") is not None and air.get("l3") is not None:
+                p_l3_bits.append(f"Air yds: {air['szn']:.1f} szn / {air['l3']:.1f} L3")
+        if p_l3_bits:
+            fact("Player form (Season vs L3)", " · ".join(p_l3_bits), SRC_WEEK, None)
         # Opponent injuries relevant to the matchup
-        rel = dinj["secondary"] + (dinj["rush"] if pos == "QB" else []) if pos != "RB" else dinj["front"]
+        rel = dinj["front"] if is_run_prop else (dinj["secondary"] + (dinj["rush"] if pos == "QB" else []))
         n_out = sum(1 for x in rel if x["status"] == "out")
         n_q = sum(1 for x in rel if x["status"] == "q")
         if rel:
@@ -601,7 +776,7 @@ def publish(root: Path) -> dict:
             return None
     frame = load_pbp(root, int(week["season"]))
     pbp = pbp_defense(frame, int(week["week"])) if frame is not None else {}
-    out = build(week, opt("team-stats.json"), opt("locker-room.json"), pbp)
+    out = build(week, opt("team-stats.json"), opt("locker-room.json"), pbp, opt("dvp.json"))
     (pdata / "matchups.json").write_text(json.dumps(out, separators=(",", ":"), default=str))
     return {"edges": len(out["edges"]), "pbp_teams": len([k for k in pbp if not k.startswith("_")]), "week": out["week"]}
 

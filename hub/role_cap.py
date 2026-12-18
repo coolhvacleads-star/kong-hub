@@ -334,6 +334,8 @@ def apply_high_usage_cap(players: list[dict]) -> list[dict]:
                 player["rush_recent"] = cap["carries"]["after"]
                 player["rush_pg"] = cap["carries"]["after"]
             if "targets" in cap:
+                if player.get("tgt_pg") is not None:
+                    player.setdefault("tgt_pg_season", float(player["tgt_pg"]))
                 player["tgt_pg"] = cap["targets"]["after"]
     return changes
 
@@ -348,10 +350,10 @@ def script_mults(margin, favored_by=None, *, residual: bool = False) -> tuple[fl
     def raw(score) -> tuple[float, float, float]:
         if score is None:
             return (1.0, 1.0, 1.0)
-        trail = max(-14.0, min(14.0, -float(score)))
-        pass_m = 1.0 + trail * 0.007
-        pass_m = max(0.90, min(1.12, pass_m))
-        rush_m = max(0.86, min(1.10, 2.0 - pass_m))
+        trail = max(-16.0, min(16.0, -float(score)))
+        pass_m = 1.0 + trail * 0.009
+        pass_m = max(0.88, min(1.16, pass_m))
+        rush_m = max(0.80, min(1.12, 2.0 - pass_m))
         rb_tgt = max(1.0, min(1.18, 1.0 + max(0.0, pass_m - 1.0) * 1.3))
         return (pass_m, rush_m, rb_tgt)
 

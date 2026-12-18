@@ -3224,6 +3224,7 @@ function render() {
   if (state.tab !== "stats" && !app.querySelector(".jump-nav")) insertJumpNav(app, [], null);
   if (state.tab === "warroom") enhanceWarRoom(app);
   scrubText(app);
+  if (typeof linkifyPlayerNames === "function") linkifyPlayerNames(app);
   syncStickyVars();
   updateHomeBtn();
 }
@@ -5477,7 +5478,11 @@ function playerLink(player, team, className) {
   btn.setAttribute("aria-label", "Open " + (player.name || player) + " stats");
   btn.onclick = (event) => {
     event.stopPropagation();
-    openPlayerDossier(typeof player === "string" ? { name: player } : player, team);
+    if (typeof openPlayerModal === "function") {
+      openPlayerModal(typeof player === "string" ? { name: player } : player, team);
+    } else {
+      openPlayerDossier(typeof player === "string" ? { name: player } : player, team);
+    }
   };
   return btn;
 }
@@ -6162,7 +6167,7 @@ function scenarioCompare(game) {
 
   const table = document.createElement("table");
   const head = document.createElement("tr");
-  ["Player", "Car", "Rush yds", "Targets · Rec · Catch", "Rec yds", "Pass yds", "TDs", "Tgt %", "Carry %", "Over vs posted"].forEach(label => {
+  ["Player", "C/ATT", "Car", "Rush yds", "Targets · Rec · Catch", "Rec yds", "Pass yds", "TDs", "Tgt %", "Carry %", "Over vs posted"].forEach(label => {
     const th = document.createElement("th");
     th.textContent = label;
     if (label !== "Player" && label !== "Over vs posted") th.className = "num";
@@ -6174,7 +6179,7 @@ function scenarioCompare(game) {
     const teamRow = document.createElement("tr");
     teamRow.className = "team-row";
     const teamCell = document.createElement("td");
-    teamCell.colSpan = 10;
+    teamCell.colSpan = 11;
     const who = document.createElement("div");
     who.className = "player-cell";
     who.append(logoEl(game[key], "sm"), document.createTextNode(" " + game[key]));
@@ -6237,6 +6242,21 @@ function scenarioCompare(game) {
       }
       const tds = row.player.pos === "QB" ? row.player.passTd : (row.player.rushTd + row.player.recTd);
       const priorTds = row.prior.pos === "QB" ? row.prior.passTd : (row.prior.rushTd + row.prior.recTd);
+      const cAttCell = document.createElement("td");
+      cAttCell.className = "num";
+      if (row.player.pos === "QB" && ((row.player.att || 0) >= 1 || (row.prior.att || 0) >= 1)) {
+        const curC = Number(row.player.comp || 0), curA = Number(row.player.att || 0);
+        const prevC = Number(row.prior.comp || 0), prevA = Number(row.prior.att || 0);
+        const topLine = document.createElement("div");
+        topLine.textContent = curC.toFixed(1) + " / " + curA.toFixed(1);
+        const pctLine = document.createElement("div");
+        pctLine.className = "base";
+        pctLine.textContent = "model " + prevC.toFixed(1) + " / " + prevA.toFixed(1) + (curA > 0 ? " (" + Math.round((curC / curA) * 1000) / 10 + "%)" : "");
+        cAttCell.append(topLine, pctLine);
+      } else {
+        cAttCell.textContent = "—";
+      }
+      tr.append(cAttCell);
       tr.append(statCell(row.player.carries || 0, row.prior.carries || 0));
       tr.append(statCell(row.player.rushYds || 0, row.prior.rushYds || 0));
       tr.append(vol);
@@ -6261,7 +6281,13 @@ function scenarioCompare(game) {
       table.append(tr);
     });
   });
-  card.append(table);
+  const scHint = document.createElement("p");
+  scHint.className = "hint sc-scroll-hint";
+  scHint.textContent = "Swipe table sideways to see all stats (C/ATT, Rush, Rec, Pass, TDs, Shares, Lines).";
+  const scWrap = document.createElement("div");
+  scWrap.className = "table-scroll sc-table-scroll";
+  scWrap.append(table);
+  card.append(scHint, scWrap);
   const note = document.createElement("p");
   note.className = "hint";
   note.textContent = "Tgt % and carry % are each player's share of that team's scenario volume. Scenario numbers are in the box scores below. Over % uses your scenario draws against the posted live line.";
@@ -8231,7 +8257,7 @@ function splitMatchPane(app, game) {
   } else if (pane === "script") {
     kids.forEach(el => {
       if (isJump(el) || el.classList.contains("match-panes") || el.classList.contains("scoreboard") || el === scenario
-        || el.classList.contains("scenario-parlay") || el.classList.contains("scenario-compare") || el.classList.contains("ghost")) return;
+        || el.classList.contains("scenario-parlay") || el.classList.contains("scenario-compare") || el.classList.contains("ghost") || el.id === "sec-box") return;
       el.remove();
     });
     if (players) players.remove();
@@ -8273,7 +8299,7 @@ function splitMatchPane(app, game) {
   let jump = app.querySelector(".jump-nav");
   if (jump && pane !== "sim") {
     const lists = {
-      script: [["sec-script", "Game script"], ["sec-house", "House line"], ["sec-refs", "Refs"], ["sec-compare", "Scenario"]],
+      script: [["sec-script", "Game script"], ["sec-compare", "Scenario"], ["sec-box", "Box score"], ["sec-house", "House line"], ["sec-refs", "Refs"]],
       stats: [["sec-team-stats", "Team stats"], ["sec-metrics", "EPA / pressure"], ["sec-house", "House line"], ["sec-refs", "Refs"], ["sec-box", "Box score"]],
     };
     if (lists[pane]) {
@@ -8394,7 +8420,9 @@ function jmCard(e) {
   // 1) player
   const head = jmEl("div", "jm-head");
   const who = jmEl("div", "jm-who");
-  who.append(jmEl("strong", "jm-name", e.player), jmEl("span", "jm-meta", e.team + " " + e.pos + " vs " + e.opp + (e.kickoff_ct ? " \u00b7 " + e.kickoff_ct : "")));
+  const nameWrap = jmEl("strong", "jm-name");
+  nameWrap.append(playerLink({ name: e.player, team: e.team, pos: e.pos, espn_id: e.espn_id }, e.team, "jm-plink"));
+  who.append(nameWrap, jmEl("span", "jm-meta", e.team + " " + e.pos + " vs " + e.opp + (e.kickoff_ct ? " \u00b7 " + e.kickoff_ct : "")));
   const score = jmEl("div", "jm-score");
   score.append(jmEl("b", "", String(Math.round(e.score))), jmEl("small", "", "#" + e.rank));
   head.append(who, score);
@@ -8414,8 +8442,22 @@ function jmCard(e) {
   // 4) details
   const list = jmEl("ul", "jm-facts");
   (e.factors || []).forEach(f => {
-    const li = jmEl("li", f.good === true ? "good" : f.good === false ? "meh" : "");
-    li.append(jmEl("b", "", f.label), jmEl("span", "", " " + f.value), jmEl("em", "", f.src));
+    const tier = f.rank_tier || (f.bet_rank != null ? (f.bet_rank <= 12 ? "good" : f.bet_rank <= 22 ? "mid" : "bad") : null);
+    const li = jmEl("li", tier === "good" ? "good" : tier === "bad" ? "bad" : (f.good === true ? "good" : f.good === false ? "meh" : ""));
+    li.append(jmEl("b", "", f.label));
+    const valSpan = jmEl("span", "");
+    const rawVal = " " + (f.value || "");
+    const rkMatch = rawVal.match(/(\(\d+(?:st|nd|rd|th)\s+out\s+of\s+32\))/i);
+    if (rkMatch && tier) {
+      const idx = rawVal.indexOf(rkMatch[1]);
+      valSpan.append(document.createTextNode(rawVal.slice(0, idx)));
+      valSpan.append(jmEl("span", "jm-rk jm-rk-" + tier, rkMatch[1]));
+      valSpan.append(document.createTextNode(rawVal.slice(idx + rkMatch[1].length)));
+    } else {
+      valSpan.textContent = rawVal;
+    }
+    li.append(valSpan);
+    if (f.src) li.append(document.createTextNode(" "), jmEl("em", "", "· " + f.src));
     list.append(li);
   });
   card.append(list);
@@ -8428,7 +8470,7 @@ function jmCard(e) {
     const tag = x.side === "player" ? "Player" : x.side === "opponent" ? e.opp + " D" : e.team + " cast";
     row.append(jmEl("span", "jm-ist " + (x.status === "out" ? "out" : "q"), x.status === "out" ? "OUT" : "Q"));
     row.append(jmEl("span", "", " " + x.name + " (" + x.pos + ", " + x.role + ", " + tag + ")" + (x.text ? " \u2014 " + x.text : "")));
-    row.append(jmEl("em", "", x.source));
+    if (x.source) row.append(document.createTextNode(" "), jmEl("em", "", "· " + x.source));
     ib.append(row);
   });
   card.append(ib);
@@ -8610,5 +8652,331 @@ function renderSlipReviews(app) {
       state.slipReviews = j; state.slipReviewsLoading = false;
       if (state.tab === "slip") render();
     });
+  }
+}
+
+
+/* ==== Clickable player stats modal everywhere (Nick, 12/18) ==== */
+function _khFindPlayerRecord(name, team) {
+  const norm = String(name || "").trim().toLowerCase();
+  const list = (state.data && state.data.players) || [];
+  let hit = list.find(p => String(p.name || "").toLowerCase() === norm && (!team || p.team === team));
+  if (!hit) hit = list.find(p => String(p.name || "").toLowerCase() === norm);
+  return hit || null;
+}
+
+function _khFindSimPlayer(name, team) {
+  const norm = String(name || "").trim().toLowerCase();
+  const sim = state.sim || state.simModel;
+  if (!sim) return null;
+  for (const side of ["away", "home"]) {
+    const arr = (sim[side] && sim[side].players) || [];
+    const hit = arr.find(p => String(p.name || "").toLowerCase() === norm && (!team || !sim[side].team || sim[side].team === team));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function _khClosePlayerModal() {
+  const el = document.getElementById("kh-player-modal");
+  if (el) el.remove();
+}
+
+function openPlayerModal(playerLike, team) {
+  const name = typeof playerLike === "string" ? playerLike : (playerLike && playerLike.name) || "";
+  if (!name) return;
+  _khClosePlayerModal();
+
+  const rec = _khFindPlayerRecord(name, team || (playerLike && playerLike.team));
+  const simP = _khFindSimPlayer(name, team || (rec && rec.team));
+  const tm = team || (rec && rec.team) || (playerLike && playerLike.team) || "";
+  const pos = (rec && rec.pos) || (simP && simP.pos) || (playerLike && playerLike.pos) || "";
+  const opp = (rec && rec.opp) || "";
+  const espnId = (rec && rec.espn_id) || (playerLike && playerLike.espn_id) || null;
+  const gm = rec && state.data && (state.data.games || []).find(g => g.id === rec.game);
+
+  const backdrop = document.createElement("div");
+  backdrop.id = "kh-player-modal";
+  backdrop.className = "kh-pmodal-backdrop";
+  backdrop.setAttribute("role", "dialog");
+  backdrop.setAttribute("aria-modal", "true");
+  backdrop.setAttribute("aria-label", name + " player stats");
+  backdrop.onclick = (e) => { if (e.target === backdrop) _khClosePlayerModal(); };
+
+  const card = document.createElement("div");
+  card.className = "kh-pmodal-card";
+  try { if (tm) card.style.setProperty("--tc", club(tm).primary); } catch (e) {}
+
+  // Header
+  const hdr = document.createElement("div");
+  hdr.className = "kh-pmodal-head";
+  const who = document.createElement("div");
+  who.className = "kh-pmodal-who";
+  try { who.append(avatarEl({ name, team: tm, espn_id: espnId }, "md")); } catch (e) {}
+  const titleWrap = document.createElement("div");
+  const h2 = document.createElement("h3");
+  h2.textContent = name;
+  const sub = document.createElement("div");
+  sub.className = "kh-pmodal-sub";
+  sub.textContent = [tm, pos, opp ? "vs " + opp : "", gm && gm.kickoff_ct ? gm.kickoff_ct : ""].filter(Boolean).join(" · ");
+  titleWrap.append(h2, sub);
+  if (rec && rec.injury_status && String(rec.injury_status).toLowerCase() !== "active") {
+    const inj = document.createElement("div");
+    inj.className = "kh-pmodal-inj";
+    inj.textContent = String(rec.injury_status).toUpperCase() + (rec.injury_note ? " — " + rec.injury_note : "");
+    titleWrap.append(inj);
+  }
+  who.append(titleWrap);
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "kh-pmodal-close";
+  closeBtn.setAttribute("aria-label", "Close");
+  closeBtn.textContent = "×";
+  closeBtn.onclick = _khClosePlayerModal;
+  hdr.append(who, closeBtn);
+  card.append(hdr);
+
+  // 1) Sim Projections (with QB C/ATT always shown!)
+  const st = (rec && rec.stats) || {};
+  const meanOf = (k) => (st[k] && st[k].mean != null ? Number(st[k].mean) : null);
+  const projItems = [];
+  if (pos === "QB") {
+    const cmp = simP && simP.comp != null ? Number(simP.comp) : meanOf("completions");
+    const att = simP && simP.att != null ? Number(simP.att) : meanOf("pass_att");
+    if (cmp != null && att != null) {
+      const pct = att > 0 ? " (" + Math.round((cmp / att) * 1000) / 10 + "%)" : "";
+      projItems.push(["C/ATT", cmp.toFixed(1) + " / " + att.toFixed(1) + pct]);
+    }
+    const pyd = simP && simP.passYds != null ? Number(simP.passYds) : meanOf("pass_yds");
+    if (pyd != null) projItems.push(["Pass Yds", pyd.toFixed(1)]);
+    const ptd = simP && simP.passTd != null ? Number(simP.passTd) : meanOf("pass_td");
+    if (ptd != null) projItems.push(["Pass TD", ptd.toFixed(2)]);
+    const ints = simP && simP.ints != null ? Number(simP.ints) : meanOf("interceptions");
+    if (ints != null) projItems.push(["INT", ints.toFixed(2)]);
+    const rcar = simP && simP.carries != null ? Number(simP.carries) : meanOf("rush_att");
+    const ryd = simP && simP.rushYds != null ? Number(simP.rushYds) : meanOf("rush_yds");
+    if (ryd != null) projItems.push(["Rush", (rcar != null ? rcar.toFixed(1) + " car · " : "") + ryd.toFixed(1) + " yds"]);
+  } else {
+    const car = simP && simP.carries != null ? Number(simP.carries) : (rec && rec.proj_carries != null ? Number(rec.proj_carries) : meanOf("rush_att"));
+    const ryd = simP && simP.rushYds != null ? Number(simP.rushYds) : meanOf("rush_yds");
+    if ((car != null && car >= 0.5) || (ryd != null && ryd >= 3)) {
+      projItems.push(["Rushing", (car != null ? car.toFixed(1) + " car · " : "") + (ryd != null ? ryd.toFixed(1) + " yds" : "")]);
+    }
+    const tgts = simP && simP.targets != null ? Number(simP.targets) : (rec && rec.proj_targets != null ? Number(rec.proj_targets) : null);
+    const recs = simP && simP.rec != null ? Number(simP.rec) : meanOf("receptions");
+    const recY = simP && simP.recYds != null ? Number(simP.recYds) : meanOf("rec_yds");
+    if ((tgts != null && tgts >= 0.5) || recs != null) {
+      projItems.push(["Receiving", (tgts != null ? tgts.toFixed(1) + " tgt · " : "") + (recs != null ? recs.toFixed(1) + " rec · " : "") + (recY != null ? recY.toFixed(1) + " yds" : "")]);
+    }
+    const rr = meanOf("rush_rec_yds");
+    if (rr != null && pos === "RB") projItems.push(["Rush+Rec", rr.toFixed(1) + " yds"]);
+    const atd = meanOf("anytime_td");
+    if (atd != null) projItems.push(["Anytime TD", Math.round(atd * 1000) / 10 + "%"]);
+  }
+
+  if (projItems.length) {
+    const sec = document.createElement("div");
+    sec.className = "kh-pmodal-sec";
+    const sh = document.createElement("h4");
+    sh.textContent = simP ? "Live Sim Projections" : "Model Sim Projections";
+    const grid = document.createElement("div");
+    grid.className = "kh-pmodal-grid";
+    projItems.forEach(([k, v]) => {
+      const box = document.createElement("div");
+      box.className = "kh-pmodal-stat";
+      const kl = document.createElement("span");
+      kl.textContent = k;
+      const vl = document.createElement("strong");
+      vl.textContent = v;
+      box.append(kl, vl);
+      grid.append(box);
+    });
+    sec.append(sh, grid);
+    card.append(sec);
+  }
+
+  // 2) Season vs Last 3 Games (L3)
+  const l3Rows = [];
+  if (rec) {
+    if (rec.snap_pct_szn != null || rec.snap_pct_l3 != null) {
+      l3Rows.push(["Snaps", (rec.snap_pct_szn != null ? Math.round(rec.snap_pct_szn * 100) + "% szn" : "—") + " · " + (rec.snap_pct_l3 != null ? Math.round(rec.snap_pct_l3 * 100) + "% L3" : "—")]);
+    }
+    if (rec.role_carries != null && (pos === "RB" || rec.role_carries >= 1)) {
+      l3Rows.push(["Carries (L3)", Number(rec.role_carries).toFixed(1) + " /g (proj " + Number(rec.proj_carries || 0).toFixed(1) + ")"]);
+    }
+    if (rec.role_targets != null && pos !== "QB") {
+      l3Rows.push(["Targets (L3)", Number(rec.role_targets).toFixed(1) + " /g (proj " + Number(rec.proj_targets || 0).toFixed(1) + ")"]);
+    }
+    const tr = rec.trend || {};
+    if (tr.cpoe && tr.cpoe.szn != null && tr.cpoe.l3 != null) {
+      l3Rows.push(["CPOE", (tr.cpoe.szn >= 0 ? "+" : "") + Number(tr.cpoe.szn).toFixed(1) + "% szn · " + (tr.cpoe.l3 >= 0 ? "+" : "") + Number(tr.cpoe.l3).toFixed(1) + "% L3"]);
+    }
+    if (tr.air && tr.air.szn != null && tr.air.l3 != null) {
+      l3Rows.push(["Air Yds", Number(tr.air.szn).toFixed(1) + " szn · " + Number(tr.air.l3).toFixed(1) + " L3"]);
+    }
+    if (tr.ttt && tr.ttt.szn != null && tr.ttt.l3 != null) {
+      l3Rows.push(["Time to Throw", Number(tr.ttt.szn).toFixed(2) + "s szn · " + Number(tr.ttt.l3).toFixed(2) + "s L3"]);
+    }
+    if (tr.ryoe && tr.ryoe.szn != null && tr.ryoe.l3 != null) {
+      l3Rows.push(["RYOE", (tr.ryoe.szn >= 0 ? "+" : "") + Number(tr.ryoe.szn).toFixed(2) + " szn · " + (tr.ryoe.l3 >= 0 ? "+" : "") + Number(tr.ryoe.l3).toFixed(2) + " L3"]);
+    }
+  }
+  if (l3Rows.length) {
+    const sec = document.createElement("div");
+    sec.className = "kh-pmodal-sec";
+    const sh = document.createElement("h4");
+    sh.textContent = "Season vs Last 3 Games";
+    const grid = document.createElement("div");
+    grid.className = "kh-pmodal-grid";
+    l3Rows.forEach(([k, v]) => {
+      const box = document.createElement("div");
+      box.className = "kh-pmodal-stat";
+      const kl = document.createElement("span");
+      kl.textContent = k;
+      const vl = document.createElement("strong");
+      vl.textContent = v;
+      box.append(kl, vl);
+      grid.append(box);
+    });
+    sec.append(sh, grid);
+    card.append(sec);
+  }
+
+  // 3) Active Props
+  const propRows = [];
+  Object.entries(st).forEach(([statKey, blk]) => {
+    if (!blk || (blk.line == null && statKey !== "anytime_td")) return;
+    if (blk.over == null && blk.under == null && !(blk.books && Object.keys(blk.books).length)) return;
+    const label = STAT_MARKET_LABEL[statKey] || statKey.replace(/_/g, " ");
+    const bestO = bookPriceFor(blk, statKey, "over");
+    const bestU = statKey === "anytime_td" ? null : bookPriceFor(blk, statKey, "under");
+    const mean = blk.mean != null ? Number(blk.mean) : null;
+    propRows.push({ label, statKey, line: blk.line, mean, bestO, bestU });
+  });
+  if (propRows.length) {
+    const sec = document.createElement("div");
+    sec.className = "kh-pmodal-sec";
+    const sh = document.createElement("h4");
+    sh.textContent = "Active Props";
+    const ul = document.createElement("ul");
+    ul.className = "kh-pmodal-list";
+    propRows.forEach(pr => {
+      const li = document.createElement("li");
+      const left = document.createElement("strong");
+      left.textContent = pr.statKey === "anytime_td" ? "Anytime TD" : (pr.label + " " + pr.line);
+      const mid = document.createElement("span");
+      mid.textContent = pr.mean != null ? ("sim " + (pr.statKey === "anytime_td" ? Math.round(pr.mean * 100) + "%" : pr.mean.toFixed(1))) : "";
+      const right = document.createElement("em");
+      const parts = [];
+      if (pr.bestO) parts.push((pr.statKey === "anytime_td" ? "Yes " : "O ") + jmOdds(pr.bestO.price) + " " + pr.bestO.book);
+      if (pr.bestU) parts.push("U " + jmOdds(pr.bestU.price) + " " + pr.bestU.book);
+      right.textContent = parts.join(" · ");
+      li.append(left, mid, right);
+      ul.append(li);
+    });
+    sec.append(sh, ul);
+    card.append(sec);
+  }
+
+  // 4) Matchup Info (Juicy Matchup factors or DvP)
+  const jmEdge = state.juicy && (state.juicy.edges || []).find(e => String(e.player || "").toLowerCase() === name.toLowerCase());
+  if (jmEdge && (jmEdge.factors || []).length) {
+    const sec = document.createElement("div");
+    sec.className = "kh-pmodal-sec";
+    const sh = document.createElement("h4");
+    sh.textContent = "Matchup Edge · Score " + Math.round(jmEdge.score) + " (#" + jmEdge.rank + ")";
+    const ul = document.createElement("ul");
+    ul.className = "jm-facts";
+    jmEdge.factors.slice(0, 5).forEach(f => {
+      const tier = f.rank_tier || (f.bet_rank != null ? (f.bet_rank <= 12 ? "good" : f.bet_rank <= 22 ? "mid" : "bad") : null);
+      const li = jmEl("li", tier === "good" ? "good" : tier === "bad" ? "bad" : "");
+      li.append(jmEl("b", "", f.label), jmEl("span", "", " " + f.value));
+      ul.append(li);
+    });
+    sec.append(sh, ul);
+    card.append(sec);
+  } else if (rec && rec.dvp && rec.dvp.ypg != null) {
+    const sec = document.createElement("div");
+    sec.className = "kh-pmodal-sec";
+    const sh = document.createElement("h4");
+    sh.textContent = "Matchup";
+    const p = document.createElement("p");
+    p.className = "hint";
+    p.textContent = opp + " allows " + rec.dvp.ypg + " yds/g vs " + pos + (rec.dvp.rank ? " (" + rec.dvp.rank + " of 32)" : "");
+    sec.append(sh, p);
+    card.append(sec);
+  }
+
+  // Footer: Full Season Dossier button
+  const foot = document.createElement("div");
+  foot.className = "kh-pmodal-foot";
+  const dossierBtn = document.createElement("button");
+  dossierBtn.type = "button";
+  dossierBtn.className = "kh-pmodal-btn";
+  dossierBtn.textContent = "Full season stats & game log →";
+  dossierBtn.onclick = () => {
+    _khClosePlayerModal();
+    openPlayerDossier({ name, team: tm, pos, espn_id: espnId }, tm);
+  };
+  foot.append(dossierBtn);
+  card.append(foot);
+
+  backdrop.append(card);
+  document.body.append(backdrop);
+}
+
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") _khClosePlayerModal(); });
+
+function linkifyPlayerNames(root) {
+  if (!root || !state.data || !(state.data.players || []).length) return;
+  const byName = new Map();
+  const names = [];
+  for (const p of state.data.players) {
+    if (!p || !p.name || p.name.length < 5) continue;
+    const key = p.name.trim();
+    if (!byName.has(key)) {
+      byName.set(key, p);
+      names.push(key);
+    }
+  }
+  if (!names.length) return;
+  names.sort((a, b) => b.length - a.length);
+  const esc = s => s.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/[{}]/g, "\\$&");
+  const re = new RegExp("\\b(" + names.map(esc).join("|") + ")\\b", "g");
+
+  const skipTags = new Set(["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA", "SCRIPT", "STYLE", "OPTION"]);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (!node.nodeValue || node.nodeValue.trim().length < 5) return NodeFilter.FILTER_REJECT;
+      let cur = node.parentElement;
+      while (cur && cur !== root) {
+        if (skipTags.has(cur.tagName) || cur.classList.contains("player-link")) return NodeFilter.FILTER_REJECT;
+        cur = cur.parentElement;
+      }
+      return NodeFilter.FILTER_ACCEPT;
+    }
+  });
+  const nodes = [];
+  let n;
+  while ((n = walker.nextNode())) nodes.push(n);
+  for (const txt of nodes) {
+    const val = txt.nodeValue;
+    re.lastIndex = 0;
+    if (!re.test(val)) continue;
+    re.lastIndex = 0;
+    const frag = document.createDocumentFragment();
+    let last = 0, m;
+    while ((m = re.exec(val)) !== null) {
+      if (m.index > last) frag.append(document.createTextNode(val.slice(last, m.index)));
+      const p = byName.get(m[1]);
+      if (p) {
+        frag.append(playerLink(p, p.team, "kh-auto-plink"));
+      } else {
+        frag.append(document.createTextNode(m[1]));
+      }
+      last = m.index + m[0].length;
+    }
+    if (last < val.length) frag.append(document.createTextNode(val.slice(last)));
+    if (txt.parentNode) txt.parentNode.replaceChild(frag, txt);
   }
 }

@@ -8367,9 +8367,18 @@ function enhanceWarRoom(app) {
   };
   const night = app.querySelector("article.wr-night");
   if (night) mk("\u2b50 Bet of the Night", () => night.scrollIntoView({ block: "start" }), "wr-night-chip");
+  // Nick (12/18): a matchup chip jumps to that game's 3-leg parlay picks (Bot Parlay Contest), not the game's prop cards / Bet of the Night.
+  const bpGames = app.querySelector(".bp-contest");
+  if (bpGames) {
+    [...bpGames.querySelectorAll("h3")].forEach(h => {
+      const gid = (h.textContent || "").split(" \u00b7 ")[0].trim();
+      if (gid && !h.id) { h.id = "bp-game-" + gid.replace(/[^A-Za-z0-9@]/g, ""); h.classList.add("bp-game-head"); }
+    });
+  }
   order.forEach((g, i) => {
     const b = mk(g.replace("@", " @ "), () => {
-      const el = document.getElementById("wr-head-" + (i + 1)) || first[g];
+      const parlay = document.getElementById("bp-game-" + g.replace(/[^A-Za-z0-9@]/g, ""));
+      const el = parlay || document.getElementById("wr-head-" + (i + 1)) || first[g];
       el.scrollIntoView({ block: "start" });
       bar.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
       bar.scrollTo({ left: b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2, behavior: "smooth" });

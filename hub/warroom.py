@@ -1212,23 +1212,35 @@ def _is_qb_atd(card: dict) -> bool:
     return pkt.get("stat") == "anytime_td" and (pkt.get("pos") or "").upper() == "QB"
 
 
+def _is_under(card: dict) -> bool:
+    dec = card.get("decision") or {}
+    pkt = card.get("packet") or {}
+    side = str(dec.get("side") or pkt.get("chosen_side") or "").lower()
+    return side == "under"
+
+
 def _botn_rank_key(card: dict) -> tuple:
+    """Overs first (Nick, 12/18): a positive-EV over beats any under.
+
+    Order: positive-EV non-QB-TD over/yes, positive-EV QB-TD yes, then non-thin, then EV.
+    Unders only win Bet of the Night when no positive-EV over exists.
+    """
     dec = card.get("decision") or {}
     ev = dec.get("ev")
     ev = -9.0 if ev is None else float(ev)
-    # Prefer real non-thin bets over thin 0.03u plays, and diversify away from noisy QB ATD longshots
-    # when any non-QB-ATD play carries positive EV.
+    pos = ev > 0.0
+    over = not _is_under(card)
     not_thin = not bool(dec.get("thin"))
     not_qb_atd = not _is_qb_atd(card)
-    has_pos_ev = ev > 0.0
-    return (not_thin, not_qb_atd and has_pos_ev, ev)
+    return (over and pos and not_qb_atd, over and pos, not_thin, ev)
 
 
 def _name_botn(cards: list[dict]) -> None:
     """Always name one play. If nothing clears the Actuary, take the best at 0.03u and flag it thin."""
     live = [card for card in cards if card["decision"]["verdict"] == "BET"]
     if not live and cards:
-        pool = [c for c in cards if not _is_qb_atd(c) and (c["decision"].get("ev") or -9) > 0] or cards
+        pos_overs = [c for c in cards if not _is_under(c) and (c["decision"].get("ev") or -9) > 0]
+        pool = [c for c in pos_overs if not _is_qb_atd(c)] or pos_overs or [c for c in cards if not _is_qb_atd(c) and (c["decision"].get("ev") or -9) > 0] or cards
         night = max(pool, key=lambda card: card["decision"].get("ev") or -9)
         night["decision"]["verdict"] = "BET"
         night["decision"]["stake"] = THIN_STAKE
@@ -1244,6 +1256,21 @@ def _name_botn(cards: list[dict]) -> None:
 def _document(payload: dict, cards: list[dict], *, status: str, calls) -> dict:
     bets = [card for card in cards if card["decision"]["verdict"] == "BET"]
     night = max(bets, key=_botn_rank_key) if bets else None
+    # Overs first (Nick, 12/18): if the named play is an under or a QB anytime-TD long shot and a
+    # positive-EV non-QB-TD over exists on the card, name that over instead (thin, 0.03u).
+    if night is not None and (_is_under(night) or _is_qb_atd(night)):
+        overs = [c for c in cards if not _is_under(c) and not _is_qb_atd(c) and float(c["decision"].get("ev") or -9) > 0]
+        if overs:
+            night = max(overs, key=_botn_rank_key)
+            if night["decision"].get("verdict") != "BET":
+                night["decision"]["verdict"] = "BET"
+                night["decision"]["stake"] = THIN_STAKE
+                night["decision"]["thin"] = True
+                night["decision"]["why"] = "thin"
+                if night.get("consensus"):
+                    night["consensus"]["verdict"] = "BET"
+                    night["consensus"]["stake"] = THIN_STAKE
+                _explain_card(night)
     document = {
         "season": payload.get("season"),
         "week": payload.get("week"),

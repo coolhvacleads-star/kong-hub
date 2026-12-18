@@ -8422,6 +8422,85 @@ function jmPropText(e) {
   return (e.under_only ? "UNDER " : "Over ") + p.line + " " + (p.label || p.stat);
 }
 
+function jmGameFor(e) {
+  const id = e && e.game;
+  const wk = ((state.data && state.data.games) || []).find(g => g.id === id);
+  const mu = ((state.juicy && state.juicy.games) || []).find(g => g.id === id);
+  if (wk && (wk.weather || wk.roof)) return wk;
+  if (mu && (mu.weather || mu.roof)) return mu;
+  return wk || mu || null;
+}
+
+function jmWxTime(w) {
+  const stamp = w && (w.checked_at || (w.observed && w.observed.observed_at));
+  if (!stamp) return "";
+  const d = new Date(stamp);
+  if (isNaN(d)) return "";
+  const t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
+  const day = d.toLocaleDateString("en-US", { weekday: "short", timeZone: "America/Chicago" });
+  const kind = (w.observed && w.observed.observed_at && !w.checked_at) ? "observed" : "forecast";
+  return " (" + kind + " " + day + " " + t + " CT)";
+}
+
+function jmWxImpact(e) {
+  const st = String(((e && e.prop) || {}).stat || "");
+  if (/^pass|rec|reception/.test(st)) return "passing game";
+  if (/rush/.test(st)) return "ball security and footing";
+  if (/anytime_td/.test(st)) return "scoring";
+  return "passing/kicking";
+}
+
+// Weather line under Injuries on every Juicy Matchup card (Nick, 12/18).
+// Factor = wind >= 15 mph, precip chance >= 30% or wet, or temp <= 32F. Informational only.
+function jmWeatherLine(e) {
+  const g = jmGameFor(e);
+  const row = jmEl("div", "jm-wx");
+  if (!g) { row.classList.add("muted"); row.textContent = "Weather: not available yet"; return row; }
+  const roof = String(g.roof || "").toLowerCase();
+  const w = (g.weather && typeof g.weather === "object") ? g.weather : null;
+  if (/dome|indoor|closed/.test(roof) || (g.dome === true && !w)) {
+    row.classList.add("muted");
+    row.textContent = "\ud83c\udfdf\ufe0f Weather: " + (/indoor/.test(roof) ? "Indoor (retractable roof)" : "Dome") + " \u2014 not a factor";
+    return row;
+  }
+  if (/canopy/.test(roof) && !w) {
+    row.classList.add("muted");
+    row.textContent = "\ud83c\udfdf\ufe0f Weather: Covered stadium (canopy roof) \u2014 not a factor";
+    return row;
+  }
+  if (!w) { row.classList.add("muted"); row.textContent = "Weather: forecast not available yet"; return row; }
+  const num = v => (v == null || v === "" || isNaN(+v)) ? null : +v;
+  const temp = num(w.temp_f);
+  const winds = [num(w.wind_mph), num(w.wind_late_mph), num(w.wind_game_mph)].filter(v => v != null);
+  const wind = winds.length ? Math.max(...winds) : num(g.wind_mph);
+  const gust = [num(w.gust_mph), num(w.gust_late_mph)].filter(v => v != null);
+  const gustMax = gust.length ? Math.max(...gust) : null;
+  const pp = num(w.precip_probability);
+  const wet = !!w.wet;
+  const reasons = [];
+  const bits = [];
+  if (temp != null) bits.push(Math.round(temp) + "\u00b0F");
+  if (wind != null) bits.push(Math.round(wind) + " mph wind" + (gustMax != null && gustMax > wind ? " (gusts " + Math.round(gustMax) + ")" : ""));
+  if (wet) bits.push("wet conditions");
+  else if (pp != null) bits.push(pp >= 30 ? Math.round(pp) + "% precip" : (pp > 0 ? Math.round(pp) + "% precip chance" : "dry"));
+  if (wind != null && wind >= 15) reasons.push("wind");
+  if (wet || (pp != null && pp >= 30)) reasons.push("precip");
+  if (temp != null && temp <= 32) reasons.push("cold");
+  const when = jmWxTime(w);
+  if (!reasons.length) {
+    row.classList.add("muted");
+    row.textContent = "\u2600\ufe0f Weather: Not a factor" + (bits.length ? " \u2014 " + bits.join(", ") : "") + when;
+    return row;
+  }
+  row.classList.add("factor");
+  const why = [];
+  if (reasons.includes("wind")) why.push("wind");
+  if (reasons.includes("precip")) why.push("rain/snow");
+  const impact = reasons.length === 1 && reasons[0] === "cold" ? "cold-weather handling" : jmWxImpact(e);
+  row.textContent = "\u26a0\ufe0f Weather factor: " + bits.join(", ") + " \u2014 impacts " + impact + when;
+  return row;
+}
+
 function jmCard(e) {
   const card = jmEl("article", "jm-card" + (e.under_only ? " under" : ""));
   card.id = "jm-" + (e.rank || 0);
@@ -8483,6 +8562,7 @@ function jmCard(e) {
     ib.append(row);
   });
   card.append(ib);
+  card.append(jmWeatherLine(e));
   return card;
 }
 

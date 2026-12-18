@@ -2453,6 +2453,9 @@ article.wr-night, article.slip[data-wr-game] { scroll-margin-top: calc(var(--hdr
 .jm-facts em, .jm-irow em { display: block; font-style: normal; font-size: 11px; color: #64748b; }
 .jm-inj { font-size: 14px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,0.1); }
 .jm-none { color: #94a3b8; }
+.jm-wx { margin-top: 8px; font-size: 14px; line-height: 1.35; padding: 6px 10px; border-radius: 10px; overflow-wrap: anywhere; }
+.jm-wx.muted { color: #94a3b8; background: rgba(148,163,184,0.08); border: 1px solid rgba(148,163,184,0.2); }
+.jm-wx.factor { color: #fde68a; font-weight: 800; background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.6); }
 .jm-irow { margin-top: 5px; overflow-wrap: anywhere; }
 .jm-ist { display: inline-block; min-width: 34px; text-align: center; padding: 1px 6px; border-radius: 6px; font-weight: 900; font-size: 12px; }
 .jm-ist.out { background: #b91c1c; color: #fff; }

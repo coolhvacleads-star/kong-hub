@@ -693,7 +693,10 @@ def build(week: dict, team_stats: dict | None, locker: dict | None, pbp: dict | 
         "informational": True,
         "note": "Informational. Does not change the Bet of the Night, Nick's Notes, stake caps or War Room.",
         "games": [{"id": g["id"], "away": g["away"], "home": g["home"], "kickoff_ct": g.get("kickoff_ct"), "day": g.get("day"),
-                   "total": g.get("total"), "spread_label": g.get("spread_label")} for g in sorted(games, key=lambda g: g.get("kickoff") or "")],
+                   "total": g.get("total"), "spread_label": g.get("spread_label"),
+                   "roof": g.get("roof"), "wind_mph": g.get("wind_mph"),
+                   "weather": ({k: v for k, v in g["weather"].items() if k != "hours"} if isinstance(g.get("weather"), dict) else g.get("weather"))}
+                  for g in sorted(games, key=lambda g: g.get("kickoff") or "")],
         "edges": ranked[:80],
         "sources": {
             "props_usage_redzone_sim": SRC_WEEK,

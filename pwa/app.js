@@ -3188,6 +3188,7 @@ function render() {
   if (state.tab === "match" && state.matchPane === "stats") document.getElementById("title").textContent = "Team & Player Stats";
   if (state.tab === "match" && state.matchPane === "last") document.getElementById("title").textContent = "Last Meeting";
   if (state.tab === "match" && state.matchPane === "pocket") document.getElementById("title").textContent = "Pocket Clock";
+  if (state.tab === "match" && state.matchPane === "line") document.getElementById("title").textContent = "Line Matchup";
   document.querySelectorAll("nav button").forEach(btn => btn.classList.toggle("on", btn.dataset.tab === navTab));
   const app = document.getElementById("app");
   app.innerHTML = "";
@@ -4144,7 +4145,7 @@ function openLine(open) {
 function matchPaneBar(game) {
   const bar = document.createElement("div");
   bar.className = "match-panes";
-  [["sim", "Sim"], ["script", "Game Script"], ["stats", "Team & Player Stats"], ["coaches", "Coaches"], ["last", "Last Meeting"], ["pocket", "⏱ Pocket Clock"]].forEach(([id, label]) => {
+  [["sim", "Sim"], ["script", "Game Script"], ["stats", "Team & Player Stats"], ["coaches", "Coaches"], ["last", "Last Meeting"], ["pocket", "⏱ Pocket Clock"], ["line", "⚔️ Line Matchup"]].forEach(([id, label]) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "pane-tab" + (state.matchPane === id ? " on" : "");
@@ -4381,6 +4382,10 @@ function renderMatch(app) {
   }
   if (state.matchPane === "pocket") {
     renderPocketClock(app, game);
+    return;
+  }
+  if (state.matchPane === "line") {
+    renderLineMatchup(app, game);
     return;
   }
   const head = document.createElement("article");
@@ -9670,6 +9675,158 @@ function renderPocketClock(app, game) {
   det.append(lmEl("summary", "", "How the Pocket Clock is calculated"));
   Object.values(d.formula || {}).forEach(t => det.append(lmEl("p", "", t)));
   if (d.pfr_flagged) det.append(lmEl("p", "", "PFR pressure undercount flag: " + d.pfr_flagged.join(", ") + "."));
+  det.append(lmEl("h4", "", "Sources"));
+  Object.values(d.sources || {}).forEach(t => det.append(lmEl("p", "", "• " + t)));
+  det.append(lmEl("p", "lm-muted", "Built " + (d.generated_ct || "") + "."));
+  wrap.append(det);
+  app.append(wrap);
+}
+
+// ==== Line Matchup: 5 OL vs 3-6 DL/EDGE/OLB both directions + last-3-meetings sack/penalty history (Nick, 12/25). data/linematchup.json. Info only, not in the sim. ====
+function khEnsureLineMatchup() {
+  if (state.lineMatchup || state.lineMatchupLoading) return;
+  state.lineMatchupLoading = true;
+  const done = () => { state.lineMatchupLoading = false; if (state.tab === "match" && state.matchPane === "line") render(); };
+  fetch("data/linematchup.json", { cache: "no-store" }).then(res => res.ok ? res.json() : null).then(data => {
+    state.lineMatchup = data || { games: {}, missing: true };
+    done();
+  }).catch(() => { state.lineMatchup = { games: {}, missing: true }; done(); });
+}
+
+function lxGame(game) {
+  const d = state.lineMatchup;
+  if (!d || !d.games) return null;
+  if (d.games[game.id]) return d.games[game.id];
+  const pair = [game.away, game.home].sort().join("|");
+  return Object.values(d.games).find(g => [g.away, g.home].sort().join("|") === pair) || null;
+}
+
+function lxNum(v) { if (v == null) return "—"; const n = Number(v); return Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10); }
+function lxPct(v) { return v == null ? "—" : (Math.round(v * 1000) / 10).toFixed(1) + "%"; }
+function lxHealthCls(s) {
+  if (s === "Out" || s === "Injured Reserve" || s === "Doubtful" || s === "Suspension") return "lx-out";
+  if (s === "Questionable") return "lx-quest";
+  return "lx-ok";
+}
+function lxHealth(h) {
+  const s = (h && h.status) || "Active";
+  const label = s === "Injured Reserve" ? "IR" : s;
+  const span = lmEl("span", "lx-health " + lxHealthCls(s), (lxHealthCls(s) === "lx-out" ? "⛔ " : lxHealthCls(s) === "lx-quest" ? "⚠️ " : "") + label + (h && h.detail ? " · " + h.detail : ""));
+  return span;
+}
+function lxCell(content) { return content; }
+
+function lxTable(headers, rows) {
+  const wrap = lmEl("div", "lm-scroll");
+  const t = lmEl("table", "box lm-table lx-table");
+  const thead = lmEl("thead");
+  const hr = lmEl("tr");
+  headers.forEach((h, i) => hr.append(lmEl("th", i === 0 ? "lm-l" : "", h)));
+  thead.append(hr); t.append(thead);
+  const tb = lmEl("tbody");
+  rows.forEach(r => {
+    const tr = lmEl("tr", r.cls || "");
+    r.cells.forEach((c, i) => {
+      const td = lmEl("td", i === 0 ? "lm-l" : "");
+      if (c && typeof c === "object" && c.nodeType) td.append(c); else td.textContent = c == null ? "—" : String(c);
+      tr.append(td);
+    });
+    tb.append(tr);
+    if (r.note) {
+      const nr = lmEl("tr", "lx-note-row");
+      const td = lmEl("td", "lx-note", r.note);
+      td.colSpan = headers.length;
+      nr.append(td); tb.append(nr);
+    }
+  });
+  t.append(tb); wrap.append(t);
+  return wrap;
+}
+
+function lxSide(s, g, d) {
+  const card = lmEl("article", "lm-card lx-card");
+  card.append(lmEl("h3", "", "⚔️ " + s.offense + " O-line vs " + s.defense + " defensive front"));
+  const olAvg = (() => { const v = s.ol.map(o => o.rating).filter(x => x != null); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : "—"; })();
+  const dlAvg = (() => { const v = s.dl.map(o => o.rating).filter(x => x != null); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : "—"; })();
+  card.append(lmEl("p", "lx-avg", "Avg Madden rating: " + s.offense + " OL " + olAvg + " · " + s.defense + " front " + dlAvg));
+
+  card.append(lmEl("h4", "", s.offense + " offensive line"));
+  card.append(lxTable(["Slot", "Player", "Rating", "Pass blk", "Health", "False starts", "Holding", "Sacks allowed", "Press allowed", "Snap %"], s.ol.map(o => ({
+    cells: [o.slot, o.name || "—", lxNum(o.rating), lxNum(o.pass_block), lxHealth(o.health), lxNum(o.false_starts), lxNum(o.holding), "—", "—", o.snaps && o.snaps.avg_pct != null ? lxPct(o.snaps.avg_pct) : "—"],
+    note: o.note || null,
+    cls: o.health && lxHealthCls(o.health.status) === "lx-out" ? "lx-row-out" : ""
+  }))));
+  const oc = s.ol_context || {};
+  card.append(lmEl("p", "lx-ctx", "Per-lineman sacks allowed and pressures allowed: — (PFF-only, not in free feeds). Team context: " + s.offense + " allowed " + lxNum(oc.sacks_allowed) + " sacks (" + lxNum(oc.sacks_allowed_pg) + "/game) and " + lxNum(oc.pressures_allowed) + " pressures (" + lxPct(oc.pressure_allowed_rate) + " of dropbacks) in 2026."));
+  card.append(lmEl("p", "lx-ctx", "False starts and holding = 2026 season penalties charged to that player. Snap % = average offensive snap share in games played."));
+
+  card.append(lmEl("h4", "", s.defense + " DL / EDGE / OLB" + (s.dl_scheme ? " · " + s.dl_scheme : "")));
+  if (s.def_pfr_flag) card.append(lmEl("p", "lx-flag", "⚠️ PFR undercounts " + s.defense + " pressures. Pressure numbers read low; trust sacks and QB hits more."));
+  card.append(lxTable(["Pos", "Player", "Rating", "Pass rush", "Health", "Sacks", "QB hits", "Pressures", "Def penalties", "Snap %"], s.dl.map(p => {
+    const pen = p.penalties || {};
+    const penTotal = Object.values(pen).reduce((a, b) => a + b, 0);
+    const penTxt = penTotal ? penTotal + " (" + [["offsides", "off"], ["neutral_zone", "NZ"], ["encroach", "enc"], ["roughing", "rough"], ["def_holding", "hold"]].filter(([k]) => pen[k]).map(([k, l]) => pen[k] + " " + l).join(", ") + ")" : "0";
+    return {
+      cells: [(p.slot ? p.slot + " · " : "") + p.pos + (p.role === "top rusher" ? " · top rusher" : ""), p.name, lxNum(p.rating), lxNum(p.pass_rush), lxHealth(p.health), lxNum(p.sacks), lxNum(p.qb_hits), lxNum(p.pressures) + (p.pfr_flag ? " ⚠️" : ""), penTxt, p.snaps && p.snaps.avg_pct != null ? lxPct(p.snaps.avg_pct) : "—"],
+      note: p.note || null,
+      cls: p.health && lxHealthCls(p.health.status) === "lx-out" ? "lx-row-out" : ""
+    };
+  })));
+  if (s.dl_missing && s.dl_missing.length) card.append(lmEl("p", "lx-missing", "Missing from the front: " + s.dl_missing.map(m => m.name + " (" + (m.status === "Injured Reserve" ? "IR" : m.status) + ")").join(", ")));
+  const dcx = s.def_context || {};
+  card.append(lmEl("p", "lx-ctx", s.defense + " defense 2026: " + lxNum(dcx.sacks) + " sacks, " + lxNum(dcx.qb_hits) + " QB hits, " + lxNum(dcx.pressures) + " pressures" + (s.def_pfr_flag ? " (PFR undercount)" : "") + ". Def penalties = offsides, neutral zone, encroachment, roughing the passer, defensive holding."));
+
+  const h = lmEl("div", "lx-h2h");
+  h.append(lmEl("h4", "", "📜 Last 3 meetings (2024–2026): " + s.defense + " rush vs " + s.offense));
+  if (!g.meetings_count) {
+    h.append(lmEl("p", "lm-none", "No meetings in the last 2 years."));
+  } else {
+    const n = g.meetings_count;
+    const rs = (s.h2h_rushers || []).filter(r => r.sacks > 0 || r.qb_hits > 0 || r.pressures > 0);
+    if (rs.length) {
+      h.append(lxTable(["Rusher", "Sacks", "QB hits", "Pressures", "History"], rs.map(r => ({
+        cells: [r.name + (r.on_current_front ? "" : " *"), lxNum(r.sacks), lxNum(r.qb_hits), lxNum(r.pressures), r.sacks > 0 || r.qb_hits > 0 ? lxNum(r.sacks) + " sack" + (r.sacks === 1 ? "" : "s") + ", " + r.qb_hits + " QB hit" + (r.qb_hits === 1 ? "" : "s") + " in last " + n + " meeting" + (n === 1 ? "" : "s") + " vs " + s.offense : "—"],
+        cls: r.sacks >= 2 ? "lx-row-hot" : ""
+      }))));
+      if (rs.some(r => !r.on_current_front)) h.append(lmEl("p", "lx-ctx", "* Not on the current " + s.defense + " front (left the team, moved, or not projected to play)."));
+    } else {
+      h.append(lmEl("p", "lx-ctx", "No sacks, QB hits or pressures recorded by " + s.defense + " defenders in these meetings."));
+    }
+    const o = s.h2h_offense || {};
+    h.append(lmEl("p", "lx-off", s.offense + " offense in these meetings: " + lxNum(o.sacks_allowed) + " sacks allowed · " + lxNum(o.false_starts) + " false starts · " + lxNum(o.holding) + " offensive holding."));
+    if (o.who && o.who.length) h.append(lxTable(["Who drew it", "False starts", "Holding"], o.who.map(w => ({ cells: [w.name, lxNum(w.false_starts), lxNum(w.holding)] }))));
+  }
+  card.append(h);
+  return card;
+}
+
+function renderLineMatchup(app, game) {
+  khEnsureLineMatchup();
+  const wrap = lmEl("section", "lm lx");
+  const d = state.lineMatchup;
+  const head = lmEl("div", "lm-head");
+  head.append(lmEl("h2", "", "⚔️ Line Matchup · " + game.away + " @ " + game.home));
+  head.append(lmEl("p", "", "5 O-linemen vs 3–6 DL / EDGE / OLB, both directions, plus who got sacks and drew penalties in the last 3 meetings. Info only, not in the sim or picks."));
+  wrap.append(head);
+  if (!d) { wrap.append(lmEl("p", "lm-muted", "Loading Line Matchup…")); app.append(wrap); return; }
+  const g = lxGame(game);
+  if (d.missing || !g) { wrap.append(lmEl("p", "lm-none", "Line Matchup data is not posted for this game.")); app.append(wrap); return; }
+  const mt = lmEl("div", "lx-meetings");
+  if (g.meetings_count) {
+    mt.append(lmEl("span", "lx-meet-title", "Meetings in the last 2 years: "));
+    mt.append(document.createTextNode(g.meetings.map(m => m.label + (m.score ? " (" + m.score + ")" : "")).join(" · ")));
+  } else {
+    mt.append(lmEl("span", "lm-none", "No meetings in the last 2 years."));
+  }
+  wrap.append(mt);
+  g.sides.forEach(s => wrap.append(lxSide(s, g, d)));
+  const det = lmEl("details", "pc-formula lx-formula");
+  det.append(lmEl("summary", "", "Ratings, health and sources"));
+  det.append(lmEl("p", "", d.rating_source || ""));
+  det.append(lmEl("p", "", d.ol_allowed_note || ""));
+  det.append(lmEl("p", "", d.health_note || ""));
+  det.append(lmEl("p", "", d.pfr_flag_note || ""));
+  det.append(lmEl("p", "", d.h2h_rule || ""));
   det.append(lmEl("h4", "", "Sources"));
   Object.values(d.sources || {}).forEach(t => det.append(lmEl("p", "", "• " + t)));
   det.append(lmEl("p", "lm-muted", "Built " + (d.generated_ct || "") + "."));

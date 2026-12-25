@@ -2828,3 +2828,22 @@ html { scroll-padding-bottom: 0; }
 .pc-support, .pc-log { margin: 8px 0; padding: 8px 10px; border-radius: 12px; background: rgba(7,11,20,0.35); }
 .pc-support summary, .pc-log summary { cursor: pointer; font-weight: 800; color: #BAE6FD; min-height: 32px; }
 .pc-badge .pc-chip { white-space: normal; }
+
+/* Line Matchup tab */
+.lx-card { margin-top: 12px; }
+.lx-avg { margin: 0 0 6px; font-weight: 800; color: #FDE68A; font-size: 14px; }
+.lx-ctx { margin: 4px 0; color: #CBD5E1; font-size: 12.5px; }
+.lx-flag { margin: 6px 0; padding: 6px 8px; border-radius: 10px; background: rgba(249,115,22,0.16); color: #FDBA74; font-size: 13px; font-weight: 700; }
+.lx-missing { margin: 6px 0; color: #FCA5A5; font-size: 13px; font-weight: 700; }
+.lx-health { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.lx-ok { background: rgba(34,197,94,0.14); color: #86EFAC; }
+.lx-quest { background: rgba(234,179,8,0.18); color: #FDE047; }
+.lx-out { background: rgba(239,68,68,0.22); color: #FCA5A5; }
+.lx-row-out td { opacity: .75; }
+.lx-row-hot td { color: #FDE68A; font-weight: 800; }
+.lx-note-row td.lx-note { text-align: left; white-space: normal; color: #BAE6FD; font-size: 12px; font-style: italic; padding-top: 0; }
+.lx-h2h { margin-top: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(7,11,20,0.35); }
+.lx-off { margin: 6px 0; font-weight: 800; color: #F1F5F9; font-size: 14px; }
+.lx-meetings { margin: 8px 0; padding: 8px 10px; border-radius: 12px; background: rgba(7,11,20,0.45); color: #E2E8F0; font-size: 13px; }
+.lx-meet-title { font-weight: 900; color: #FDE68A; }
+.lx-table td, .lx-table th { font-size: 13px; }

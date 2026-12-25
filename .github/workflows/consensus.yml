@@ -37,7 +37,7 @@ jobs:
       - name: Keep committed source on top of the packed bundle
         run: |
           base64 -d bundle.tgz.b64 | tar -xz
-          git checkout HEAD -- scripts || true
+          git checkout HEAD -- hub scripts || true
 
       - name: Only at 6 PM Central on scheduled runs
         id: gate
@@ -69,10 +69,15 @@ jobs:
           mkdir -p live
           git fetch --depth 1 origin gh-pages
           git show FETCH_HEAD:data/warroom.json > live/warroom.json
+          git show FETCH_HEAD:data/latest.json > live/latest.json || true
           week=$(git show FETCH_HEAD:data/latest.json | jq -r '.file // empty')
+          if git cat-file -e FETCH_HEAD:data/guard.json 2>/dev/null; then git show FETCH_HEAD:data/guard.json > live/guard.json; fi
+          cp live/warroom.json live/warroom.raw.json
+          # Sanity guard first (12/25): injuries, cold form, small samples. Never blocks the drop if it fails.
+          python3 -m hub.pick_guard --data live || echo "guard skipped"
           if [ -n "$week" ] && git cat-file -e "FETCH_HEAD:data/$week" 2>/dev/null; then
             git show "FETCH_HEAD:data/$week" > live/week.json
-            python3 scripts/build_consensus.py --warroom live/warroom.json --week live/week.json --out live/consensus.json ${{ github.event.inputs.preview == 'true' && '--preview' || '' }}
+            python3 scripts/build_consensus.py --warroom live/warroom.json --week live/week.json --out live/consensus.json --guard-data live --guard-report live/guard.json ${{ github.event.inputs.preview == 'true' && '--preview' || '' }}
           else
             python3 scripts/build_consensus.py --warroom live/warroom.json --out live/consensus.json ${{ github.event.inputs.preview == 'true' && '--preview' || '' }}
           fi
@@ -85,10 +90,11 @@ jobs:
           rm -rf ghp
           git worktree add ghp FETCH_HEAD
           cp live/consensus.json ghp/data/consensus.json
+          if [ -f live/guard.json ]; then cp live/guard.json ghp/data/guard.json; fi
           cd ghp
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/consensus.json
+          git add data/consensus.json data/guard.json
           if git diff --cached --quiet; then echo "consensus.json unchanged"; exit 0; fi
           git commit -m "War Room Consensus: weekly 5-leg prop parlay"
           for i in 1 2 3; do

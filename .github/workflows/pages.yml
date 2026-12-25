@@ -147,6 +147,9 @@ jobs:
         run: python scripts/ingest_note.py --from-github
       - name: Keep saved Notes
         run: python -c "from pathlib import Path; from hub.live_restore import carry_notes; print(carry_notes(Path('pwa/data')))"
+      - name: Sanity guard (injuries, cold form, small samples)
+        continue-on-error: true
+        run: python -m hub.pick_guard --data pwa/data
       - name: Scan the public folder
         run: python scripts/scan_public_pwa.py pwa
       - name: Deploy gh-pages

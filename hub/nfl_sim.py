@@ -663,8 +663,49 @@ def _blocked(conn, season: int, week: int) -> set[str]:
             "week": week,
         })
     blocked = availability_keys(rows)
+    # 12/25 guard: a current-week Out/Doubtful/inactive report beats an ESPN roster "active".
+    # ESPN "active" only clears it when that report is older than the ESPN update AND practice was full.
+    week_blocks: dict[str, dict] = {}
+    try:
+        for row in conn.execute(
+            """
+            SELECT player_name, game_status, practice, report_time, fetched_at, week
+              FROM injury_reports WHERE sport='nfl'
+            """
+        ):
+            status = (row["game_status"] or "").strip().lower()
+            if status not in {"out", "doubtful", "inactive", "injured reserve", "ir"}:
+                continue
+            if row["week"] is not None and int(row["week"]) != int(week):
+                continue
+            stamp = str(row["report_time"] or row["fetched_at"] or "")
+            for key in (name_key(row["player_name"]), snap_name_key(row["player_name"])):
+                prev = week_blocks.get(key)
+                if prev is None or stamp >= prev["stamp"]:
+                    week_blocks[key] = {"stamp": stamp, "practice": (row["practice"] or "").strip().lower()}
+    except Exception:
+        week_blocks = {}
+    try:
+        for row in conn.execute(
+            """
+            SELECT player_name, status, week, report_date, fetched_at
+              FROM nfl_availability
+             WHERE season=? AND week=?
+            """,
+            (season, week),
+        ):
+            status = (row["status"] or "").strip().lower()
+            if status not in {"out", "doubtful", "inactive", "ina", "ir", "injured reserve"}:
+                continue
+            stamp = str(row["report_date"] or row["fetched_at"] or "")
+            for key in (name_key(row["player_name"]), snap_name_key(row["player_name"])):
+                prev = week_blocks.get(key)
+                if prev is None or stamp >= prev["stamp"]:
+                    week_blocks[key] = {"stamp": stamp, "practice": (prev or {}).get("practice", "")}
+    except Exception:
+        pass
     if conn.execute("SELECT 1 FROM sqlite_master WHERE name='nfl_espn_roster'").fetchone():
-        for row in conn.execute("SELECT player_name, status FROM nfl_espn_roster"):
+        for row in conn.execute("SELECT player_name, status, fetched_at FROM nfl_espn_roster"):
             status = (row["status"] or "").lower()
             if status in {"injured reserve", "ir", "practice-squad", "practice squad", "suspended"}:
                 blocked.add(name_key(row["player_name"]))
@@ -672,8 +713,18 @@ def _blocked(conn, season: int, week: int) -> set[str]:
                 continue
             if status not in {"active", "day-to-day"}:
                 continue
-            blocked.discard(name_key(row["player_name"]))
-            blocked.discard(snap_name_key(row["player_name"]))
+            keys = (name_key(row["player_name"]), snap_name_key(row["player_name"]))
+            report = week_blocks.get(keys[0]) or week_blocks.get(keys[1])
+            if report is not None:
+                espn_stamp = str(row["fetched_at"] or "")
+                older = bool(report["stamp"]) and bool(espn_stamp) and report["stamp"] < espn_stamp
+                full = report["practice"].startswith("full")
+                if not (older and full):
+                    blocked.add(keys[0])
+                    blocked.add(keys[1])
+                    continue
+            blocked.discard(keys[0])
+            blocked.discard(keys[1])
     return blocked
 
 

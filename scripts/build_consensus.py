@@ -24,6 +24,7 @@ Never invents a number: every figure in the output comes from the input files.
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 import datetime as dt
 import json
 import sys
@@ -279,7 +280,7 @@ def score(it, shopped):
     return s, n, p, ev
 
 
-def build(wr, week, now, preview=False):
+def build(wr, week, now, preview=False, guard=None, guard_log=None):
     pool, games = collect(wr, now)
     started = {g for g, v in games.items() if v["kickoff"] and v["kickoff"] <= now}
     # games not in bot_parlays: use week file kickoffs
@@ -304,6 +305,22 @@ def build(wr, week, now, preview=False):
             continue
         if not it["backers"]:
             continue
+        if guard is not None:
+            price = None
+            if it["listed"]:
+                price = max(it["listed"], key=lambda x: dec(x[1]))[1]
+            res = guard.evaluate(player=it["player"], stat=it["stat"], side=it["side"], line=it["line"],
+                                 price=price, sim_mean=it.get("sim_mean"),
+                                 p=(sum(it["p"]) / len(it["p"])) if it["p"] else None,
+                                 ev=(sum(it["ev"]) / len(it["ev"])) if it["ev"] else None,
+                                 spot="consensus", featured=True)
+            if res["action"] == "pulled":
+                if guard_log is not None:
+                    guard_log.append({"where": "War Room Consensus candidate", "player": it["player"], "stat": it["stat"],
+                                      "side": it["side"], "line": it["line"], "action": "pulled",
+                                      "why": " | ".join(res["reasons"]), "game": it["game"],
+                                      "personas": sorted(it["backers"])})
+                continue
         sh = shop(week, it)
         s, n, p, ev = score(it, sh)
         cands.append({**it, "score": s, "n": n, "p_avg": p, "ev_avg": ev, "shop": sh})
@@ -449,11 +466,35 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--preview", action="store_true")
     ap.add_argument("--now", help="ISO time override for testing")
+    ap.add_argument("--guard-data", help="folder with the week file; enables the sanity guard")
+    ap.add_argument("--guard-report", help="guard.json to append consensus pulls to")
     a = ap.parse_args()
     wr = json.load(open(a.warroom))
     week = json.load(open(a.week)) if a.week else None
     now = parse_iso(a.now) if a.now else dt.datetime.now(dt.timezone.utc)
-    out = build(wr, week, now, a.preview)
+    guard = None
+    guard_log = []
+    if a.guard_data:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from hub.pick_guard import Form, Availability, Guard, espn_status
+        form = Form(wr.get("season") or 2026, wr.get("week") or 1, Path(a.guard_data))
+        guard = Guard(wr, week, form, Availability(week, wr, espn_status()), now)
+    out = build(wr, week, now, a.preview, guard, guard_log)
+    if guard is not None:
+        out["sanity"] = {"checked": True, "candidates_pulled": len(guard_log)}
+        if a.guard_report and Path(a.guard_report).exists():
+            rep = json.loads(Path(a.guard_report).read_text())
+            rep["picks"] = [r for r in rep.get("picks", []) if r.get("where") != "War Room Consensus candidate"]
+            seen = set()
+            for r in guard_log:
+                k = (r["player"], r["stat"], r["line"])
+                if k in seen:
+                    continue
+                seen.add(k)
+                rep["picks"].append(r)
+            rep["consensus_legs"] = [l["player"] for l in out["legs"]]
+            rep["pulled"] = sum(1 for r in rep["picks"] if r["action"] == "pulled")
+            Path(a.guard_report).write_text(json.dumps(rep, indent=1, ensure_ascii=False))
     json.dump(out, open(a.out, "w"), indent=1, ensure_ascii=False)
     print(json.dumps({"legs": [(l["player"], l["market"], l["book"], l["odds"], l["persona_count"]) for l in out["legs"]],
                       "combined": out["combined_odds_label"]}, ensure_ascii=False))

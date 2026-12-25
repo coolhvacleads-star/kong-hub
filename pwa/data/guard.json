@@ -1,0 +1,1085 @@
+{
+ "generated_at": "2026-12-25T15:44:38Z",
+ "checked_at_ct": "9:44 AM CT",
+ "season": 2026,
+ "week": 16,
+ "pulled": 41,
+ "adjusted": 8,
+ "flagged": 5,
+ "botn_before": "Malik Willis",
+ "botn_after": "Tee Higgins",
+ "botn_changed": true,
+ "form_source": "nflverse weekly stats",
+ "rules": [
+  "Out/Doubtful/IR/inactive on his team's out list: pulled. If ESPN still says Active, unverified and kept out of Bet of the Night and consensus.",
+  "Cold (L3/season < 0.75): projection = lower of 0.6*L3 + 0.4*season and sim mean x ratio; p and EV recomputed; dropped if EV <= 0.",
+  "Sim mean > 1.5x L3: flagged for review; out of Bet of the Night and consensus unless the blend clears the line at 55%.",
+  "Fewer than 4 games: no Bet of the Night, no consensus.",
+  "Sim availability: a current-week Out/Doubtful/inactive report beats an ESPN roster 'active' unless that report is older than the ESPN update and practice is full."
+ ],
+ "picks": [
+  {
+   "where": "Bet of the Night",
+   "player": "Malik Willis",
+   "stat": "pass_td",
+   "side": "over",
+   "line": 1.5,
+   "action": "pulled",
+   "why": "sim mean 1.71 is over 1.5x L3 1.0 | review: blended projection 0.9, p 25% does not clear the line at 55%",
+   "form": {
+    "l3": 1.0,
+    "season": 0.8,
+    "ratio": 1.29,
+    "games": 9
+   },
+   "blend": 0.9,
+   "p_before": 0.3911,
+   "p_after": 0.2475,
+   "ev_after": -0.2624,
+   "games": 9
+  },
+  {
+   "where": "War Room prop card",
+   "player": "Matthew Stafford",
+   "stat": "pass_td",
+   "side": "over",
+   "line": 1.5,
+   "action": "adjusted",
+   "why": "cold: L3 1.0 vs season 1.6 (0.64); sim mean 1.71 is over 1.5x L3 1.0; projection blended to 1.1, p 34%",
+   "form": {
+    "l3": 1.0,
+    "season": 1.6,
+    "ratio": 0.64,
+    "games": 14
+   },
+   "blend": 1.1,
+   "p_before": 0.391,
+   "p_after": 0.3366,
+   "ev_after": 0.0032,
+   "games": 14,
+   "game": "LAR@SEA"
+  },
+  {
+   "where": "War Room prop card",
+   "player": "Malik Willis",
+   "stat": "pass_td",
+   "side": "over",
+   "line": 1.5,
+   "action": "adjusted",
+   "why": "sim mean 1.71 is over 1.5x L3 1.0",
+   "form": {
+    "l3": 1.0,
+    "season": 0.8,
+    "ratio": 1.29,
+    "games": 9
+   },
+   "blend": 0.9,
+   "p_before": 0.3911,
+   "p_after": 0.2475,
+   "ev_after": -0.2624,
+   "games": 9,
+   "game": "LAC@MIA"
+  },
+  {
+   "where": "War Room prop card",
+   "player": "Jared Goff",
+   "stat": "pass_td",
+   "side": "over",
+   "line": 2.5,
+   "action": "pulled",
+   "why": "cold: L3 1.0 vs season 1.7 (0.58); sim mean 2.71 is over 1.5x L3 1.0; blended projection 1.3 vs line 2.5, EV -42.5%: edge gone",
+   "form": {
+    "l3": 1.0,
+    "season": 1.7,
+    "ratio": 0.58,
+    "games": 14
+   },
+   "blend": 1.3,
+   "p_before": 0.4084,
+   "p_after": 0.2178,
+   "ev_after": -0.425,
+   "games": 14,
+   "game": "NYG@DET"
+  },
+  {
+   "where": "War Room prop card",
+   "player": "George Pickens",
+   "stat": "anytime_td",
+   "side": "yes",
+   "line": 0.5,
+   "action": "pulled",
+   "why": "cold: L3 0.0 vs season 0.5 (0.00); blended projection 0.0 vs line 0.5, EV -100.0%: edge gone",
+   "form": {
+    "l3": 0.0,
+    "season": 0.5,
+    "ratio": 0.0,
+    "games": 13
+   },
+   "blend": 0.0,
+   "p_before": 0.4348,
+   "p_after": 0.0,
+   "ev_after": -1.0,
+   "games": 13,
+   "game": "JAX@DAL"
+  },
+  {
+   "where": "Pick of the Week (The Actuary)",
+   "player": "Matthew Stafford",
+   "stat": "pass_td",
+   "side": "over",
+   "line": 1.5,
+   "action": "adjusted",
+   "why": "cold: L3 1.0 vs season 1.6 (0.64); sim mean 1.71 is over 1.5x L3 1.0; projection blended to 1.1, p 34%",
+   "form": {
+    "l3": 1.0,
+    "season": 1.6,
+    "ratio": 0.64,
+    "games": 14
+   },
+   "blend": 1.1,
+   "p_before": 0.3631,
+   "p_after": 0.3366,
+   "ev_after": 0.0032,
+   "games": 14,
+   "game": "LAR@SEA"
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Keon Coleman",
+   "stat": "receptions",
+   "side": "over",
+   "line": 1.5,
+   "action": "pulled",
+   "why": "cold: L3 1.3 vs season 2.3 (0.57); sim mean 2.1 is over 1.5x L3 1.3; blended projection 1.2 vs line 1.5, EV -46.7%: edge gone",
+   "form": {
+    "l3": 1.3,
+    "season": 2.3,
+    "ratio": 0.57,
+    "games": 13
+   },
+   "blend": 1.2,
+   "p_before": 0.572,
+   "p_after": 0.3069,
+   "ev_after": -0.4674,
+   "games": 13,
+   "game": "BUF@DEN",
+   "personas": [
+    "actuary",
+    "professor"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Jonah Coleman",
+   "stat": "receptions",
+   "side": "over",
+   "line": 1.5,
+   "action": "pulled",
+   "why": "cold: L3 2.0 vs season 3.1 (0.65); blended projection 1.2 vs line 1.5, EV -56.2%: edge gone",
+   "form": {
+    "l3": 2.0,
+    "season": 3.1,
+    "ratio": 0.65,
+    "games": 10
+   },
+   "blend": 1.2,
+   "p_before": 0.532,
+   "p_after": 0.2475,
+   "ev_after": -0.5621,
+   "games": 10,
+   "game": "BUF@DEN",
+   "personas": [
+    "nick_notes",
+    "professor"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Courtland Sutton",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 19.5,
+   "action": "pulled",
+   "why": "cold: L3 13.7 vs season 22.2 (0.62); sim mean 26.6 is over 1.5x L3 13.7; blended projection 16.4 vs line 19.5, EV -36.5%: edge gone",
+   "form": {
+    "l3": 13.7,
+    "season": 22.2,
+    "ratio": 0.62,
+    "games": 14
+   },
+   "blend": 16.4,
+   "p_before": 0.526,
+   "p_after": 0.3366,
+   "ev_after": -0.3655,
+   "games": 14,
+   "game": "BUF@DEN",
+   "personas": [
+    "actuary",
+    "coordinator"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Ty Johnson",
+   "stat": "receptions",
+   "side": "over",
+   "line": 1.5,
+   "action": "pulled",
+   "why": "cold: L3 1.3 vs season 2.6 (0.50); blended projection 0.8 vs line 1.5, EV -75.4%: edge gone",
+   "form": {
+    "l3": 1.3,
+    "season": 2.6,
+    "ratio": 0.5,
+    "games": 12
+   },
+   "blend": 0.8,
+   "p_before": 0.477,
+   "p_after": 0.1584,
+   "ev_after": -0.7536,
+   "games": 12,
+   "game": "BUF@DEN",
+   "personas": [
+    "nick_notes"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Keon Coleman",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 18.5,
+   "action": "pulled",
+   "why": "cold: L3 12.7 vs season 28.5 (0.45); sim mean 26.9 is over 1.5x L3 12.7; blended projection 12.0 vs line 18.5, EV -45.9%: edge gone",
+   "form": {
+    "l3": 12.7,
+    "season": 28.5,
+    "ratio": 0.45,
+    "games": 13
+   },
+   "blend": 12.0,
+   "p_before": 0.539,
+   "p_after": 0.2871,
+   "ev_after": -0.4588,
+   "games": 13,
+   "game": "BUF@DEN",
+   "personas": [
+    "kong"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Cooper Kupp",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 19.5,
+   "action": "adjusted",
+   "why": "sim mean 34.8 is over 1.5x L3 20.0",
+   "form": {
+    "l3": 20.0,
+    "season": 26.4,
+    "ratio": 0.76,
+    "games": 14
+   },
+   "blend": 22.6,
+   "p_before": 0.613,
+   "p_after": 0.4257,
+   "ev_after": -0.204,
+   "games": 14,
+   "game": "LAR@SEA",
+   "personas": [
+    "actuary",
+    "coordinator",
+    "nick_notes",
+    "professor"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Ashton Dulin",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 15.5,
+   "action": "pulled",
+   "why": "unverified: on his team's out list, but ESPN says Active (sources conflict) | cold: L3 5.3 vs season 16.0 (0.33); sim mean 24.4 is over 1.5x L3 5.3; blended projection 8.1 vs line 15.5, EV -48.0%: edge gone",
+   "form": {
+    "l3": 5.3,
+    "season": 16.0,
+    "ratio": 0.33,
+    "games": 10
+   },
+   "blend": 8.1,
+   "p_before": 0.558,
+   "p_after": 0.2772,
+   "ev_after": -0.4796,
+   "games": 10,
+   "game": "CIN@IND",
+   "personas": [
+    "actuary",
+    "professor"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Tyler Warren",
+   "stat": "receptions",
+   "side": "over",
+   "line": 4.5,
+   "action": "kept",
+   "why": "unverified: on his team's out list, but ESPN says Active (sources conflict)",
+   "form": {
+    "l3": 5.7,
+    "season": 4.8,
+    "ratio": 1.19,
+    "games": 12
+   },
+   "games": 12,
+   "game": "CIN@IND",
+   "personas": [
+    "actuary",
+    "coordinator"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Laquon Treadwell",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 31.5,
+   "action": "adjusted",
+   "why": "sim mean 42.0 is over 1.5x L3 26.7",
+   "form": {
+    "l3": 26.7,
+    "season": 22.8,
+    "ratio": 1.17,
+    "games": 14
+   },
+   "blend": 25.1,
+   "p_before": 0.532,
+   "p_after": 0.3267,
+   "ev_after": -0.3867,
+   "games": 14,
+   "game": "CIN@IND",
+   "personas": [
+    "coordinator"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Jayden Daniels",
+   "stat": "rush_yds",
+   "side": "over",
+   "line": 27.5,
+   "action": "kept",
+   "why": "unverified: on his team's out list, no ESPN status to confirm he plays",
+   "form": {
+    "l3": 33.3,
+    "season": 38.5,
+    "ratio": 0.86,
+    "games": 12
+   },
+   "games": 12,
+   "game": "WSH@MIN",
+   "personas": [
+    "actuary",
+    "coordinator",
+    "nick_notes",
+    "professor"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Jayden Daniels",
+   "stat": "pass_yds",
+   "side": "over",
+   "line": 186.5,
+   "action": "pulled",
+   "why": "unverified: on his team's out list, no ESPN status to confirm he plays | cold: L3 143.7 vs season 201.7 (0.71); blended projection 138.4 vs line 186.5, EV -55.0%: edge gone",
+   "form": {
+    "l3": 143.7,
+    "season": 201.7,
+    "ratio": 0.71,
+    "games": 11
+   },
+   "blend": 138.4,
+   "p_before": 0.5,
+   "p_after": 0.2376,
+   "ev_after": -0.5502,
+   "games": 11,
+   "game": "WSH@MIN",
+   "personas": [
+    "kong"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Devaughn Vele",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 25.5,
+   "action": "pulled",
+   "why": "cold: L3 20.3 vs season 38.8 (0.52); sim mean 37.2 is over 1.5x L3 20.3; blended projection 19.5 vs line 25.5, EV -40.3%: edge gone",
+   "form": {
+    "l3": 20.3,
+    "season": 38.8,
+    "ratio": 0.52,
+    "games": 14
+   },
+   "blend": 19.5,
+   "p_before": 0.56,
+   "p_after": 0.3168,
+   "ev_after": -0.4028,
+   "games": 14,
+   "game": "ARI@NO",
+   "personas": [
+    "actuary",
+    "coordinator",
+    "nick_notes",
+    "professor"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Carson Beck",
+   "stat": "pass_yds",
+   "side": "over",
+   "line": 211.5,
+   "action": "adjusted",
+   "why": "sim mean 227.6 is over 1.5x L3 129.5",
+   "form": {
+    "l3": 129.5,
+    "season": 129.5,
+    "ratio": 1.0,
+    "games": 2
+   },
+   "blend": 129.5,
+   "p_before": 0.526,
+   "p_after": 0.1683,
+   "ev_after": -0.6814,
+   "games": 2,
+   "game": "ARI@NO",
+   "personas": [
+    "actuary",
+    "coordinator",
+    "professor"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Audric Estime",
+   "stat": "rush_yds",
+   "side": "over",
+   "line": 30.5,
+   "action": "kept",
+   "why": "unverified: on his team's out list, but ESPN says Active (sources conflict)",
+   "form": {
+    "l3": 57.0,
+    "season": 41.3,
+    "ratio": 1.38,
+    "games": 7
+   },
+   "games": 7,
+   "game": "ARI@NO",
+   "personas": [
+    "alpha",
+    "coordinator"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Devaughn Vele",
+   "stat": "receptions",
+   "side": "over",
+   "line": 2.5,
+   "action": "pulled",
+   "why": "cold: L3 2.0 vs season 3.8 (0.53); sim mean 3.1 is over 1.5x L3 2.0; blended projection 1.6 vs line 2.5, EV -37.3%: edge gone",
+   "form": {
+    "l3": 2.0,
+    "season": 3.8,
+    "ratio": 0.53,
+    "games": 14
+   },
+   "blend": 1.6,
+   "p_before": 0.503,
+   "p_after": 0.3168,
+   "ev_after": -0.3725,
+   "games": 14,
+   "game": "ARI@NO",
+   "personas": [
+    "kong"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Derrick Henry",
+   "stat": "receptions",
+   "side": "over",
+   "line": 1.5,
+   "action": "pulled",
+   "why": "cold: L3 1.3 vs season 1.8 (0.72); blended projection 1.2 vs line 1.5, EV -16.4%: edge gone",
+   "form": {
+    "l3": 1.3,
+    "season": 1.8,
+    "ratio": 0.72,
+    "games": 14
+   },
+   "blend": 1.2,
+   "p_before": 0.467,
+   "p_after": 0.4455,
+   "ev_after": -0.1636,
+   "games": 14,
+   "game": "CLE@BAL",
+   "personas": [
+    "nick_notes"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Ryan Flournoy",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 28.5,
+   "action": "pulled",
+   "why": "cold: L3 21.7 vs season 38.7 (0.56); sim mean 49.5 is over 1.5x L3 21.7; blended projection 27.8 vs line 28.5, EV -28.2%: edge gone",
+   "form": {
+    "l3": 21.7,
+    "season": 38.7,
+    "ratio": 0.56,
+    "games": 14
+   },
+   "blend": 27.8,
+   "p_before": 0.609,
+   "p_after": 0.3762,
+   "ev_after": -0.2817,
+   "games": 14,
+   "game": "JAX@DAL",
+   "personas": [
+    "actuary",
+    "nick_notes"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "George Pickens",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 72.5,
+   "action": "adjusted",
+   "why": "sim mean 90.6 is over 1.5x L3 60.0",
+   "form": {
+    "l3": 60.0,
+    "season": 73.8,
+    "ratio": 0.81,
+    "games": 13
+   },
+   "blend": 65.5,
+   "p_before": 0.532,
+   "p_after": 0.3663,
+   "ev_after": -0.3066,
+   "games": 13,
+   "game": "JAX@DAL",
+   "personas": [
+    "coordinator",
+    "kong"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Chris Bell",
+   "stat": "receptions",
+   "side": "over",
+   "line": 2.5,
+   "action": "kept",
+   "why": "unverified: on his team's out list, but ESPN says Active (sources conflict)",
+   "form": {
+    "l3": 2.3,
+    "season": 1.8,
+    "ratio": 1.28,
+    "games": 13
+   },
+   "games": 13,
+   "game": "LAC@MIA",
+   "personas": [
+    "coordinator",
+    "professor"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Chris Bell",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 30.5,
+   "action": "kept",
+   "why": "unverified: on his team's out list, but ESPN says Active (sources conflict)",
+   "form": {
+    "l3": 29.3,
+    "season": 20.6,
+    "ratio": 1.42,
+    "games": 13
+   },
+   "games": 13,
+   "game": "LAC@MIA",
+   "personas": [
+    "alpha",
+    "kong"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Omar Cooper Jr.",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 25.5,
+   "action": "pulled",
+   "why": "unverified: on his team's out list, but ESPN says Active (sources conflict) | cold: L3 30.3 vs season 56.5 (0.54); blended projection 24.3 vs line 25.5, EV -24.1%: edge gone",
+   "form": {
+    "l3": 30.3,
+    "season": 56.5,
+    "ratio": 0.54,
+    "games": 6
+   },
+   "blend": 24.3,
+   "p_before": 0.621,
+   "p_after": 0.396,
+   "ev_after": -0.2406,
+   "games": 6,
+   "game": "NE@NYJ",
+   "personas": [
+    "actuary",
+    "coordinator",
+    "kong",
+    "nick_notes",
+    "professor"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Mack Hollins",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 33.5,
+   "action": "pulled",
+   "why": "cold: L3 29.7 vs season 41.4 (0.72); blended projection 26.3 vs line 33.5, EV -41.9%: edge gone",
+   "form": {
+    "l3": 29.7,
+    "season": 41.4,
+    "ratio": 0.72,
+    "games": 10
+   },
+   "blend": 26.3,
+   "p_before": 0.467,
+   "p_after": 0.3069,
+   "ev_after": -0.419,
+   "games": 10,
+   "game": "NE@NYJ",
+   "personas": [
+    "coordinator"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Rashee Rice",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 36.5,
+   "action": "pulled",
+   "why": "unverified: on his team's out list, but ESPN says Active (sources conflict) | cold: L3 28.0 vs season 44.2 (0.63); sim mean 43.3 is over 1.5x L3 28.0; blended projection 27.4 vs line 36.5, EV -44.0%: edge gone",
+   "form": {
+    "l3": 28.0,
+    "season": 44.2,
+    "ratio": 0.63,
+    "games": 12
+   },
+   "blend": 27.4,
+   "p_before": 0.488,
+   "p_after": 0.297,
+   "ev_after": -0.4401,
+   "games": 12,
+   "game": "SF@KC",
+   "personas": [
+    "nick_notes"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Xavier Worthy",
+   "stat": "receptions",
+   "side": "over",
+   "line": 1.5,
+   "action": "pulled",
+   "why": "cold: L3 1.3 vs season 2.8 (0.46); blended projection 0.8 vs line 1.5, EV -45.3%: edge gone",
+   "form": {
+    "l3": 1.3,
+    "season": 2.8,
+    "ratio": 0.46,
+    "games": 14
+   },
+   "blend": 0.8,
+   "p_before": 0.455,
+   "p_after": 0.2277,
+   "ev_after": -0.4535,
+   "games": 14,
+   "game": "SF@KC",
+   "personas": [
+    "kong"
+   ]
+  },
+  {
+   "where": "Bot Parlay legs",
+   "player": "Sean Tucker",
+   "stat": "rush_yds",
+   "side": "over",
+   "line": 75.5,
+   "action": "adjusted",
+   "why": "sim mean 87.2 is over 1.5x L3 39.0",
+   "form": {
+    "l3": 39.0,
+    "season": 16.4,
+    "ratio": 2.38,
+    "games": 12
+   },
+   "blend": 30.0,
+   "p_before": 0.488,
+   "p_after": 0.2178,
+   "ev_after": -0.5894,
+   "games": 12,
+   "game": "TB@ATL",
+   "personas": [
+    "alpha",
+    "professor"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Keon Coleman",
+   "stat": "receptions",
+   "side": "over",
+   "line": 1.5,
+   "action": "pulled",
+   "why": "cold: L3 1.3 vs season 2.3 (0.58); sim mean 2.1 is over 1.5x L3 1.3; blended projection 1.2 vs line 1.5, EV -46.7%: edge gone",
+   "game": "BUF@DEN",
+   "personas": [
+    "actuary",
+    "professor"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Jonah Coleman",
+   "stat": "receptions",
+   "side": "over",
+   "line": 1.5,
+   "action": "pulled",
+   "why": "cold: L3 2.0 vs season 3.1 (0.65); blended projection 1.2 vs line 1.5, EV -56.2%: edge gone",
+   "game": "BUF@DEN",
+   "personas": [
+    "nick_notes",
+    "professor"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Courtland Sutton",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 19.5,
+   "action": "pulled",
+   "why": "cold: L3 15.0 vs season 23.9 (0.63); sim mean 26.6 is over 1.5x L3 15.0; blended projection 16.8 vs line 19.5, EV -36.5%: edge gone",
+   "game": "BUF@DEN",
+   "personas": [
+    "actuary",
+    "coordinator"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Ty Johnson",
+   "stat": "receptions",
+   "side": "over",
+   "line": 1.5,
+   "action": "pulled",
+   "why": "cold: L3 1.3 vs season 2.6 (0.52); blended projection 0.8 vs line 1.5, EV -75.4%: edge gone",
+   "game": "BUF@DEN",
+   "personas": [
+    "nick_notes"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Cooper Kupp",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 19.5,
+   "action": "pulled",
+   "why": "sim mean 34.8 is over 1.5x L3 20.0 | review: blended projection 22.6, p 43% does not clear the line at 55%",
+   "game": "LAR@SEA",
+   "personas": [
+    "actuary",
+    "coordinator",
+    "nick_notes",
+    "professor"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Ashton Dulin",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 15.5,
+   "action": "pulled",
+   "why": "unverified: on his team's out list, but ESPN says Active (sources conflict)",
+   "game": "CIN@IND",
+   "personas": [
+    "actuary",
+    "professor"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Tyler Warren",
+   "stat": "receptions",
+   "side": "over",
+   "line": 4.5,
+   "action": "pulled",
+   "why": "unverified: on his team's out list, but ESPN says Active (sources conflict)",
+   "game": "CIN@IND",
+   "personas": [
+    "actuary",
+    "coordinator"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Laquon Treadwell",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 31.5,
+   "action": "pulled",
+   "why": "sim mean 42.0 is over 1.5x L3 26.7 | review: blended projection 25.1, p 33% does not clear the line at 55%",
+   "game": "CIN@IND",
+   "personas": [
+    "coordinator"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Jayden Daniels",
+   "stat": "rush_yds",
+   "side": "over",
+   "line": 27.5,
+   "action": "pulled",
+   "why": "unverified: on his team's out list, no ESPN status to confirm he plays",
+   "game": "WSH@MIN",
+   "personas": [
+    "actuary",
+    "coordinator",
+    "nick_notes",
+    "professor"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Devaughn Vele",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 25.5,
+   "action": "pulled",
+   "why": "cold: L3 20.3 vs season 38.8 (0.52); sim mean 37.2 is over 1.5x L3 20.3; blended projection 19.3 vs line 25.5, EV -40.3%: edge gone",
+   "game": "ARI@NO",
+   "personas": [
+    "actuary",
+    "coordinator",
+    "nick_notes",
+    "professor"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Carson Beck",
+   "stat": "pass_yds",
+   "side": "over",
+   "line": 211.5,
+   "action": "pulled",
+   "why": "small sample: 2 games on file",
+   "game": "ARI@NO",
+   "personas": [
+    "actuary",
+    "coordinator",
+    "professor"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Audric Estime",
+   "stat": "rush_yds",
+   "side": "over",
+   "line": 30.5,
+   "action": "pulled",
+   "why": "unverified: on his team's out list, but ESPN says Active (sources conflict)",
+   "game": "ARI@NO",
+   "personas": [
+    "alpha",
+    "coordinator"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Ryan Flournoy",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 28.5,
+   "action": "pulled",
+   "why": "cold: L3 25.3 vs season 41.7 (0.61); sim mean 49.5 is over 1.5x L3 25.3; blended projection 30.2 vs line 28.5, EV -22.5%: edge gone",
+   "game": "JAX@DAL",
+   "personas": [
+    "actuary",
+    "nick_notes"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "George Pickens",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 72.5,
+   "action": "pulled",
+   "why": "sim mean 90.6 is over 1.5x L3 60.0 | review: blended projection 65.5, p 37% does not clear the line at 55%",
+   "game": "JAX@DAL",
+   "personas": [
+    "coordinator"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Chris Bell",
+   "stat": "receptions",
+   "side": "over",
+   "line": 2.5,
+   "action": "pulled",
+   "why": "unverified: on his team's out list, but ESPN says Active (sources conflict)",
+   "game": "LAC@MIA",
+   "personas": [
+    "coordinator",
+    "professor"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Chris Bell",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 30.5,
+   "action": "pulled",
+   "why": "unverified: on his team's out list, but ESPN says Active (sources conflict)",
+   "game": "LAC@MIA",
+   "personas": [
+    "alpha"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Omar Cooper Jr.",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 25.5,
+   "action": "pulled",
+   "why": "unverified: on his team's out list, but ESPN says Active (sources conflict)",
+   "game": "NE@NYJ",
+   "personas": [
+    "actuary",
+    "coordinator",
+    "nick_notes",
+    "professor"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Mack Hollins",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 33.5,
+   "action": "pulled",
+   "why": "cold: L3 29.7 vs season 41.4 (0.72); blended projection 26.4 vs line 33.5, EV -41.9%: edge gone",
+   "game": "NE@NYJ",
+   "personas": [
+    "coordinator"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Rashee Rice",
+   "stat": "rec_yds",
+   "side": "over",
+   "line": 36.5,
+   "action": "pulled",
+   "why": "unverified: on his team's out list, but ESPN says Active (sources conflict)",
+   "game": "SF@KC",
+   "personas": [
+    "nick_notes"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Sean Tucker",
+   "stat": "rush_yds",
+   "side": "over",
+   "line": 75.5,
+   "action": "pulled",
+   "why": "sim mean 87.2 is over 1.5x L3 39.0 | review: blended projection 32.2, p 23% does not clear the line at 55%",
+   "game": "TB@ATL",
+   "personas": [
+    "alpha",
+    "professor"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Matthew Stafford",
+   "stat": "pass_td",
+   "side": "over",
+   "line": 1.5,
+   "action": "pulled",
+   "why": "cold: L3 1.0 vs season 1.6 (0.64); sim mean 1.71 is over 1.5x L3 1.0; projection blended to 1.1, p 34% | review: blended projection 1.1, p 34% does not clear the line at 55%",
+   "game": "LAR@SEA",
+   "personas": [
+    "actuary"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Jared Goff",
+   "stat": "pass_td",
+   "side": "over",
+   "line": 2.5,
+   "action": "pulled",
+   "why": "cold: L3 1.0 vs season 1.7 (0.58); sim mean 2.71 is over 1.5x L3 1.0; blended projection 1.3 vs line 2.5, EV -42.5%: edge gone",
+   "game": "NYG@DET",
+   "personas": [
+    "nick_notes"
+   ]
+  },
+  {
+   "where": "War Room Consensus candidate",
+   "player": "Carson Beck",
+   "stat": "pass_td",
+   "side": "under",
+   "line": 1.5,
+   "action": "pulled",
+   "why": "small sample: 2 games on file",
+   "game": "ARI@NO",
+   "personas": [
+    "actuary",
+    "alpha",
+    "coordinator",
+    "professor"
+   ]
+  }
+ ],
+ "consensus_legs": [
+  "Tee Higgins",
+  "Emanuel Wilson",
+  "Jameson Williams",
+  "Cam Ward",
+  "Ted Hurst III"
+ ]
+}

@@ -97,6 +97,9 @@ jobs:
           if git cat-file -e HEAD:data/slip_reviews.json 2>/dev/null; then mkdir -p pwa/data && git show HEAD:data/slip_reviews.json > pwa/data/slip_reviews.json; fi
       - name: Review, settle, refit weights, re-decide picks
         run: python scripts/pages_job.py postfinal
+      - name: Sanity guard (injuries, cold form, small samples)
+        continue-on-error: true
+        run: python -m hub.pick_guard --data pwa/data
       - name: Scan the public folder
         run: python scripts/scan_public_pwa.py pwa
       - name: Deploy gh-pages

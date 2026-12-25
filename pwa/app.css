@@ -2782,3 +2782,16 @@ html { scroll-padding-bottom: 0; }
 .lm-dnp td:first-child { white-space: normal; }
 .lm-dnp td:nth-child(2) { font-weight: 800; color: #BAE6FD; }
 .lm-dnp td:nth-child(3) { white-space: normal; }
+
+/* ==== Sanity check line (Nick, 12/25) ==== */
+.kg { margin: 0 0 10px; }
+.kg-toggle { width: 100%; text-align: left; border: 1px solid rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.12); color: #d1fae5; font-weight: 800; font-size: 14px; border-radius: 12px; padding: 10px 12px; min-height: 44px; cursor: pointer; }
+.kg-list { margin-top: 6px; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); }
+.kg-row { margin: 5px 0; font-size: 12.5px; color: #e2e8f0; line-height: 1.35; }
+.kg-row b { font-size: 11px; letter-spacing: 0.06em; padding: 1px 5px; border-radius: 5px; margin-right: 4px; }
+.kg-pulled b { background: #F43F5E; color: #fff; }
+.kg-adjusted b { background: #F59E0B; color: #111; }
+.kg-kept b { background: #64748b; color: #fff; }
+.kg-botn { margin: 4px 0 8px; font-weight: 800; color: #FBBF24; font-size: 13px; }
+.kg-muted { color: var(--muted); font-size: 12px; margin: 4px 0; }
+.leg.kg-leg-pulled { opacity: 0.6; text-decoration: line-through; }

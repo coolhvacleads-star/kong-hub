@@ -2795,3 +2795,24 @@ html { scroll-padding-bottom: 0; }
 .kg-botn { margin: 4px 0 8px; font-weight: 800; color: #FBBF24; font-size: 13px; }
 .kg-muted { color: var(--muted); font-size: 12px; margin: 4px 0; }
 .leg.kg-leg-pulled { opacity: 0.6; text-decoration: line-through; }
+
+/* Pocket Clock (Nick, 12/25) */
+.pc-badge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; min-height: 44px; margin-top: 8px; padding: 8px 10px; border-radius: 12px; border: 1px solid rgba(251,191,36,0.55); background: rgba(251,191,36,0.10); color: #FDE68A; font-weight: 800; font-size: 14px; cursor: pointer; text-align: left; }
+.pc-badge-title { margin-right: 2px; }
+.pc-chip { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.pc-danger { background: rgba(239,68,68,0.20); color: #FCA5A5; border: 1px solid rgba(239,68,68,0.55); }
+.pc-green { background: rgba(34,197,94,0.18); color: #86EFAC; border: 1px solid rgba(34,197,94,0.55); }
+.pc-neutral { background: rgba(234,179,8,0.16); color: #FDE047; border: 1px solid rgba(234,179,8,0.5); }
+.pc-nodata { background: rgba(148,163,184,0.16); color: #CBD5E1; border: 1px solid rgba(148,163,184,0.5); }
+.pc-card.pc-danger { border-left-color: #EF4444; }
+.pc-card.pc-green { border-left-color: #22C55E; }
+.pc-card.pc-neutral { border-left-color: #EAB308; }
+.pc-card.pc-nodata { border-left-color: #94A3B8; }
+.pc-verdict { display: inline-block; padding: 5px 10px; border-radius: 10px; font-weight: 900; font-size: 15px; margin: 0 0 8px; }
+.pc-warn { margin: 6px 0; color: #FDBA74; font-size: 13px; font-weight: 700; }
+.pc-note { margin: 4px 0; color: #E2E8F0; font-size: 13px; }
+.pc-parts { margin: 6px 0; color: #CBD5E1; font-size: 13px; }
+.pc-formula { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(7,11,20,0.45); }
+.pc-formula summary { cursor: pointer; font-weight: 800; color: #FDE68A; min-height: 32px; }
+.pc-formula p { margin: 6px 0; font-size: 13px; color: #E2E8F0; }
+.pc .lm-card { margin-top: 12px; }

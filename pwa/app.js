@@ -3187,6 +3187,7 @@ function render() {
   if (state.tab === "match" && state.matchPane === "script") document.getElementById("title").textContent = "Game Script";
   if (state.tab === "match" && state.matchPane === "stats") document.getElementById("title").textContent = "Team & Player Stats";
   if (state.tab === "match" && state.matchPane === "last") document.getElementById("title").textContent = "Last Meeting";
+  if (state.tab === "match" && state.matchPane === "pocket") document.getElementById("title").textContent = "Pocket Clock";
   document.querySelectorAll("nav button").forEach(btn => btn.classList.toggle("on", btn.dataset.tab === navTab));
   const app = document.getElementById("app");
   app.innerHTML = "";
@@ -3655,6 +3656,8 @@ function renderGames(app) {
     lmBtn.textContent = "📅 Last Meeting";
     lmBtn.onclick = (event) => { event.stopPropagation(); openMatch(game.id); state.matchPane = "last"; render(); window.scrollTo(0, 0); };
     body.append(when, pills, go, lmBtn);
+    const pcB = pcBadge(game);
+    if (pcB) body.append(pcB);
     const bp = gameParlays(game.id);
     if (bp) body.append(bp);
     const kn = keyNumbersEl(game, false);
@@ -4141,7 +4144,7 @@ function openLine(open) {
 function matchPaneBar(game) {
   const bar = document.createElement("div");
   bar.className = "match-panes";
-  [["sim", "Sim"], ["script", "Game Script"], ["stats", "Team & Player Stats"], ["coaches", "Coaches"], ["last", "Last Meeting"]].forEach(([id, label]) => {
+  [["sim", "Sim"], ["script", "Game Script"], ["stats", "Team & Player Stats"], ["coaches", "Coaches"], ["last", "Last Meeting"], ["pocket", "⏱ Pocket Clock"]].forEach(([id, label]) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "pane-tab" + (state.matchPane === id ? " on" : "");
@@ -4374,6 +4377,10 @@ function renderMatch(app) {
   }
   if (state.matchPane === "last") {
     renderLastMeeting(app, game);
+    return;
+  }
+  if (state.matchPane === "pocket") {
+    renderPocketClock(app, game);
     return;
   }
   const head = document.createElement("article");
@@ -9501,4 +9508,113 @@ function kgBadge(leg) {
   if (leg.guard.unverified) return " \u26a0\ufe0f UNVERIFIED";
   if (a === "adjusted") return " \u26a0\ufe0f form-adjusted";
   return "";
+}
+
+// ==== Pocket Clock: starting QB time to throw vs opposing defense pressure (Nick, 12/25). data/pocketclock.json. Info only, not in the sim. ====
+function khEnsurePocketClock() {
+  if (state.pocketClock || state.pocketClockLoading) return;
+  state.pocketClockLoading = true;
+  const done = () => { state.pocketClockLoading = false; if (state.tab === "games" || (state.tab === "match" && state.matchPane === "pocket")) render(); };
+  fetch("data/pocketclock.json", { cache: "no-store" }).then(res => res.ok ? res.json() : null).then(data => {
+    state.pocketClock = data || { games: {}, missing: true };
+    done();
+  }).catch(() => { state.pocketClock = { games: {}, missing: true }; done(); });
+}
+
+function pcGame(game) {
+  const d = state.pocketClock;
+  if (!d || !d.games) return null;
+  if (d.games[game.id]) return d.games[game.id];
+  const pair = [game.away, game.home].sort().join("|");
+  return Object.values(d.games).find(g => [g.away, g.home].sort().join("|") === pair) || null;
+}
+
+function pcPct(v) { return v == null ? "—" : (Math.round(v * 1000) / 10).toFixed(1) + "%"; }
+function pcSec(v) { return v == null ? "—" : Number(v).toFixed(2) + "s"; }
+function pcNum(v) { return v == null ? "—" : String(Math.round(v * 10) / 10); }
+function pcCls(label) { return label === "DANGER" ? "pc-danger" : label === "GREEN" ? "pc-green" : label === "NO DATA" ? "pc-nodata" : "pc-neutral"; }
+function pcIcon(label) { return label === "DANGER" ? "🔴" : label === "GREEN" ? "🟢" : label === "NO DATA" ? "⚪" : "🟡"; }
+
+function pcBadge(game) {
+  khEnsurePocketClock();
+  const g = pcGame(game);
+  if (!g) return null;
+  const btn = lmEl("button", "pc-badge");
+  btn.type = "button";
+  btn.append(lmEl("span", "pc-badge-title", "⏱ Pocket Clock"));
+  g.sides.forEach(s => {
+    const chip = lmEl("span", "pc-chip " + pcCls(s.label), pcIcon(s.label) + " " + s.qb.name.split(" ").filter(w => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(w)).slice(-1)[0] + " " + s.label + (s.score == null ? "" : " " + (s.score > 0 ? "+" : "") + s.score));
+    btn.append(chip);
+  });
+  btn.onclick = (event) => { event.stopPropagation(); openMatch(game.id); state.matchPane = "pocket"; render(); window.scrollTo(0, 0); };
+  return btn;
+}
+
+function pcSide(s, d) {
+  const card = lmEl("article", "lm-card pc-card " + pcCls(s.label));
+  const h = lmEl("h3", "", s.offense + " QB " + s.qb.name + " vs " + s.defense + " defense");
+  card.append(h);
+  const verdict = lmEl("div", "pc-verdict " + pcCls(s.label), pcIcon(s.label) + " " + s.label + (s.score == null ? "" : " · Pocket Clock " + (s.score > 0 ? "+" : "") + s.score));
+  card.append(verdict);
+  if (s.qb_status && s.qb_status !== "Active") card.append(lmEl("p", "pc-warn", "QB status: " + s.qb_status));
+  const q = s.qb;
+  const rows = [
+    ["QB time to throw (season)", pcSec(q.ttt_season), q.ttt_season_att != null ? q.ttt_season_att + " att" : ""],
+    ["QB time to throw (last 2)", pcSec(q.ttt_l2), q.ttt_l2_weeks ? "Wks " + q.ttt_l2_weeks.join(", ") : ""],
+    ["QB time to throw (blend)", pcSec(s.ttt_blend), "League " + pcSec(d.league.avg_time_to_throw)],
+    ["QB pressed on dropbacks (season)", pcPct(q.press_season), q.press_season_db != null ? q.press_season_n + " of " + q.press_season_db : ""],
+    ["QB pressed on dropbacks (last 2)", pcPct(q.press_l2), q.press_l2_db != null ? q.press_l2_db + " dropbacks" : ""],
+    [s.offense + " O-line pressures allowed (season)", pcPct(s.ol_allowed.season), ""],
+    [s.offense + " O-line pressures allowed (last 2)", pcPct(s.ol_allowed.l2), ""],
+    [s.offense + " pressures allowed (adjusted)", pcPct(s.ol_allowed_adj), s.ol_factor !== 1 ? "x" + s.ol_factor + " OL injuries" : "League " + pcPct(d.league.avg_pressure_rate)],
+    [s.defense + " pressure rate, active rushers (season)", pcPct(s.def.active_rate_season), "All rushers " + pcPct(s.def.rate_season)],
+    [s.defense + " pressure rate, active rushers (last 2)", pcPct(s.def.active_rate_l2), "Wks " + (s.def.l2_weeks || []).join(", ")],
+    [s.defense + " pressure rate (blend)", pcPct(s.def_pressure_blend), "Rank " + s.def_rank + " of 32"]
+  ];
+  card.append(lmTable(["Pocket Clock", "Value", "Note"], rows.map(r => ({ cells: r })), ""));
+  if (q.ttt_season == null) card.append(lmEl("p", "pc-warn", q.ttt_note || "No time-to-throw data for this QB."));
+  if (q.ttt_teams && q.ttt_teams.length && !q.ttt_teams.includes(s.offense)) card.append(lmEl("p", "lm-muted", "QB numbers are his own, from " + q.ttt_teams.join(", ") + "."));
+  if (s.parts) card.append(lmEl("p", "pc-parts", "Score parts: Hold " + (s.parts.hold > 0 ? "+" : "") + s.parts.hold + " · Rush " + (s.parts.rush > 0 ? "+" : "") + s.parts.rush + " · OL " + (s.parts.ol > 0 ? "+" : "") + s.parts.ol));
+
+  card.append(lmEl("h4", "", s.defense + " pass rushers (EDGE / DT / OLB)"));
+  const rush = (s.def.rushers || []).map(r => [r.name, r.grp, pcNum(r.pressures), pcNum(r.hurries), pcNum(r.hits), pcNum(r.sacks), pcNum(r.pressures_l2), r.status === "Active" ? "" : r.status]);
+  if (rush.length) card.append(lmTable(["Player", "Pos", "Press", "Hurries", "Hits", "Sacks", "Press L2", "Status"], rush.map(r => ({ cells: r })), ""));
+  const miss = s.def.missing || [];
+  card.append(lmEl("p", miss.length ? "pc-warn" : "lm-muted", miss.length ? "Missing from the rush (removed from pressure totals): " + miss.map(m => m.name + " (" + m.grp + ", " + m.status + ", " + pcNum(m.pressures) + (Math.round(m.pressures) === 1 ? " pressure)" : " pressures)")).join("; ") : "No EDGE/DT/OLB ruled out."));
+  const qq = s.def.questionable || [];
+  if (qq.length) card.append(lmEl("p", "pc-warn", "Questionable rushers (kept in, game-time call): " + qq.map(m => m.name + " (" + m.grp + ", " + pcNum(m.pressures) + (Math.round(m.pressures) === 1 ? " pressure)" : " pressures)")).join("; ")));
+
+  card.append(lmEl("h4", "", s.offense + " QB and O-line injuries"));
+  const inj = [];
+  (s.qb_injuries || []).forEach(i => inj.push([i.name + (i.starting ? " (starter)" : ""), "QB", i.status + (i.injury ? " · " + i.injury : "")]));
+  (s.ol.starters || []).forEach(o => { if (o.status && o.status !== "Active") inj.push([o.name + " (starter)", o.slot, o.status]); });
+  (s.ol.injuries || []).forEach(i => { if (!inj.some(r => r[0].replace(" (starter)", "") === i.name)) inj.push([i.name, i.pos, i.status + (i.injury ? " · " + i.injury : "")]); });
+  const pcKey = n => String(n).toLowerCase().replace(/[^a-z ]/g, "").replace(/\b(jr|sr|ii|iii|iv)\b/g, "").replace("(starter)", "").trim();
+  (s.ol.missing_starters || []).forEach(m => { if (!inj.some(r => pcKey(r[0]) === pcKey(m.name))) inj.push([m.name, m.slot || "OL", m.status + (m.backup ? " · backup " + m.backup : "")]); });
+  if (inj.length) card.append(lmTable(["Player", "Pos", "Status"], inj.map(r => ({ cells: r })), ""));
+  else card.append(lmEl("p", "lm-muted", "No QB or O-line injuries listed."));
+  (s.ol_notes || []).forEach(n => card.append(lmEl("p", "pc-note", n)));
+  return card;
+}
+
+function renderPocketClock(app, game) {
+  khEnsurePocketClock();
+  const wrap = lmEl("section", "lm pc");
+  const d = state.pocketClock;
+  const head = lmEl("div", "lm-head");
+  head.append(lmEl("h2", "", "⏱ Pocket Clock · " + game.away + " @ " + game.home));
+  head.append(lmEl("p", "", "Starting QB time to throw vs the opposing defense's pressure, using who actually plays this week. Info only, not in the sim or picks."));
+  wrap.append(head);
+  if (!d) { wrap.append(lmEl("p", "lm-muted", "Loading Pocket Clock…")); app.append(wrap); return; }
+  const g = pcGame(game);
+  if (d.missing || !g) { wrap.append(lmEl("p", "lm-none", "Pocket Clock data is not posted for this game.")); app.append(wrap); return; }
+  g.sides.forEach(s => wrap.append(pcSide(s, d)));
+  const det = lmEl("details", "pc-formula");
+  det.append(lmEl("summary", "", "How the Pocket Clock is calculated"));
+  Object.values(d.formula || {}).forEach(t => det.append(lmEl("p", "", t)));
+  det.append(lmEl("h4", "", "Sources"));
+  Object.values(d.sources || {}).forEach(t => det.append(lmEl("p", "", "• " + t)));
+  det.append(lmEl("p", "lm-muted", "Built " + (d.generated_ct || "") + "."));
+  wrap.append(det);
+  app.append(wrap);
 }

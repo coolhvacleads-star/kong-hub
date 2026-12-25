@@ -2816,3 +2816,15 @@ html { scroll-padding-bottom: 0; }
 .pc-formula summary { cursor: pointer; font-weight: 800; color: #FDE68A; min-height: 32px; }
 .pc-formula p { margin: 6px 0; font-size: 13px; color: #E2E8F0; }
 .pc .lm-card { margin-top: 12px; }
+
+/* Pocket Clock v2 (Nick, 12/25) */
+.pc-headline { border-radius: 14px; padding: 10px 12px; margin: 4px 0 8px; }
+.pc-hl-main { font-size: 18px; font-weight: 900; line-height: 1.25; }
+.pc-hl-sub { font-size: 15px; font-weight: 800; margin-top: 3px; opacity: .95; }
+.pc-means, .pc-ref { margin: 8px 0; padding: 8px 10px; border-radius: 12px; background: rgba(7,11,20,0.45); }
+.pc-means-title { font-weight: 900; color: #FDE68A; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; }
+.pc-means p, .pc-ref p { margin: 4px 0; font-size: 14px; color: #F1F5F9; }
+.pc-flag { margin: 6px 0; padding: 6px 8px; border-radius: 10px; background: rgba(249,115,22,0.16); color: #FDBA74; font-size: 13px; font-weight: 700; }
+.pc-support, .pc-log { margin: 8px 0; padding: 8px 10px; border-radius: 12px; background: rgba(7,11,20,0.35); }
+.pc-support summary, .pc-log summary { cursor: pointer; font-weight: 800; color: #BAE6FD; min-height: 32px; }
+.pc-badge .pc-chip { white-space: normal; }

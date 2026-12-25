@@ -9510,7 +9510,7 @@ function kgBadge(leg) {
   return "";
 }
 
-// ==== Pocket Clock: starting QB time to throw vs opposing defense pressure (Nick, 12/25). data/pocketclock.json. Info only, not in the sim. ====
+// ==== Pocket Clock v2: QB time to throw vs defense time to pressure, in seconds (Nick, 12/25). data/pocketclock.json. Info only, not in the sim. ====
 function khEnsurePocketClock() {
   if (state.pocketClock || state.pocketClockLoading) return;
   state.pocketClockLoading = true;
@@ -9532,8 +9532,11 @@ function pcGame(game) {
 function pcPct(v) { return v == null ? "—" : (Math.round(v * 1000) / 10).toFixed(1) + "%"; }
 function pcSec(v) { return v == null ? "—" : Number(v).toFixed(2) + "s"; }
 function pcNum(v) { return v == null ? "—" : String(Math.round(v * 10) / 10); }
+function pcGap(v) { return v == null ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "s"; }
 function pcCls(label) { return label === "DANGER" ? "pc-danger" : label === "GREEN" ? "pc-green" : label === "NO DATA" ? "pc-nodata" : "pc-neutral"; }
 function pcIcon(label) { return label === "DANGER" ? "🔴" : label === "GREEN" ? "🟢" : label === "NO DATA" ? "⚪" : "🟡"; }
+function pcLast(name) { return String(name).split(" ").filter(w => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(w)).slice(-1)[0]; }
+function pcRows(headers, rows) { return lmTable(headers, rows.map(r => ({ cells: r })), ""); }
 
 function pcBadge(game) {
   khEnsurePocketClock();
@@ -9543,46 +9546,99 @@ function pcBadge(game) {
   btn.type = "button";
   btn.append(lmEl("span", "pc-badge-title", "⏱ Pocket Clock"));
   g.sides.forEach(s => {
-    const chip = lmEl("span", "pc-chip " + pcCls(s.label), pcIcon(s.label) + " " + s.qb.name.split(" ").filter(w => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(w)).slice(-1)[0] + " " + s.label + (s.score == null ? "" : " " + (s.score > 0 ? "+" : "") + s.score));
-    btn.append(chip);
+    const txt = s.gap == null
+      ? pcIcon(s.label) + " " + pcLast(s.qb.name) + ": no NFL time to throw · " + s.defense + " " + pcSec(s.def_clock)
+      : pcIcon(s.label) + " " + pcLast(s.qb.name) + " " + pcSec(s.ttt_blend) + " vs " + s.defense + " " + pcSec(s.def_clock) + " · " + pcGap(s.gap) + " " + (s.gap >= 0.15 ? "too slow" : s.gap <= -0.15 ? "clean" : "even");
+    btn.append(lmEl("span", "pc-chip " + pcCls(s.label), txt));
   });
   btn.onclick = (event) => { event.stopPropagation(); openMatch(game.id); state.matchPane = "pocket"; render(); window.scrollTo(0, 0); };
   return btn;
 }
 
+function pcLog(s) {
+  const det = lmEl("details", "pc-log");
+  det.append(lmEl("summary", "", "📋 Game by game: " + s.qb.name + ", " + s.offense + " O-line, " + s.defense + " rushers"));
+  det.append(lmEl("h4", "", s.qb.name + " by game"));
+  det.append(pcRows(["Wk", "Opp", "Time to throw", "Pressure %", "Sacks taken"], (s.qb_log || []).map(r => [r.week, (r.opp || "—") + (r.team !== s.offense ? " (" + r.team + ")" : ""), pcSec(r.ttt), pcPct(r.press_pct), pcNum(r.sacks)])));
+  det.append(lmEl("h4", "", s.offense + " O-line by game"));
+  det.append(pcRows(["Wk", "Opp", "Pressures allowed", "Pressure %", "Sacks allowed"], (s.ol_log || []).map(r => [r.week, r.opp, pcNum(r.pressures_allowed), pcPct(r.press_pct), pcNum(r.sacks_allowed)])));
+  (s.rusher_logs || []).forEach(rl => {
+    det.append(lmEl("h4", "", s.defense + " · " + rl.name + (rl.status && rl.status !== "Active" ? " (" + rl.status + ")" : "") + " by game"));
+    det.append(pcRows(["Wk", "Opp", "Pressures", "Sacks", "QB hits", "Hurries"], rl.games.map(r => [r.week, r.opp, pcNum(r.pressures), pcNum(r.sacks), pcNum(r.hits), pcNum(r.hurries)])));
+  });
+  det.append(lmEl("p", "lm-muted", "Pressures from PFR via nflverse. Sacks and QB hits from nflverse play-by-play / PFR. Time to throw from NFL Next Gen Stats."));
+  return det;
+}
+
 function pcSide(s, d) {
   const card = lmEl("article", "lm-card pc-card " + pcCls(s.label));
-  const h = lmEl("h3", "", s.offense + " QB " + s.qb.name + " vs " + s.defense + " defense");
-  card.append(h);
-  const verdict = lmEl("div", "pc-verdict " + pcCls(s.label), pcIcon(s.label) + " " + s.label + (s.score == null ? "" : " · Pocket Clock " + (s.score > 0 ? "+" : "") + s.score));
-  card.append(verdict);
+  card.append(lmEl("h3", "", s.offense + " QB " + s.qb.name + " vs " + s.defense + " defense"));
+  const head = lmEl("div", "pc-headline " + pcCls(s.label));
+  if (s.gap == null) {
+    head.append(lmEl("div", "pc-hl-main", pcIcon(s.label) + " " + s.qb.name + ": no NFL time to throw yet"));
+    head.append(lmEl("div", "pc-hl-sub", s.defense + " gets home in " + pcSec(s.def_clock) + " (estimated)"));
+  } else {
+    head.append(lmEl("div", "pc-hl-main", pcIcon(s.label) + " " + pcLast(s.qb.name) + " releases " + pcSec(s.ttt_blend) + " vs " + s.defense + " gets home " + pcSec(s.def_clock)));
+    head.append(lmEl("div", "pc-hl-sub", "Gap " + pcGap(s.gap) + " · " + (s.gap >= 0.15 ? "too slow" : s.gap <= -0.15 ? "clean" : "even") + " · " + s.label));
+  }
+  card.append(head);
   if (s.qb_status && s.qb_status !== "Active") card.append(lmEl("p", "pc-warn", "QB status: " + s.qb_status));
+  if (s.def_undercount_flag) card.append(lmEl("p", "pc-flag", "⚠️ " + s.defense + " PFR pressure data looks undercounted (" + pcNum(s.def_pfr_pressures) + " pressures vs " + pcNum(s.def_sacks) + " sacks). Clock uses ESPN pass rush win rate, sack rate, QB hit rate and the pressure rate expected from its QB hits instead."));
+  if (s.means) {
+    const m = lmEl("div", "pc-means");
+    m.append(lmEl("div", "pc-means-title", "What the clock means"));
+    m.append(lmEl("p", "", s.means.line));
+    card.append(m);
+  }
+  if (s.reference) {
+    const ref = lmEl("div", "pc-ref");
+    ref.append(lmEl("div", "pc-means-title", "Reference: " + s.reference.name + " last 2 games"));
+    ref.append(lmEl("p", "", s.reference.note));
+    const rows = (s.reference.last2 || []).map(r => {
+      const ol = (s.reference.ol_last2 || []).find(o => o.week === r.week) || {};
+      return [r.week, r.opp, pcSec(r.ttt), pcPct(r.press_pct), pcNum(r.sacks), pcNum(ol.pressures_allowed), pcPct(ol.press_pct), pcNum(ol.sacks_allowed)];
+    });
+    ref.append(pcRows(["Wk", "Opp", "TTT", "QB press %", "Sacks taken", "OL press allowed", "OL press %", "OL sacks allowed"], rows));
+    card.append(ref);
+  }
+
+  card.append(lmEl("h4", "", "The clock"));
   const q = s.qb;
-  const rows = [
+  card.append(pcRows(["Clock", "Value", "Note"], [
+    ["QB time to throw (blend)", pcSec(s.ttt_blend), "League " + pcSec(d.league.avg_time_to_throw)],
+    [s.defense + " time to pressure (estimated)", pcSec(s.def_clock), "Rank " + s.def_clock_rank + " of 32 (1 = fastest)"],
+    ["Gap", pcGap(s.gap), s.gap == null ? "" : s.gap > 0 ? "QB slower than the rush" : "QB beats the rush"],
+    [s.defense + " clock before injuries / O-line", pcSec(s.def_clock_base), "Season rush index"],
+    [s.defense + " clock, active rushers", pcSec(s.def_clock_active), "Missing rush share " + pcPct(s.def_missing_share_prod)],
+    [s.offense + " O-line effect", (s.ol_clock_shift > 0 ? "+" : s.ol_clock_shift < 0 ? "−" : "") + Math.abs(s.ol_clock_shift).toFixed(2) + "s", "Pass block win rate " + pcPct(s.ol_pbwr) + (s.ol_factor !== 1 ? " · OL injuries x" + s.ol_factor : "")]
+  ]));
+
+  const sup = lmEl("details", "pc-support");
+  sup.append(lmEl("summary", "", "Supporting stats: season + last 2"));
+  sup.append(pcRows(["Stat", "Value", "Note"], [
     ["QB time to throw (season)", pcSec(q.ttt_season), q.ttt_season_att != null ? q.ttt_season_att + " att" : ""],
     ["QB time to throw (last 2)", pcSec(q.ttt_l2), q.ttt_l2_weeks ? "Wks " + q.ttt_l2_weeks.join(", ") : ""],
-    ["QB time to throw (blend)", pcSec(s.ttt_blend), "League " + pcSec(d.league.avg_time_to_throw)],
     ["QB pressed on dropbacks (season)", pcPct(q.press_season), q.press_season_db != null ? q.press_season_n + " of " + q.press_season_db : ""],
     ["QB pressed on dropbacks (last 2)", pcPct(q.press_l2), q.press_l2_db != null ? q.press_l2_db + " dropbacks" : ""],
     [s.offense + " O-line pressures allowed (season)", pcPct(s.ol_allowed.season), ""],
     [s.offense + " O-line pressures allowed (last 2)", pcPct(s.ol_allowed.l2), ""],
-    [s.offense + " pressures allowed (adjusted)", pcPct(s.ol_allowed_adj), s.ol_factor !== 1 ? "x" + s.ol_factor + " OL injuries" : "League " + pcPct(d.league.avg_pressure_rate)],
-    [s.defense + " pressure rate, active rushers (season)", pcPct(s.def.active_rate_season), "All rushers " + pcPct(s.def.rate_season)],
-    [s.defense + " pressure rate, active rushers (last 2)", pcPct(s.def.active_rate_l2), "Wks " + (s.def.l2_weeks || []).join(", ")],
-    [s.defense + " pressure rate (blend)", pcPct(s.def_pressure_blend), "Rank " + s.def_rank + " of 32"]
-  ];
-  card.append(lmTable(["Pocket Clock", "Value", "Note"], rows.map(r => ({ cells: r })), ""));
-  if (q.ttt_season == null) card.append(lmEl("p", "pc-warn", q.ttt_note || "No time-to-throw data for this QB."));
-  if (q.ttt_teams && q.ttt_teams.length && !q.ttt_teams.includes(s.offense)) card.append(lmEl("p", "lm-muted", "QB numbers are his own, from " + q.ttt_teams.join(", ") + "."));
-  if (s.parts) card.append(lmEl("p", "pc-parts", "Score parts: Hold " + (s.parts.hold > 0 ? "+" : "") + s.parts.hold + " · Rush " + (s.parts.rush > 0 ? "+" : "") + s.parts.rush + " · OL " + (s.parts.ol > 0 ? "+" : "") + s.parts.ol));
+    [s.offense + " pressures allowed (adjusted)", pcPct(s.ol_allowed_adj), s.ol_factor !== 1 ? "x" + s.ol_factor + " OL injuries" : ""],
+    [s.defense + " ESPN pass rush win rate", pcPct(s.def_prwr), "Rank " + s.def_prwr_rank + " of 32"],
+    [s.defense + " sack rate", pcPct(s.def_sack_rate), pcNum(s.def_sacks) + " sacks"],
+    [s.defense + " QB hit rate (incl. sacks)", pcPct(s.def_hit_rate), ""],
+    [s.defense + " PFR pressure rate", pcPct(s.def_pfr_press_rate), s.def_undercount_flag ? "⚠️ undercounted" : ""]
+  ]));
+  if (q.ttt_season == null) sup.append(lmEl("p", "pc-warn", q.ttt_note || "No time-to-throw data for this QB."));
+  if (q.ttt_teams && q.ttt_teams.length && !q.ttt_teams.includes(s.offense)) sup.append(lmEl("p", "lm-muted", "QB numbers are his own, from " + q.ttt_teams.join(", ") + "."));
+  card.append(sup);
 
   card.append(lmEl("h4", "", s.defense + " pass rushers (EDGE / DT / OLB)"));
   const rush = (s.def.rushers || []).map(r => [r.name, r.grp, pcNum(r.pressures), pcNum(r.hurries), pcNum(r.hits), pcNum(r.sacks), pcNum(r.pressures_l2), r.status === "Active" ? "" : r.status]);
-  if (rush.length) card.append(lmTable(["Player", "Pos", "Press", "Hurries", "Hits", "Sacks", "Press L2", "Status"], rush.map(r => ({ cells: r })), ""));
+  if (rush.length) card.append(pcRows(["Player", "Pos", "Press", "Hurries", "Hits", "Sacks", "Press L2", "Status"], rush));
   const miss = s.def.missing || [];
-  card.append(lmEl("p", miss.length ? "pc-warn" : "lm-muted", miss.length ? "Missing from the rush (removed from pressure totals): " + miss.map(m => m.name + " (" + m.grp + ", " + m.status + ", " + pcNum(m.pressures) + (Math.round(m.pressures) === 1 ? " pressure)" : " pressures)")).join("; ") : "No EDGE/DT/OLB ruled out."));
+  card.append(lmEl("p", miss.length ? "pc-warn" : "lm-muted", miss.length ? "Missing from the rush: " + miss.map(m => m.name + " (" + m.grp + ", " + m.status + ", " + pcNum(m.pressures) + " pressures)").join("; ") : "No EDGE/DT/OLB ruled out."));
   const qq = s.def.questionable || [];
-  if (qq.length) card.append(lmEl("p", "pc-warn", "Questionable rushers (kept in, game-time call): " + qq.map(m => m.name + " (" + m.grp + ", " + pcNum(m.pressures) + (Math.round(m.pressures) === 1 ? " pressure)" : " pressures)")).join("; ")));
+  if (qq.length) card.append(lmEl("p", "pc-warn", "Questionable rushers (kept in, game-time call): " + qq.map(m => m.name + " (" + m.grp + ")").join("; ")));
 
   card.append(lmEl("h4", "", s.offense + " QB and O-line injuries"));
   const inj = [];
@@ -9591,9 +9647,10 @@ function pcSide(s, d) {
   (s.ol.injuries || []).forEach(i => { if (!inj.some(r => r[0].replace(" (starter)", "") === i.name)) inj.push([i.name, i.pos, i.status + (i.injury ? " · " + i.injury : "")]); });
   const pcKey = n => String(n).toLowerCase().replace(/[^a-z ]/g, "").replace(/\b(jr|sr|ii|iii|iv)\b/g, "").replace("(starter)", "").trim();
   (s.ol.missing_starters || []).forEach(m => { if (!inj.some(r => pcKey(r[0]) === pcKey(m.name))) inj.push([m.name, m.slot || "OL", m.status + (m.backup ? " · backup " + m.backup : "")]); });
-  if (inj.length) card.append(lmTable(["Player", "Pos", "Status"], inj.map(r => ({ cells: r })), ""));
+  if (inj.length) card.append(pcRows(["Player", "Pos", "Status"], inj));
   else card.append(lmEl("p", "lm-muted", "No QB or O-line injuries listed."));
   (s.ol_notes || []).forEach(n => card.append(lmEl("p", "pc-note", n)));
+  card.append(pcLog(s));
   return card;
 }
 
@@ -9603,7 +9660,7 @@ function renderPocketClock(app, game) {
   const d = state.pocketClock;
   const head = lmEl("div", "lm-head");
   head.append(lmEl("h2", "", "⏱ Pocket Clock · " + game.away + " @ " + game.home));
-  head.append(lmEl("p", "", "Starting QB time to throw vs the opposing defense's pressure, using who actually plays this week. Info only, not in the sim or picks."));
+  head.append(lmEl("p", "", "How fast the starting QB gets it out vs how fast the defense gets home, in seconds. Info only, not in the sim or picks."));
   wrap.append(head);
   if (!d) { wrap.append(lmEl("p", "lm-muted", "Loading Pocket Clock…")); app.append(wrap); return; }
   const g = pcGame(game);
@@ -9612,6 +9669,7 @@ function renderPocketClock(app, game) {
   const det = lmEl("details", "pc-formula");
   det.append(lmEl("summary", "", "How the Pocket Clock is calculated"));
   Object.values(d.formula || {}).forEach(t => det.append(lmEl("p", "", t)));
+  if (d.pfr_flagged) det.append(lmEl("p", "", "PFR pressure undercount flag: " + d.pfr_flagged.join(", ") + "."));
   det.append(lmEl("h4", "", "Sources"));
   Object.values(d.sources || {}).forEach(t => det.append(lmEl("p", "", "• " + t)));
   det.append(lmEl("p", "lm-muted", "Built " + (d.generated_ct || "") + "."));

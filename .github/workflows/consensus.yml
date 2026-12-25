@@ -1,0 +1,101 @@
+name: War Room Consensus
+
+# Nick (12/25): every Thursday at 6:00 PM CT the War Room personas meet as a team and lock one
+# consensus 5-leg prop parlay (data/consensus.json), shown at the top of the War Room tab.
+# Reads the latest warroom.json (and the week file for DK/FD line shopping) from gh-pages,
+# runs scripts/build_consensus.py, and commits only data/consensus.json to gh-pages.
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: "Label the card as a preview built from today's slate"
+        type: boolean
+        default: false
+  schedule:
+    # Thursday 6:00 PM US Central while on CST (UTC-6) = Friday 00:00 UTC.
+    - cron: "0 0 * * 5"
+    # After DST starts in March, 6 PM CDT (UTC-5) = 23:00 UTC Thursday. The gate below keeps
+    # whichever of the two runs lands on 6 PM Central, and skips the other one.
+    - cron: "0 23 * * 4"
+
+permissions:
+  contents: write
+
+# Same group as "Publish NFL props" and the post-final update, so this job waits for a running
+# publish instead of racing it. Nothing here cancels another run.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  consensus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Keep committed source on top of the packed bundle
+        run: |
+          base64 -d bundle.tgz.b64 | tar -xz
+          git checkout HEAD -- scripts || true
+
+      - name: Only at 6 PM Central on scheduled runs
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            h=$(TZ=America/Chicago date +%H)
+            m=$(TZ=America/Chicago date +%M)
+            echo "Central time now: $(TZ=America/Chicago date)"
+            # GitHub cron can lag; accept 6:00 PM through 7:59 PM CT.
+            if [ "$h" = "18" ] || [ "$h" = "19" ]; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              echo "Not the 6 PM CT slot (hour $h:$m CT). Skipping."
+            fi
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Build the consensus from the live War Room
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p live
+          git fetch --depth 1 origin gh-pages
+          git show FETCH_HEAD:data/warroom.json > live/warroom.json
+          week=$(git show FETCH_HEAD:data/latest.json | jq -r '.file // empty')
+          if [ -n "$week" ] && git cat-file -e "FETCH_HEAD:data/$week" 2>/dev/null; then
+            git show "FETCH_HEAD:data/$week" > live/week.json
+            python3 scripts/build_consensus.py --warroom live/warroom.json --week live/week.json --out live/consensus.json ${{ github.event.inputs.preview == 'true' && '--preview' || '' }}
+          else
+            python3 scripts/build_consensus.py --warroom live/warroom.json --out live/consensus.json ${{ github.event.inputs.preview == 'true' && '--preview' || '' }}
+          fi
+          jq -e '.legs | length >= 1' live/consensus.json >/dev/null
+
+      - name: Commit only data/consensus.json to gh-pages
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          rm -rf ghp
+          git worktree add ghp FETCH_HEAD
+          cp live/consensus.json ghp/data/consensus.json
+          cd ghp
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/consensus.json
+          if git diff --cached --quiet; then echo "consensus.json unchanged"; exit 0; fi
+          git commit -m "War Room Consensus: weekly 5-leg prop parlay"
+          for i in 1 2 3; do
+            if git push origin HEAD:gh-pages; then exit 0; fi
+            echo "push retry $i"
+            git fetch origin gh-pages
+            git rebase origin/gh-pages || { git rebase --abort; exit 1; }
+            sleep 5
+          done
+          exit 1

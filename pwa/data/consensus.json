@@ -1,0 +1,247 @@
+{
+ "title": "War Room Consensus",
+ "season": 2026,
+ "week": 16,
+ "generated_at": "2026-12-25T15:27:22Z",
+ "generated_at_ct": "Fri Dec 25, 9:27 AM CT",
+ "source_warroom_generated_at": "2026-12-25T09:47:43Z",
+ "preview": true,
+ "label": "Preview: built from today's slate",
+ "next_drop": "Thursdays 6:00 PM CT",
+ "legs": [
+  {
+   "player": "Tee Higgins",
+   "team": "CIN",
+   "game": "CIN@IND",
+   "kickoff_ct": "Sat 3:30 PM CT",
+   "market": "Anytime TD",
+   "stat": "anytime_td",
+   "line": 0.5,
+   "posted_line": 0.5,
+   "side": "over",
+   "under": false,
+   "book": "FD",
+   "odds": -115,
+   "books": [
+    {
+     "book": "DK",
+     "line": 0.5,
+     "price": -120
+    },
+    {
+     "book": "FD",
+     "line": 0.5,
+     "price": -115
+    }
+   ],
+   "personas": [
+    "The Professor",
+    "Big Buck Hunter",
+    "The Actuary",
+    "The Coordinator",
+    "Nick's Notes"
+   ],
+   "persona_count": 5,
+   "kong_backs": false,
+   "model_p": 0.5995,
+   "ev": 0.107,
+   "sim_mean": 0.62,
+   "dvp": "IND allows 148.1 WR rec yds/g (17th-most of 32)",
+   "score": 5.627,
+   "why": "5 of 5 personas back it; model 60%; EV +10.7%."
+  },
+  {
+   "player": "Omar Cooper Jr.",
+   "team": "NYJ",
+   "game": "NE@NYJ",
+   "kickoff_ct": "Sun 12:00 PM CT",
+   "market": "Over 25.5 receiving yds",
+   "stat": "rec_yds",
+   "line": 25.5,
+   "posted_line": 25.5,
+   "side": "over",
+   "under": false,
+   "book": "DK",
+   "odds": -109,
+   "books": [
+    {
+     "book": "DK",
+     "line": 25.5,
+     "price": -109
+    },
+    {
+     "book": "FD",
+     "line": 25.5,
+     "price": -114
+    }
+   ],
+   "personas": [
+    "The Professor",
+    "The Actuary",
+    "The Coordinator",
+    "Nick's Notes"
+   ],
+   "persona_count": 4,
+   "kong_backs": true,
+   "model_p": 0.621,
+   "ev": 0.191,
+   "sim_mean": 45.3,
+   "dvp": "NE allows 156.8 WR rec yds/g (9th-most of 32)",
+   "score": 5.106,
+   "why": "4 of 5 personas back it; model 62%; EV +19.1%; sim avg 45.3 vs 25.5."
+  },
+  {
+   "player": "Cooper Kupp",
+   "team": "SEA",
+   "game": "LAR@SEA",
+   "kickoff_ct": "Fri 7:15 PM CT",
+   "market": "Over 19.5 receiving yds",
+   "stat": "rec_yds",
+   "line": 19.5,
+   "posted_line": 19.5,
+   "side": "over",
+   "under": false,
+   "book": "DK",
+   "odds": -115,
+   "books": [
+    {
+     "book": "DK",
+     "line": 19.5,
+     "price": -115
+    },
+    {
+     "book": "FD",
+     "line": 20.5,
+     "price": -113
+    }
+   ],
+   "personas": [
+    "The Professor",
+    "The Actuary",
+    "The Coordinator",
+    "Nick's Notes"
+   ],
+   "persona_count": 4,
+   "kong_backs": false,
+   "model_p": 0.613,
+   "ev": 0.146,
+   "sim_mean": 34.8,
+   "dvp": "LAR allows 123.9 WR rec yds/g (29th-most of 32)",
+   "score": 4.81,
+   "why": "4 of 5 personas back it; model 61%; EV +14.6%; sim avg 34.8 vs 19.5."
+  },
+  {
+   "player": "Jameson Williams",
+   "team": "DET",
+   "game": "NYG@DET",
+   "kickoff_ct": "Mon 7:15 PM CT",
+   "market": "Anytime TD",
+   "stat": "anytime_td",
+   "line": 0.5,
+   "posted_line": 0.5,
+   "side": "over",
+   "under": false,
+   "book": "DK",
+   "odds": 100,
+   "books": [
+    {
+     "book": "DK",
+     "line": 0.5,
+     "price": 100
+    },
+    {
+     "book": "FD",
+     "line": 0.5,
+     "price": 100
+    }
+   ],
+   "personas": [
+    "The Professor",
+    "Big Buck Hunter",
+    "The Coordinator",
+    "Nick's Notes"
+   ],
+   "persona_count": 4,
+   "kong_backs": false,
+   "model_p": 0.5526,
+   "ev": 0.122,
+   "sim_mean": 0.56,
+   "dvp": "NYG allows 137.0 WR rec yds/g (26th-most of 32)",
+   "score": 4.593,
+   "why": "4 of 5 personas back it; model 55%; EV +12.2%."
+  },
+  {
+   "player": "Cam Ward",
+   "team": "TEN",
+   "game": "TEN@LV",
+   "kickoff_ct": "Sun 3:05 PM CT",
+   "market": "Over 229.5 passing yds",
+   "stat": "pass_yds",
+   "line": 229.5,
+   "posted_line": 229.5,
+   "side": "over",
+   "under": false,
+   "book": "FD",
+   "odds": -114,
+   "books": [
+    {
+     "book": "DK",
+     "line": 236.5,
+     "price": -113
+    },
+    {
+     "book": "FD",
+     "line": 229.5,
+     "price": -114
+    }
+   ],
+   "personas": [
+    "The Professor",
+    "The Actuary",
+    "The Coordinator",
+    "Nick's Notes"
+   ],
+   "persona_count": 4,
+   "kong_backs": true,
+   "model_p": 0.558,
+   "ev": 0.048,
+   "sim_mean": 262.0,
+   "dvp": "LV allows 255.1 QB pass yds/g (4th-most of 32)",
+   "score": 4.408,
+   "why": "4 of 5 personas back it; model 56%; EV +4.8%; sim avg 262.0 vs 229.5."
+  }
+ ],
+ "combined_decimal": 25.162,
+ "combined_odds": 2416,
+ "combined_odds_label": "+2416",
+ "model_joint_p": 0.0704,
+ "has_under": false,
+ "price_note": "Combined odds multiply the best single-leg prices. Books price same-game legs lower; these legs come from different games.",
+ "transcript": [
+  {
+   "who": "The Professor",
+   "line": "Tee Higgins anytime TD is my opener. 5 of 5 of us have it on our cards."
+  },
+  {
+   "who": "The Actuary",
+   "line": "Price it first. Omar Cooper Jr. over 25.5 receiving yds sits at -109 on DK, model 62%."
+  },
+  {
+   "who": "Big Buck Hunter",
+   "line": "Give me Cooper Kupp over 19.5 receiving yds. EV +14.6% at -115."
+  },
+  {
+   "who": "The Coordinator",
+   "line": "I looked at the under on Anthony Richardson Sr. passing TDs. The overs hit harder, so the card stays on the over side."
+  },
+  {
+   "who": "Nick's Notes",
+   "line": "My notes back Jameson Williams anytime TD. Over side only."
+  },
+  {
+   "who": "War Room",
+   "line": "Agreed. 5 legs across 5 games. Consensus locked."
+  }
+ ],
+ "method": "Pool of every persona's Bot Parlay legs, Picks of the Week and debate stances. Score = persona agreement + model EV and probability + DK/FD line value. Different games preferred. Overs lead."
+}

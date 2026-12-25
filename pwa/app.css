@@ -2778,3 +2778,7 @@ html { scroll-padding-bottom: 0; }
 .wrc-foot { padding-bottom: 12px; }
 .wrc-chip { border-color: rgba(244, 63, 94, 0.6) !important; }
 @media (min-width: 760px) { .wrc-legs { grid-template-columns: 1fr 1fr; } }
+/* Last Meeting: Didn't Play (Nick, 12/25) */
+.lm-dnp td:first-child { white-space: normal; }
+.lm-dnp td:nth-child(2) { font-weight: 800; color: #BAE6FD; }
+.lm-dnp td:nth-child(3) { white-space: normal; }

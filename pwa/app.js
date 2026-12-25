@@ -9169,7 +9169,28 @@ function lmTeamBlock(m, team) {
   return card;
 }
 
+function lmDidNotPlayBlock(m) {
+  const card = lmEl("article", "slip lm-card");
+  card.append(lmEl("h3", "", "\ud83d\udeab Didn't Play"));
+  const teams = [m.away, m.home];
+  const grid = lmEl("div", "lm-inj-grid");
+  teams.forEach(team => {
+    const col = lmEl("div", "lm-inj-col");
+    const th = lmEl("h4", "lm-team");
+    th.append(logoEl(team, ""), document.createTextNode(team));
+    col.append(th);
+    const list = ((m.did_not_play || {})[team]) || [];
+    if (!list.length) { col.append(lmEl("p", "lm-muted", "No players listed as missing this game")); grid.append(col); return; }
+    col.append(lmTable(["Didn't play", "Pos", "Subbed by"], list.map(x => ({ cells: [x.name, x.pos || "\u2014", x.sub || "\u2014"] })), "lm-dnp"));
+    grid.append(col);
+  });
+  card.append(grid);
+  card.append(lmEl("p", "lm-muted", "Game-day inactives plus injury-report players who played 0 snaps. Subbed by = next player on the depth chart at that spot who played, when the missing player was the top available player there; \u2014 = no sub identified from the data."));
+  return card;
+}
+
 function lmInjuryBlock(m) {
+  if (m && m.did_not_play) return lmDidNotPlayBlock(m);
   const card = lmEl("article", "slip lm-card");
   card.append(lmEl("h3", "", "🚑 Injuries & inactives for that game"));
   const teams = [m.away, m.home];

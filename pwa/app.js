@@ -3185,6 +3185,7 @@ function render() {
   document.body.dataset.pane = state.tab === "match" ? (state.matchPane || "sim") : "";
   if (state.tab === "match" && state.matchPane === "script") document.getElementById("title").textContent = "Game Script";
   if (state.tab === "match" && state.matchPane === "stats") document.getElementById("title").textContent = "Team & Player Stats";
+  if (state.tab === "match" && state.matchPane === "last") document.getElementById("title").textContent = "Last Meeting";
   document.querySelectorAll("nav button").forEach(btn => btn.classList.toggle("on", btn.dataset.tab === navTab));
   const app = document.getElementById("app");
   app.innerHTML = "";
@@ -3647,7 +3648,12 @@ function renderGames(app) {
     go.type = "button";
     go.textContent = "Simulate Matchup →";
     go.onclick = (event) => { event.stopPropagation(); openMatch(game.id); };
-    body.append(when, pills, go);
+    const lmBtn = document.createElement("button");
+    lmBtn.className = "lm-btn";
+    lmBtn.type = "button";
+    lmBtn.textContent = "📅 Last Meeting";
+    lmBtn.onclick = (event) => { event.stopPropagation(); openMatch(game.id); state.matchPane = "last"; render(); window.scrollTo(0, 0); };
+    body.append(when, pills, go, lmBtn);
     const bp = gameParlays(game.id);
     if (bp) body.append(bp);
     const kn = keyNumbersEl(game, false);
@@ -4134,7 +4140,7 @@ function openLine(open) {
 function matchPaneBar(game) {
   const bar = document.createElement("div");
   bar.className = "match-panes";
-  [["sim", "Sim"], ["script", "Game Script"], ["stats", "Team & Player Stats"], ["coaches", "Coaches"]].forEach(([id, label]) => {
+  [["sim", "Sim"], ["script", "Game Script"], ["stats", "Team & Player Stats"], ["coaches", "Coaches"], ["last", "Last Meeting"]].forEach(([id, label]) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "pane-tab" + (state.matchPane === id ? " on" : "");
@@ -4363,6 +4369,10 @@ function renderMatch(app) {
   app.append(matchPaneBar(game));
   if (state.matchPane === "coaches") {
     renderCoaches(app, game);
+    return;
+  }
+  if (state.matchPane === "last") {
+    renderLastMeeting(app, game);
     return;
   }
   const head = document.createElement("article");
@@ -9068,4 +9078,190 @@ function linkifyPlayerNames(root) {
     if (last < val.length) frag.append(document.createTextNode(val.slice(last)));
     if (txt.parentNode) txt.parentNode.replaceChild(frag, txt);
   }
+}
+
+// ==== Last Meeting: box score of the two teams' most recent meeting within 12 months (Nick, 12/24). data/lastmeeting.json ====
+function khEnsureLastMeeting() {
+  if (state.lastMeeting || state.lastMeetingLoading) return;
+  state.lastMeetingLoading = true;
+  fetch("data/lastmeeting.json", { cache: "no-store" }).then(res => res.ok ? res.json() : null).then(data => {
+    state.lastMeeting = data || { games: {}, missing: true };
+    state.lastMeetingLoading = false;
+    if (state.tab === "match" && state.matchPane === "last") render();
+  }).catch(() => { state.lastMeeting = { games: {}, missing: true }; state.lastMeetingLoading = false; if (state.tab === "match" && state.matchPane === "last") render(); });
+}
+
+function lmEl(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text != null) el.textContent = text;
+  return el;
+}
+
+function lmDateCt(utc) {
+  const d = new Date(utc);
+  if (isNaN(d)) return "";
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" })
+    + " · " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" }) + " CT";
+}
+
+function lmFind(game) {
+  const d = state.lastMeeting;
+  if (!d || !d.games) return null;
+  if (d.games[game.id]) return d.games[game.id];
+  const pair = [game.away, game.home].sort().join("|");
+  const hit = Object.values(d.games).find(g => [g.away, g.home].sort().join("|") === pair);
+  return hit || null;
+}
+
+function lmTable(headers, rows, cls) {
+  const wrap = lmEl("div", "lm-scroll");
+  const t = lmEl("table", "box lm-table" + (cls ? " " + cls : ""));
+  const thead = lmEl("thead");
+  const hr = lmEl("tr");
+  headers.forEach((h, i) => { const th = lmEl("th", i === 0 ? "lm-l" : "", h); hr.append(th); });
+  thead.append(hr);
+  t.append(thead);
+  const tb = lmEl("tbody");
+  rows.forEach(r => {
+    const tr = lmEl("tr", r.cls || "");
+    r.cells.forEach((c, i) => { const td = lmEl("td", i === 0 ? "lm-l" : "", c == null ? "—" : String(c)); tr.append(td); });
+    tb.append(tr);
+  });
+  t.append(tb);
+  wrap.append(t);
+  return wrap;
+}
+
+function lmWeatherText(w) {
+  if (!w) return "Weather: not available";
+  if (w.dome) return "🏟 " + (w.label || "Dome") + " — weather not a factor";
+  const bits = [];
+  if (w.temp_f != null) bits.push(w.temp_f + "°F");
+  if (w.wind_mph != null) bits.push("wind " + w.wind_mph + " mph" + (w.gust_mph != null ? " (gusts " + w.gust_mph + ")" : ""));
+  if (w.conditions) bits.push(w.conditions);
+  if (w.precip_in_game != null) bits.push(w.precip_in_game > 0 ? "precip " + Number(w.precip_in_game).toFixed(2) + " in during the game" : "no precipitation");
+  if (w.roof_note) bits.push(w.roof_note);
+  return "🌤 " + (bits.length ? bits.join(" · ") : "Weather: not available");
+}
+
+function lmTeamBlock(m, team) {
+  const p = (m.players || {})[team] || {};
+  const card = lmEl("article", "slip lm-card");
+  card.style.setProperty("--tc", club(team).primary);
+  const h = lmEl("h3", "lm-team");
+  h.append(logoEl(team, ""), document.createTextNode(team + " player stats"));
+  card.append(h);
+  if ((p.passing || []).length) {
+    card.append(lmEl("h4", "", "Passing"));
+    card.append(lmTable(["QB", "C/ATT", "YDS", "TD", "INT", "SACKS", "RTG"], p.passing.map(r => ({ cells: [r.name, r.c_att, r.yds, r.td, r.int, r.sacks, r.rating] }))));
+  }
+  if ((p.rushing || []).length) {
+    card.append(lmEl("h4", "", "Rushing"));
+    card.append(lmTable(["Player", "CAR", "YDS", "TD", "LONG"], p.rushing.map(r => ({ cells: [(r.pos ? r.pos + " " : "") + r.name, r.car, r.yds, r.td, r.long] }))));
+  }
+  if ((p.receiving || []).length) {
+    card.append(lmEl("h4", "", "Receiving"));
+    card.append(lmTable(["Player", "REC", "TGT", "YDS", "TD"], p.receiving.map(r => ({ cells: [(r.pos ? r.pos + " " : "") + r.name, r.rec, r.tgt, r.yds, r.td] }))));
+  }
+  return card;
+}
+
+function lmInjuryBlock(m) {
+  const card = lmEl("article", "slip lm-card");
+  card.append(lmEl("h3", "", "🚑 Injuries & inactives for that game"));
+  const teams = [m.away, m.home];
+  const grid = lmEl("div", "lm-inj-grid");
+  teams.forEach(team => {
+    const col = lmEl("div", "lm-inj-col");
+    const th = lmEl("h4", "lm-team");
+    th.append(logoEl(team, ""), document.createTextNode(team));
+    col.append(th);
+    const inj = ((m.injury_report || {})[team]) || [];
+    col.append(lmEl("div", "lm-sub", "Injury report (game status)"));
+    if (!inj.length) col.append(lmEl("p", "lm-muted", "No Out / Doubtful / Questionable listed"));
+    inj.forEach(x => {
+      const row = lmEl("div", "lm-inj " + String(x.status || "").toLowerCase());
+      row.append(lmEl("b", "", x.status || ""), document.createTextNode(" " + x.name + (x.pos ? " (" + x.pos + ")" : "") + (x.injury ? " · " + x.injury : "")));
+      col.append(row);
+    });
+    const ina = ((m.inactives || {})[team]) || [];
+    col.append(lmEl("div", "lm-sub", "Inactives (" + ina.length + ")"));
+    if (!ina.length) col.append(lmEl("p", "lm-muted", "Inactive list not available"));
+    else col.append(lmEl("p", "lm-ina", ina.map(x => x.name + (x.pos ? " (" + x.pos + ")" : "")).join(", ")));
+    grid.append(col);
+  });
+  card.append(grid);
+  return card;
+}
+
+function renderLastMeeting(app, game) {
+  khEnsureLastMeeting();
+  const wrap = lmEl("section", "lm");
+  const d = state.lastMeeting;
+  if (!d) { wrap.append(lmEl("p", "lm-muted", "Loading Last Meeting…")); app.append(wrap); return; }
+  const head = lmEl("div", "lm-head");
+  head.append(lmEl("h2", "", "📅 Last Meeting · " + game.away + " @ " + game.home));
+  head.append(lmEl("p", "", "Box score from the last time these two teams played, within 12 months of this kickoff. Regular season or playoffs. Info only."));
+  wrap.append(head);
+  const e = lmFind(game);
+  if (d.missing || !e) {
+    wrap.append(lmEl("p", "lm-none", "Last Meeting data is not posted for this game yet."));
+    app.append(wrap);
+    return;
+  }
+  if (!e.found || !e.meeting) {
+    wrap.append(lmEl("p", "lm-none", "No meeting in the last 12 months"));
+    app.append(wrap);
+    return;
+  }
+  const m = e.meeting;
+  const sb = lmEl("article", "slip lm-card lm-score");
+  const a = club(m.away), h = club(m.home);
+  sb.style.background = "linear-gradient(90deg, " + a.primary + "cc 0%, " + a.primary + "cc 46%, " + h.primary + "cc 54%, " + h.primary + "cc 100%)";
+  const line = lmEl("div", "lm-final");
+  const la = lmEl("span", "lm-side"); la.append(logoEl(m.away, "lg"), document.createTextNode(m.away + " " + m.away_score));
+  const lh = lmEl("span", "lm-side right"); lh.append(document.createTextNode(m.home_score + " " + m.home), logoEl(m.home, "lg"));
+  line.append(la, lmEl("span", "lm-dash", "FINAL"), lh);
+  sb.append(line);
+  const meta = [lmDateCt(m.date_utc), m.round, m.venue ? (m.venue + (m.venue_city ? ", " + m.venue_city : "")) : null, m.neutral_site ? "neutral site" : null].filter(Boolean).join(" · ");
+  sb.append(lmEl("div", "lm-meta", meta));
+  const periods = m.periods || ["1", "2", "3", "4"];
+  const ls = m.linescore || { away: [], home: [] };
+  sb.append(lmTable(["Team"].concat(periods, ["F"]), [
+    { cells: [m.away].concat(periods.map((_, i) => ls.away[i]), [m.away_score]) },
+    { cells: [m.home].concat(periods.map((_, i) => ls.home[i]), [m.home_score]) },
+  ], "lm-lines"));
+  wrap.append(sb);
+
+  const wx = lmEl("article", "slip lm-card lm-wx");
+  wx.append(lmEl("h3", "", "Game-day weather"));
+  wx.append(lmEl("p", "", lmWeatherText(m.weather)));
+  const srcs = m.weather ? [m.weather.temp_wind_source, m.weather.precip_source].filter(Boolean) : [];
+  if (srcs.length) wx.append(lmEl("p", "lm-muted", "Source: " + [...new Set(srcs)].join("; ")));
+  wrap.append(wx);
+
+  const ts = m.team_stats || {};
+  const A = ts[m.away] || {}, H = ts[m.home] || {};
+  const statRows = [
+    ["Total yards", "total_yards"], ["Plays", "plays"], ["Yards per play", "yards_per_play"],
+    ["Net passing yards", "net_passing_yards"], ["Comp/Att", "comp_att"], ["Sacks-yards lost", "sacks_yards_lost"],
+    ["Rushing yards", "rushing_yards"], ["Rushing attempts", "rushing_attempts"], ["First downs", "first_downs"],
+    ["3rd down", "third_down"], ["Turnovers", "turnovers"], ["Penalties", "penalties"], ["Time of possession", "possession"],
+  ].filter(([, key]) => A[key] != null || H[key] != null).map(([label, key]) => ({ cells: [label, A[key], H[key]] }));
+  if (statRows.length) {
+    const tc = lmEl("article", "slip lm-card");
+    tc.append(lmEl("h3", "", "Team stats"));
+    tc.append(lmTable(["Stat", m.away, m.home], statRows, "lm-teamstats"));
+    wrap.append(tc);
+  }
+  const pg = lmEl("div", "lm-players");
+  pg.append(lmTeamBlock(m, m.away), lmTeamBlock(m, m.home));
+  wrap.append(pg);
+  wrap.append(lmInjuryBlock(m));
+  const foot = lmEl("p", "lm-muted lm-src");
+  const s = m.sources || {};
+  foot.textContent = "Sources: " + [s.box_score, s.injuries, s.inactives].filter(Boolean).join(" · ");
+  wrap.append(foot);
+  app.append(wrap);
 }

@@ -1,0 +1,863 @@
+{
+  "generated_at": "2026-12-20T16:16:57Z",
+  "updated_ct": "Sun 10:16 AM CT",
+  "timezone": "America/Chicago",
+  "source": "session_compiler",
+  "note": "Compiled outside the GitHub Action from beat-writer posts (last 48 hours). The Action will replace this file automatically if an X_BEARER_TOKEN repo secret is added.",
+  "teams": {
+    "ARI": [
+      {
+        "handle": "RapSheet",
+        "name": "Ian Rapoport",
+        "text": "#AZCardinals QB Carson Beck, questionable with a back injury, is expected to serve as the backup to Kedon Slovis, source says.",
+        "published_at": "2026-12-20T12:00:50.000Z",
+        "url": "https://x.com/RapSheet/status/2134620035708813534",
+        "players": [
+          "Carson Beck",
+          "Kedon Slovis"
+        ],
+        "impact": "-2 QB Carson Beck (back, Q) expected to back up Kedon Slovis vs NYJ.",
+        "score": -2,
+        "published_ct": "Sun 6:00 AM CT"
+      },
+      {
+        "handle": "RichCimini",
+        "name": "Rich Cimini",
+        "text": "The Jets won’t face Jeremiyah Love tomorrow. https://t.co/dIounKFbjY",
+        "published_at": "2026-12-19T21:13:33.000Z",
+        "url": "https://x.com/RichCimini/status/2134396744850956742",
+        "players": [
+          "Jeremiyah Love"
+        ],
+        "impact": "-2 RB Jeremiyah Love OUT vs NYJ.",
+        "score": -2,
+        "published_ct": "Sat 3:13 PM CT"
+      }
+    ],
+    "ATL": [
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "#Falcons elevated Daniel Jones, activated Brian Robinson",
+        "published_at": "2026-12-19T21:44:10.000Z",
+        "url": "https://x.com/AaronWilson_NFL/status/2134404446973227418",
+        "players": [
+          "Brian Robinson",
+          "Daniel Jones"
+        ],
+        "impact": "+1 Brian Robinson activated; Daniel Jones elevated at WSH.",
+        "score": 1,
+        "published_ct": "Sat 3:44 PM CT"
+      }
+    ],
+    "BAL": [
+      {
+        "handle": "jamisonhensley",
+        "name": "Jamison Hensley",
+        "text": "Ravens (4-9) at Steelers (8-5)\n\nRavens looking for first win in Pittsburgh since 2022\n\n🏟️ Acrisure Stadium, Pittsburgh\n🕰️ 1PM\n🌥️ Cloudy and 44 degrees (wind chill of 38). No precipitation but wind gusts could reach 20mph\n📺 CBS (Spero Dedes and Adam Archuleta)\n📻 WBAL (1090AM) and 98 Rock\n⚪️🟣 White jerseys and purple pants\n🎰 Steelers by 2.5",
+        "published_at": "2026-12-20T15:26:56.000Z",
+        "url": "https://x.com/jamisonhensley/status/2134671902715052255",
+        "players": [],
+        "impact": "-1 Acrisure Stadium: 44°F (wind chill 38), dry, wind gusts up to 20 mph.",
+        "score": -1,
+        "published_ct": "Sun 9:26 AM CT"
+      },
+      {
+        "handle": "jeffzrebiec",
+        "name": "Jeff Zrebiec",
+        "text": "With full 53 and two PS callups, the Ravens will need 7 inactives. \nCBs Nate Wiggins and Keyon Martin, who are both in concussion protocol, have been ruled out. So they'll need 5 more. https://t.co/Yuax3eTE1K",
+        "published_at": "2026-12-19T22:47:57.000Z",
+        "url": "https://x.com/jeffzrebiec/status/2134420501992984924",
+        "players": [
+          "Nate Wiggins",
+          "Keyon Martin"
+        ],
+        "impact": "-2 Starting CBs Nate Wiggins & Keyon Martin OUT (concussions) at PIT.",
+        "score": -2,
+        "published_ct": "Sat 4:47 PM CT"
+      },
+      {
+        "handle": "jeffzrebiec",
+        "name": "Jeff Zrebiec",
+        "text": "Isaac and Rucker are available for tomorrow's game against Pittsburgh at a time where OLBs Trey Hendrickson and Tavius Robinson are out for the season; and OLB and sack leader Mike Green (foot) is questionable with a foot injury. https://t.co/Yuax3eT6cc",
+        "published_at": "2026-12-19T22:07:54.000Z",
+        "url": "https://x.com/jeffzrebiec/status/2134410419758420033",
+        "players": [
+          "Mike Green",
+          "Trey Hendrickson",
+          "Tavius Robinson"
+        ],
+        "impact": "-2 OLBs Hendrickson & Robinson out for season; sack leader Mike Green (foot) questionable.",
+        "score": -2,
+        "published_ct": "Sat 4:07 PM CT"
+      },
+      {
+        "handle": "jeffzrebiec",
+        "name": "Jeff Zrebiec",
+        "text": "More thorough/accurate tweet: \nADDED TO 53: WR/RS Devin Duvernay, OLB Adisa Isaac,  DB Rayshawn Jenkins, K Tyler Loop\nIR: WR Devontez Walker, OLB Trey Hendrickson\nWAIVED: WR/RS Gage Larvadain, K Riley Patterson\nELEVATED FROM PS FOR SUNDAY: OLB Kaimon Rucker, CB Amani Oruwariye https://t.co/0Zf9wDm23y",
+        "published_at": "2026-12-19T22:05:16.000Z",
+        "url": "https://x.com/jeffzrebiec/status/2134409758786400307",
+        "players": [
+          "Tyler Loop",
+          "Devontez Walker",
+          "Trey Hendrickson",
+          "Devin Duvernay"
+        ],
+        "impact": "-1 Walker & Hendrickson to IR; K Tyler Loop activated off IR.",
+        "score": -1,
+        "published_ct": "Sat 4:05 PM CT"
+      }
+    ],
+    "CAR": [
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "#Panthers sign Ja'Markis Weston to 53, place Feleipe Franks on IR, elevated David Moore",
+        "published_at": "2026-12-19T21:13:56Z",
+        "url": "https://x.com/AaronWilson_NFL/status/2134396841169150463",
+        "players": [
+          "Feleipe Franks",
+          "David Moore"
+        ],
+        "impact": "0 Feleipe Franks to IR; WR David Moore elevated vs CIN.",
+        "score": 0,
+        "published_ct": "Sat 3:13 PM CT"
+      }
+    ],
+    "CIN": [
+      {
+        "handle": "pauldehnerjr",
+        "name": "Paul Dehner Jr.",
+        "text": "Zac Taylor says he does not expect Joe Burrow to be listed on the injury report and is good to go for Sunday after surfacing on the injury report Thursday with a ribs injury.",
+        "published_at": "2026-12-18T17:16:41.000Z",
+        "url": "https://x.com/pauldehnerjr/status/2133974744987021755",
+        "players": [
+          "Joe Burrow"
+        ],
+        "impact": "+2 Joe Burrow (ribs) off injury report, good to go at CAR.",
+        "score": 2,
+        "published_ct": "Fri 11:16 AM CT"
+      }
+    ],
+    "CLE": [
+      {
+        "handle": "JordanRaanan",
+        "name": "Jordan Raanan",
+        "text": "Shedeur Sanders making his third start straight for the Browns. The past two were at home. \n\nThe Giants have allowed 22.9 points per game at home this season compared to 25.8 on the road. https://t.co/sGWORojIFW",
+        "published_at": "2026-12-20T15:51:27.000Z",
+        "url": "https://x.com/JordanRaanan/status/2134678074281144506",
+        "players": [
+          "Shedeur Sanders"
+        ],
+        "impact": "0 Shedeur Sanders making 3rd straight start (first on the road at NYG).",
+        "score": 0,
+        "published_ct": "Sun 9:51 AM CT"
+      },
+      {
+        "handle": "MaryKayCabot",
+        "name": "Mary Kay Cabot",
+        "text": "#Browns are excited about Shedeur Sanders but letting the process play out; Quinshon Judkins will get the bulk of the RB1 reps when back: Insider --->  https://t.co/RuVDMF3uy8",
+        "published_at": "2026-12-20T15:10:04.000Z",
+        "url": "https://x.com/MaryKayCabot/status/2134667658285154557",
+        "players": [
+          "Shedeur Sanders",
+          "Quinshon Judkins"
+        ],
+        "impact": "+1 Shedeur Sanders starts again; Quinshon Judkins slated for bulk of RB1 reps when back.",
+        "score": 1,
+        "published_ct": "Sun 9:10 AM CT"
+      },
+      {
+        "handle": "MaryKayCabot",
+        "name": "Mary Kay Cabot",
+        "text": "Todd Monken said Friday he felt good about #Browns WR Denzel Boston facing the #Giants today. He cleared the concussion protocol Saturday and is listed as questionable, but he's expected to play.",
+        "published_at": "2026-12-20T14:58:29.000Z",
+        "url": "https://x.com/MaryKayCabot/status/2134664741775667548",
+        "players": [
+          "Denzel Boston"
+        ],
+        "impact": "+2 WR Denzel Boston cleared concussion protocol, expected to play at NYG.",
+        "score": 2,
+        "published_ct": "Sun 8:58 AM CT"
+      },
+      {
+        "handle": "ScottPetrak",
+        "name": "Scott Petrak",
+        "text": "Browns WR Denzel Boston has cleared concussion protocol, remains questionable for Sunday vs. Giants.\n\nBrowns elevated LB Krys Barnes and RB Hassan Haskins from the practice squad for the game.",
+        "published_at": "2026-12-19T19:04:44Z",
+        "url": "https://x.com/ScottPetrak/status/2134364326496469334",
+        "players": [
+          "Denzel Boston",
+          "Hassan Haskins"
+        ],
+        "impact": "+1 WR Denzel Boston cleared concussion protocol (still Q); RB Haskins elevated.",
+        "score": 1,
+        "published_ct": "Sat 1:04 PM CT"
+      }
+    ],
+    "DAL": [
+      {
+        "handle": "jonmachota",
+        "name": "Jon Machota",
+        "text": "The Cowboys elevated RB Jashaun Corbin and WR Anthony Smith from the practice squad for tomorrow’s game against the Rams",
+        "published_at": "2026-12-19T20:32:36.000Z",
+        "url": "https://x.com/jonmachota/status/2134386437164343317",
+        "players": [
+          "Jashaun Corbin",
+          "Anthony Smith"
+        ],
+        "impact": "0 Cowboys elevated RB Jashaun Corbin & WR Anthony Smith from PS at LAR.",
+        "score": 0,
+        "published_ct": "Sat 2:32 PM CT"
+      },
+      {
+        "handle": "toddarcher",
+        "name": "Todd Archer",
+        "text": "Jake Ferguson, KaVontae Turpin officially questionable for Sunday. https://t.co/vD7NeX5lSf",
+        "published_at": "2026-12-18T21:56:04.000Z",
+        "url": "https://x.com/toddarcher/status/2134045055681953930",
+        "players": [
+          "Jake Ferguson",
+          "KaVontae Turpin"
+        ],
+        "impact": "-1 TE Jake Ferguson & WR KaVontae Turpin officially questionable at LAR.",
+        "score": -1,
+        "published_ct": "Fri 3:56 PM CT"
+      },
+      {
+        "handle": "jonmachota",
+        "name": "Jon Machota",
+        "text": "Cowboys owner Jerry Jones on @1053thefan said they won't be playing young players in these last four games just to get them more work. \"We'll be out there doing everything we can to win these ballgames.\"",
+        "published_at": "2026-12-18T16:36:41Z",
+        "url": "https://x.com/jonmachota/status/2133964679382987145",
+        "players": [],
+        "impact": "+1 Jerry Jones: starters playing full go over final 4 games.",
+        "score": 1,
+        "published_ct": "Fri 10:36 AM CT"
+      }
+    ],
+    "DEN": [
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "#Broncos elevated Lil'Jordan Humphrey, waived Khalen Saunders",
+        "published_at": "2026-12-19T21:42:09.000Z",
+        "url": "https://x.com/AaronWilson_NFL/status/2134403939089211491",
+        "players": [
+          "Lil'Jordan Humphrey"
+        ],
+        "impact": "0 Broncos elevated WR Lil'Jordan Humphrey, waived Khalen Saunders at LV.",
+        "score": 0,
+        "published_ct": "Sat 3:42 PM CT"
+      }
+    ],
+    "DET": [
+      {
+        "handle": "AdamSchefter",
+        "name": "Adam Schefter",
+        "text": "The Lions’ starting left tackle in tonight’s critical NFC North showdown against the Minnesota Vikings -- one of the toughest defenses in football -- will be a player who at the start of this month was sitting on the couch.\n\nhttps://t.co/owT14z8Qmk",
+        "published_at": "2026-12-20T12:31:55.000Z",
+        "url": "https://x.com/AdamSchefter/status/2134627858744316147",
+        "players": [],
+        "impact": "-2 Lions starting LT tonight at MIN was unsigned at start of month — tough matchup vs Vikings pass rush.",
+        "score": -2,
+        "published_ct": "Sun 6:31 AM CT"
+      },
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "#Lions sign Jimmy Morrissey to 53, waived Seth McLaughlin, elevated Jabari Small, Cedrick Wilson",
+        "published_at": "2026-12-19T21:37:18Z",
+        "url": "https://x.com/AaronWilson_NFL/status/2134402722468184343",
+        "players": [
+          "Jabari Small",
+          "Cedrick Wilson"
+        ],
+        "impact": "0 RB Jabari Small & WR Cedrick Wilson elevated as depth behind Gibbs.",
+        "score": 0,
+        "published_ct": "Sat 3:37 PM CT"
+      },
+      {
+        "handle": "davebirkett",
+        "name": "Dave Birkett",
+        "text": "No injury designation for Lions RB Jahmyr Gibbs. He’s good to go vs the Vikings. Pacheco and Vaki are out \nhttps://t.co/zEOu1sCmmq",
+        "published_at": "2026-12-18T20:46:41.000Z",
+        "url": "https://x.com/davebirkett/status/2134027593934381331",
+        "players": [
+          "Jahmyr Gibbs",
+          "Isiah Pacheco",
+          "Sione Vaki"
+        ],
+        "impact": "+2 Jahmyr Gibbs has no injury designation (good to go); Pacheco & Vaki OUT — heavy workload for Gibbs.",
+        "score": 2,
+        "published_ct": "Fri 2:46 PM CT"
+      }
+    ],
+    "GB": [
+      {
+        "handle": "WesHod",
+        "name": "weston hodkiewicz",
+        "text": "Packers & Fins. Week 15.\n\n35 degrees right now in Green Bay, with a likely rain/snow mix at noon kickoff https://t.co/j1Ypo1BDNB",
+        "published_at": "2026-12-20T15:13:49.000Z",
+        "url": "https://x.com/WesHod/status/2134668603555541149",
+        "players": [],
+        "impact": "-1 Lambeau Field: 35°F with likely rain/snow mix at noon CT kickoff vs MIA.",
+        "score": -1,
+        "published_ct": "Sun 9:13 AM CT"
+      },
+      {
+        "handle": "WesHod",
+        "name": "Wes Hodkiewicz",
+        "text": "Packers keeping Brandon Cisse (ankle) on the 53 but will be without Karl Brooks (knee) for the rest of the regular season.",
+        "published_at": "2026-12-19T21:00:37Z",
+        "url": "https://x.com/WesHod/status/2134393488091308202",
+        "players": [
+          "Karl Brooks",
+          "Brandon Cisse"
+        ],
+        "impact": "-1 DL Karl Brooks (knee) to IR for rest of regular season.",
+        "score": -1,
+        "published_ct": "Sat 3:00 PM CT"
+      }
+    ],
+    "HOU": [
+      {
+        "handle": "RapSheet",
+        "name": "Ian Rapoport",
+        "text": "Former #Patriots DL Christian Barmore, who Houston claimed this week, is set to make his debut for his new team, the #Texans. He’s listed as questionable with a knee, but should be good to go.",
+        "published_at": "2026-12-20T12:01:49.000Z",
+        "url": "https://x.com/RapSheet/status/2134620283864801330",
+        "players": [
+          "Christian Barmore"
+        ],
+        "impact": "+1 Newly claimed DL Christian Barmore (knee, Q) set to debut vs JAX.",
+        "score": 1,
+        "published_ct": "Sun 6:01 AM CT"
+      },
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "That Oct. 18 25-yard rushing score by #Texans running back Jawhar Jordan marked just the sixth overall touchdown run for Houston this season and the last touchdown run by the AFC South franchise this year. They have gone seven consecutive games without a touchdown run, a drought that Marks the longest active streak in #NFL this season.",
+        "published_at": "2026-12-19T21:08:32Z",
+        "url": "https://x.com/AaronWilson_NFL/status/2134395480121430405",
+        "players": [
+          "Jawhar Jordan"
+        ],
+        "impact": "-1 Texans on 7-game rushing TD drought (longest active in NFL).",
+        "score": -1,
+        "published_ct": "Sat 3:08 PM CT"
+      },
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "#Texans linebacker and defensive signal caller Henry To'oTo'o, although questionable on the injury report with a hand injury and didn't practice Friday, is expected to play Sunday vs. #Jaguars\nTo'oTo'o has recorded 58 tackles, three for losses, one sack and one forced fumble.",
+        "published_at": "2026-12-19T20:59:45Z",
+        "url": "https://x.com/AaronWilson_NFL/status/2134393270994129067",
+        "players": [
+          "Henry To'oTo'o"
+        ],
+        "impact": "+1 LB Henry To'oTo'o (hand) expected to play vs JAX.",
+        "score": 1,
+        "published_ct": "Sat 2:59 PM CT"
+      }
+    ],
+    "IND": [
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "#Colts waived Carl Lawson, activated Michael Clemons, elevated Sean McKeon, Cam Sample",
+        "published_at": "2026-12-19T21:43:34.000Z",
+        "url": "https://x.com/AaronWilson_NFL/status/2134404297790033994",
+        "players": [
+          "Michael Clemons",
+          "Sean McKeon",
+          "Cam Sample"
+        ],
+        "impact": "0 Colts activated Michael Clemons, elevated Sean McKeon & Cam Sample at TEN.",
+        "score": 0,
+        "published_ct": "Sat 3:43 PM CT"
+      }
+    ],
+    "JAX": [
+      {
+        "handle": "ESPNdirocco",
+        "name": "Michael DiRocco",
+        "text": "Good news for Jaguars: No game status for LB Dennis Gardeck, S Antonio Johnson, RB Chris Rodriguez, RB Bhayshul Tuten, WR Parker Washington. QB Trevor Lawrence ruled out this morning. https://t.co/oRrJHY1ICU",
+        "published_at": "2026-12-18T21:02:21.000Z",
+        "url": "https://x.com/ESPNdirocco/status/2134031535267299664",
+        "players": [
+          "Trevor Lawrence",
+          "Bhayshul Tuten",
+          "Chris Rodriguez",
+          "Parker Washington"
+        ],
+        "impact": "-3 QB Trevor Lawrence ruled OUT at HOU; RBs Tuten & Rodriguez and WR Parker Washington have no game status.",
+        "score": -3,
+        "published_ct": "Fri 3:02 PM CT"
+      }
+    ],
+    "LAR": [
+      {
+        "handle": "RapSheet",
+        "name": "Ian Rapoport",
+        "text": "#Rams star Myles Garrett is listed as questionable with a knee injury, but told reporters this week that he’ll play today against the #Cowboys. He only practiced one day.",
+        "published_at": "2026-12-20T12:04:05.000Z",
+        "url": "https://x.com/RapSheet/status/2134620855091278028",
+        "players": [
+          "Myles Garrett"
+        ],
+        "impact": "+2 Star DE Myles Garrett (knee, Q) says he will play vs DAL despite 1 practice.",
+        "score": 2,
+        "published_ct": "Sun 6:04 AM CT"
+      },
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "#Rams elevated David Long, Jon Rhattigan",
+        "published_at": "2026-12-19T21:39:05Z",
+        "url": "https://x.com/AaronWilson_NFL/status/2134403170432418119",
+        "players": [
+          "David Long",
+          "Jon Rhattigan"
+        ],
+        "impact": "0 Rams elevate CB David Long & LB Jon Rhattigan vs DAL.",
+        "score": 0,
+        "published_ct": "Sat 3:39 PM CT"
+      }
+    ],
+    "MIA": [
+      {
+        "handle": "WesHod",
+        "name": "weston hodkiewicz",
+        "text": "Packers & Fins. Week 15.\n\n35 degrees right now in Green Bay, with a likely rain/snow mix at noon kickoff https://t.co/j1Ypo1BDNB",
+        "published_at": "2026-12-20T15:13:49.000Z",
+        "url": "https://x.com/WesHod/status/2134668603555541149",
+        "players": [],
+        "impact": "-1 Cold/wet Lambeau weather: 35°F with likely rain/snow mix at noon CT kickoff.",
+        "score": -1,
+        "published_ct": "Sun 9:13 AM CT"
+      },
+      {
+        "handle": "DavidFurones_",
+        "name": "David Furones",
+        "text": "Dolphins RB Ollie Gordon not expected to play vs. Packers due to his ankle injury, according to @RapSheet this morning. \nhttps://t.co/NAOT4SbIqc",
+        "published_at": "2026-12-20T13:50:34.000Z",
+        "url": "https://x.com/DavidFurones_/status/2134647652390248796",
+        "players": [
+          "Ollie Gordon"
+        ],
+        "impact": "-2 RB Ollie Gordon II (ankle, Q) NOT expected to play at GB.",
+        "score": -2,
+        "published_ct": "Sun 7:50 AM CT"
+      },
+      {
+        "handle": "OmarKelly",
+        "name": "Omar Kelly",
+        "text": "The Dolphins have activated quarterback Malik Willis off the injured reserve list and signed Carlos Washington Jr to the 53 man roster. \n\nThat hints that Willis will play, if not start and that Ollie Gordon II will not.",
+        "published_at": "2026-12-19T18:22:11Z",
+        "url": "https://x.com/OmarKelly/status/2134353617821774089",
+        "players": [
+          "Malik Willis",
+          "Ollie Gordon II",
+          "Carlos Washington Jr."
+        ],
+        "impact": "+1 Malik Willis activated off IR (likely plays/starts at GB); RB Washington signed hints Ollie Gordon sits.",
+        "score": 1,
+        "published_ct": "Sat 12:22 PM CT"
+      },
+      {
+        "handle": "DavidFurones_",
+        "name": "David Furones",
+        "text": "Dolphins have Malik Willis, Ollie Gordon, Zayne Anderson and Trey Moore questionable, with Dante Trader doubtful.",
+        "published_at": "2026-12-18T21:14:10Z",
+        "url": "https://x.com/DavidFurones_/status/2134034509116878917",
+        "players": [
+          "Malik Willis",
+          "Ollie Gordon II",
+          "Dante Trader Jr."
+        ],
+        "impact": "-1 Willis & Gordon questionable; S Dante Trader doubtful at GB.",
+        "score": -1,
+        "published_ct": "Fri 3:14 PM CT"
+      }
+    ],
+    "MIN": [
+      {
+        "handle": "RapSheet",
+        "name": "Ian Rapoport",
+        "text": "#Vikings TE TJ Hockenson, questionable with a chest injury and an illness, is slated to play tonight vs the #Lions, source says.",
+        "published_at": "2026-12-20T12:05:43.000Z",
+        "url": "https://x.com/RapSheet/status/2134621265285779652",
+        "players": [
+          "T.J. Hockenson"
+        ],
+        "impact": "+2 TE T.J. Hockenson (chest/illness, Q) slated to play tonight vs DET.",
+        "score": 2,
+        "published_ct": "Sun 6:05 AM CT"
+      },
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "#Vikings elevate Keshawn Banks",
+        "published_at": "2026-12-19T21:44:38.000Z",
+        "url": "https://x.com/AaronWilson_NFL/status/2134404565759901716",
+        "players": [
+          "Keshawn Banks"
+        ],
+        "impact": "0 Vikings elevated Keshawn Banks for SNF vs DET.",
+        "score": 0,
+        "published_ct": "Sat 3:44 PM CT"
+      },
+      {
+        "handle": "BenGoessling",
+        "name": "Ben Goessling",
+        "text": "Vikings injury report vs. Lions:\n\nT.J. Hockenson is questionable with his chest injury, though Kevin O’Connell said he got some work in today. \n\nHe’s the only player with an injury designation.",
+        "published_at": "2026-12-18T19:09:39Z",
+        "url": "https://x.com/BenGoessling/status/2134003176449663342",
+        "players": [
+          "T.J. Hockenson"
+        ],
+        "impact": "-1 T.J. Hockenson (chest) questionable vs DET; rest of roster clean.",
+        "score": -1,
+        "published_ct": "Fri 1:09 PM CT"
+      },
+      {
+        "handle": "alec_lewis",
+        "name": "Alec Lewis",
+        "text": "Vikings TE T.J. Hockenson is QUESTIONABLE, per Kevin O’Connell. \n\nReturner Myles Price & CB Isaiah Rodgers are good to go.",
+        "published_at": "2026-12-18T19:09:29.000Z",
+        "url": "https://x.com/alec_lewis/status/2134003134464979359",
+        "players": [
+          "T.J. Hockenson",
+          "Isaiah Rodgers",
+          "Myles Price"
+        ],
+        "impact": "+1 CB Isaiah Rodgers & returner Myles Price good to go vs DET.",
+        "score": 1,
+        "published_ct": "Fri 1:09 PM CT"
+      }
+    ],
+    "NE": [
+      {
+        "handle": "MikeReiss",
+        "name": "Mike Reiss",
+        "text": "Patriots injury report \n\n❓QUESTIONABLE: QB Tommy DeVito (chest - limited), WR DeMario Douglas (ankle/hip - limited), RB TreVeyon Henderson (illness - full)\n\n❌ OUT: QB Drake Maye (fibula), OT Caleb Lomu (knee)",
+        "published_at": "2026-12-19T20:16:03.000Z",
+        "url": "https://x.com/MikeReiss/status/2134382274237837330",
+        "players": [
+          "Drake Maye",
+          "Tommy DeVito",
+          "DeMario Douglas",
+          "TreVeyon Henderson",
+          "Caleb Lomu"
+        ],
+        "impact": "-3 QB Drake Maye (fibula) & OT Caleb Lomu OUT for MNF at KC; DeVito, Douglas & Henderson questionable.",
+        "score": -3,
+        "published_ct": "Sat 2:16 PM CT"
+      },
+      {
+        "handle": "MikeReiss",
+        "name": "Mike Reiss",
+        "text": "OC Josh McDaniels on RB TreVeyon Henderson: \"Great to have him reincorporated into our group. Love the kid ... Eager to have him get back involved in the actual game, and the schemes, and the things that he does for us. And look forward to seeing that on Monday night.\"",
+        "published_at": "2026-12-19T19:28:41.000Z",
+        "url": "https://x.com/MikeReiss/status/2134370351349915800",
+        "players": [
+          "TreVeyon Henderson"
+        ],
+        "impact": "+1 OC Josh McDaniels eager to get RB TreVeyon Henderson (full practice, Q) back in the mix MNF at KC.",
+        "score": 1,
+        "published_ct": "Sat 1:28 PM CT"
+      }
+    ],
+    "NO": [
+      {
+        "handle": "AaronWilson_NFL",
+        "name": "Aaron Wilson",
+        "text": "#Saints elevate Jalen Moreno-Cropper, Zamir White",
+        "published_at": "2026-12-19T21:45:07.000Z",
+        "url": "https://x.com/AaronWilson_NFL/status/2134404688627859667",
+        "players": [
+          "Zamir White",
+          "Jalen Moreno-Cropper"
+        ],
+        "impact": "0 Saints elevated RB Zamir White & WR Jalen Moreno-Cropper at TB.",
+        "score": 0,
+        "published_ct": "Sat 3:45 PM CT"
+      }
+    ],
+    "NYG": [
+      {
+        "handle": "JordanRaanan",
+        "name": "Jordan Raanan",
+        "text": "This is the game that TE Theo Johnson is back in the mix. Thomas Fidone jumped him on the depth chart the past few weeks but the Giants are turning back to Johnson on Sunday vs. the Browns. \n\nJohnson had 45 catches for 528 yards with 5 TDs last year. He has just six catches for 78 yards with a TD this season.",
+        "published_at": "2026-12-20T16:13:05.000Z",
+        "url": "https://x.com/JordanRaanan/status/2134683517959209076",
+        "players": [
+          "Theo Johnson",
+          "Thomas Fidone"
+        ],
+        "impact": "+2 TE Theo Johnson back in the mix vs CLE after Fidone jumped him.",
+        "score": 2,
+        "published_ct": "Sun 10:13 AM CT"
+      },
+      {
+        "handle": "JordanRaanan",
+        "name": "Jordan Raanan",
+        "text": "QB1 and RB1 with J.J. McCarthy and Cam Skattebo. \n\nThe Giants are trying to snap a two-game skid with them leading the way Sunday against the Browns. Expect a lot of Skattebo and the run game. OC Matt Nagy used the phrase “persistence over resistance.” https://t.co/xWViFWE6Wu",
+        "published_at": "2026-12-20T15:44:32.000Z",
+        "url": "https://x.com/JordanRaanan/status/2134676332625920185",
+        "players": [
+          "Cam Skattebo",
+          "J.J. McCarthy"
+        ],
+        "impact": "+2 Expect heavy Cam Skattebo & run-game volume with J.J. McCarthy vs CLE.",
+        "score": 2,
+        "published_ct": "Sun 9:44 AM CT"
+      },
+      {
+        "handle": "JordanRaanan",
+        "name": "Jordan Raanan",
+        "text": "The Giants reshaped offensive line is expected to have John Michael Schmitz at center and Josh Sills at right guard, per source. It will be Sills' first career start. \n\nNew York had just two missed games because of injury from its starting offensive line this season. But with Bryan Hudson out for the season and Sisi Mauigoa dealing with a shoulder problem these are the changes in an important game vs. the Browns.",
+        "published_at": "2026-12-20T12:22:23.000Z",
+        "url": "https://x.com/JordanRaanan/status/2134625457949512165",
+        "players": [
+          "John Michael Schmitz",
+          "Josh Sills"
+        ],
+        "impact": "-1 Reshaped Giants OL: Schmitz at C, Josh Sills making 1st career start at RG.",
+        "score": -1,
+        "published_ct": "Sun 6:22 AM CT"
+      },
+      {
+        "handle": "JordanRaanan",
+        "name": "Jordan Raanan",
+        "text": "The Giants officially elevated Ben Sauls on Saturday from the proactive squad to kick Sunday vs. Browns.",
+        "published_at": "2026-12-19T21:40:23.000Z",
+        "url": "https://x.com/JordanRaanan/status/2134403496900464861",
+        "players": [
+          "Ben Sauls"
+        ],
+        "impact": "0 Giants elevated K Ben Sauls from PS to kick vs CLE.",
+        "score": 0,
+        "published_ct": "Sat 3:40 PM CT"
+      }
+    ],
+    "NYJ": [
+      {
+        "handle": "RichCimini",
+        "name": "Rich Cimini",
+        "text": "Jets roster moves: They activated T Max Mitchell and LB Marcelino McCrary- Ball from IR, team announces. #Jets",
+        "published_at": "2026-12-19T21:06:37.000Z",
+        "url": "https://x.com/RichCimini/status/2134394997885800589",
+        "players": [
+          "Max Mitchell",
+          "Marcelino McCrary-Ball"
+        ],
+        "impact": "+1 Activated T Max Mitchell & LB Marcelino McCrary-Ball from IR at ARI.",
+        "score": 1,
+        "published_ct": "Sat 3:06 PM CT"
+      },
+      {
+        "handle": "RichCimini",
+        "name": "Rich Cimini",
+        "text": "Jets injury report: Looks like Mitchell and McCrary-Ball could come off IR. Once again, every starter is healthy. #Jets https://t.co/uI0z4GDfNl",
+        "published_at": "2026-12-18T22:12:04.000Z",
+        "url": "https://x.com/RichCimini/status/2134049080418669010",
+        "players": [],
+        "impact": "+2 Every Jets starter is healthy entering ARI matchup.",
+        "score": 2,
+        "published_ct": "Fri 4:12 PM CT"
+      }
+    ],
+    "PIT": [
+      {
+        "handle": "MarkKaboly",
+        "name": "Mark Kaboly",
+        "text": "Chris Boswell was officially downgraded to OUT.",
+        "published_at": "2026-12-20T16:04:15.000Z",
+        "url": "https://x.com/MarkKaboly/status/2134681291916538249",
+        "players": [
+          "Chris Boswell",
+          "Michael Badgley"
+        ],
+        "impact": "-2 K Chris Boswell (back) officially downgraded to OUT vs BAL; Michael Badgley handles kicking.",
+        "score": -2,
+        "published_ct": "Sun 10:04 AM CT"
+      },
+      {
+        "handle": "bepryor",
+        "name": "Brooke Pryor",
+        "text": "Inactives in about 30 min, but it’s trending toward Badgley handling kicking duties for the Steelers https://t.co/FBy9fjbT9S",
+        "published_at": "2026-12-20T15:56:34.000Z",
+        "url": "https://x.com/bepryor/status/2134679359487082538",
+        "players": [
+          "Michael Badgley",
+          "Chris Boswell"
+        ],
+        "impact": "-1 Newly signed K Michael Badgley trending to kick for PIT vs BAL.",
+        "score": -1,
+        "published_ct": "Sun 9:56 AM CT"
+      },
+      {
+        "handle": "bepryor",
+        "name": "Brooke Pryor",
+        "text": "Steelers keeping their kicking options open for Sunday and elevate K Michael Badgley to the Active/Inactive Roster from the PS.\n\nTeam also elevated linebacker Marte Mapu",
+        "published_at": "2026-12-19T20:48:29Z",
+        "url": "https://x.com/bepryor/status/2134390436710040055",
+        "players": [
+          "Chris Boswell",
+          "Michael Badgley",
+          "Marte Mapu"
+        ],
+        "impact": "-1 Chris Boswell (back) questionable vs BAL; K Michael Badgley elevated.",
+        "score": -1,
+        "published_ct": "Sat 2:48 PM CT"
+      }
+    ],
+    "TB": [
+      {
+        "handle": "AdamSchefter",
+        "name": "Adam Schefter",
+        "text": "Bucs continue to try to give Bucky Irving all the resources he needs, just as they did last season when the running back experienced a similar situation that did not play out publicly with multiple social media posts. https://t.co/FOLggZE8cW",
+        "published_at": "2026-12-20T13:25:35.000Z",
+        "url": "https://x.com/AdamSchefter/status/2134641365489447325",
+        "players": [
+          "Bucky Irving"
+        ],
+        "impact": "-2 Bucky Irving remains away as Bucs provide support.",
+        "score": -2,
+        "published_ct": "Sun 7:25 AM CT"
+      },
+      {
+        "handle": "gregauman",
+        "name": "Greg Auman",
+        "text": "Bucs are not making any practice squad elevations, so they'll dress only two running backs vs. Saints in Sean Tucker and Josh Williams. Means they value depth more at other positions.",
+        "published_at": "2026-12-19T21:17:31.000Z",
+        "url": "https://x.com/gregauman/status/2134397741476495869",
+        "players": [
+          "Sean Tucker",
+          "Josh Williams",
+          "Bucky Irving"
+        ],
+        "impact": "+2 Bucs dressing only 2 RBs vs NO — Sean Tucker & Josh Williams (no PS elevations; Bucky Irving out).",
+        "score": 2,
+        "published_ct": "Sat 3:17 PM CT"
+      },
+      {
+        "handle": "gregauman",
+        "name": "Greg Auman",
+        "text": "Bowles says Alex Anzalone has shown progress and will be questionable for Sunday. Bucky Irving, Antoine Winfield and Justin Skule ruled out. He feels good about Chris Godwin playing Sunday.",
+        "published_at": "2026-12-18T17:10:12Z",
+        "url": "https://x.com/gregauman/status/2133973115596366216",
+        "players": [
+          "Chris Godwin",
+          "Antoine Winfield Jr.",
+          "Alex Anzalone"
+        ],
+        "impact": "+1 Chris Godwin expected to play vs NO; Winfield OUT.",
+        "score": 1,
+        "published_ct": "Fri 11:10 AM CT"
+      },
+      {
+        "handle": "gregauman",
+        "name": "Greg Auman",
+        "text": "Bucs officially rule out Bucky Irving for Sunday's game vs. Saints. \"All available resources\" there to help him with \"full support and assistance.\"",
+        "published_at": "2026-12-18T16:31:26Z",
+        "url": "https://x.com/gregauman/status/2133963356780593293",
+        "players": [
+          "Bucky Irving"
+        ],
+        "impact": "-3 RB Bucky Irving officially ruled OUT vs NO.",
+        "score": -3,
+        "published_ct": "Fri 10:31 AM CT"
+      }
+    ],
+    "TEN": [
+      {
+        "handle": "PaulKuharskyNFL",
+        "name": "Paul Kuharsky",
+        "text": "Peter Skoronski is activated off IR.\n\nKJ Osborn is signed to the 53.\n\nErick Hallett and Garrett Dellinger are waived. #Titans",
+        "published_at": "2026-12-19T21:01:33.000Z",
+        "url": "https://x.com/PaulKuharskyNFL/status/2134393725484986729",
+        "players": [
+          "Peter Skoronski",
+          "KJ Osborn"
+        ],
+        "impact": "+2 Starting LG Peter Skoronski activated off IR; WR KJ Osborn signed to 53 vs IND.",
+        "score": 2,
+        "published_ct": "Sat 3:01 PM CT"
+      },
+      {
+        "handle": "PaulKuharskyNFL",
+        "name": "Paul Kuharsky",
+        "text": "Truman Jones is OUT.",
+        "published_at": "2026-12-18T17:53:28.000Z",
+        "url": "https://x.com/PaulKuharskyNFL/status/2133984003149676813",
+        "players": [
+          "Truman Jones"
+        ],
+        "impact": "-1 Truman Jones ruled OUT vs IND.",
+        "score": -1,
+        "published_ct": "Fri 11:53 AM CT"
+      }
+    ],
+    "WSH": [
+      {
+        "handle": "RapSheet",
+        "name": "Ian Rapoport",
+        "text": "#Commanders WR Antonio Williams, coming back from knee surgery, is likely to play today, sources say. A quick recovery.",
+        "published_at": "2026-12-20T12:00:40.000Z",
+        "url": "https://x.com/RapSheet/status/2134619992763355258",
+        "players": [
+          "Antonio Williams"
+        ],
+        "impact": "+2 WR Antonio Williams (knee surgery, Q) likely to play today vs ATL.",
+        "score": 2,
+        "published_ct": "Sun 6:00 AM CT"
+      },
+      {
+        "handle": "john_keim",
+        "name": "John Keim",
+        "text": "The Commanders placed WR Dyami Brown on injured reserve and signed WR Jaden Bradley to the active roster. \n\nA reminder: WR Antonio Williams is expected to play Sunday. Listed as questionable but was told “he looked great” Friday.",
+        "published_at": "2026-12-19T21:04:38.000Z",
+        "url": "https://x.com/john_keim/status/2134394498704925115",
+        "players": [
+          "Dyami Brown",
+          "Antonio Williams",
+          "Jaden Bradley"
+        ],
+        "impact": "-1 WR Dyami Brown to IR; Antonio Williams expected to play vs ATL.",
+        "score": -1,
+        "published_ct": "Sat 3:04 PM CT"
+      },
+      {
+        "handle": "john_keim",
+        "name": "John Keim",
+        "text": "Quinn said that WR Antonio Williams had a good week and looked good today. Nothing official yet on his status for Sunday but clear optimism.\n\nRuled out for Sunday: WR Dyami Brown and DL Charles Omenihu.",
+        "published_at": "2026-12-18T17:38:53Z",
+        "url": "https://x.com/john_keim/status/2133980334652084265",
+        "players": [
+          "Dyami Brown",
+          "Charles Omenihu",
+          "Antonio Williams"
+        ],
+        "impact": "-1 WR Dyami Brown & DL Charles Omenihu OUT vs ATL.",
+        "score": -1,
+        "published_ct": "Fri 11:38 AM CT"
+      },
+      {
+        "handle": "john_keim",
+        "name": "John Keim",
+        "text": "Dan Quinn said Brandon Aiyuk would not be activated for Sunday; Adam Peters had told @JunksRadio earlier today \"probably not going to go.\"",
+        "published_at": "2026-12-18T17:38:09.000Z",
+        "url": "https://x.com/john_keim/status/2133980146558452007",
+        "players": [
+          "Brandon Aiyuk"
+        ],
+        "impact": "-2 Brandon Aiyuk will NOT be activated for Sunday vs ATL.",
+        "score": -2,
+        "published_ct": "Fri 11:38 AM CT"
+      }
+    ]
+  }
+}

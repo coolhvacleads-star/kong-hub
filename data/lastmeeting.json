@@ -1,0 +1,3065 @@
+{
+ "generated_at": "2026-12-25T04:44:45Z",
+ "season": 2026,
+ "week": 16,
+ "rule": "Most recent completed meeting between the two teams in the 12 months before this game's kickoff (regular season or playoffs).",
+ "games": {
+  "GB@CHI": {
+   "away": "GB",
+   "home": "CHI",
+   "kickoff_utc": "2026-12-25T18:00Z",
+   "window_start_utc": "2025-12-25T18:00Z",
+   "found": true,
+   "meeting": {
+    "espn_id": "401872990",
+    "date_utc": "2026-10-11T17:00Z",
+    "season": 2026,
+    "round": "2026 regular season · Week 5",
+    "away": "CHI",
+    "home": "GB",
+    "away_score": 7,
+    "home_score": 31,
+    "periods": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "linescore": {
+     "away": [
+      0,
+      7,
+      0,
+      0
+     ],
+     "home": [
+      7,
+      7,
+      9,
+      8
+     ]
+    },
+    "venue": "Lambeau Field",
+    "venue_city": "Green Bay, WI",
+    "neutral_site": false,
+    "team_stats": {
+     "CHI": {
+      "total_yards": 246,
+      "plays": 68,
+      "yards_per_play": 3.6,
+      "net_passing_yards": 165,
+      "comp_att": "23/40",
+      "rushing_yards": 81,
+      "rushing_attempts": 24,
+      "first_downs": 17,
+      "third_down": "4-14",
+      "turnovers": 5,
+      "sacks_yards_lost": "4-30",
+      "penalties": "3-20",
+      "possession": "29:36"
+     },
+     "GB": {
+      "total_yards": 428,
+      "plays": 59,
+      "yards_per_play": 7.3,
+      "net_passing_yards": 358,
+      "comp_att": "25/31",
+      "rushing_yards": 70,
+      "rushing_attempts": 26,
+      "first_downs": 18,
+      "third_down": "4-12",
+      "turnovers": 0,
+      "sacks_yards_lost": "2-9",
+      "penalties": "4-25",
+      "possession": "30:24"
+     }
+    },
+    "players": {
+     "CHI": {
+      "passing": [
+       {
+        "name": "Case Keenum",
+        "pos": "QB",
+        "c_att": "11/19",
+        "yds": 108,
+        "td": 0,
+        "int": 1,
+        "sacks": "2-13",
+        "rating": 52.1
+       },
+       {
+        "name": "Tyson Bagent",
+        "pos": "QB",
+        "c_att": "12/21",
+        "yds": 87,
+        "td": 0,
+        "int": 2,
+        "sacks": "2-17",
+        "rating": 27.4
+       }
+      ],
+      "rushing": [
+       {
+        "name": "D'Andre Swift",
+        "pos": "RB",
+        "car": 9,
+        "yds": 43,
+        "td": 1,
+        "long": 12
+       },
+       {
+        "name": "Tyson Bagent",
+        "pos": "QB",
+        "car": 3,
+        "yds": 17,
+        "td": 0,
+        "long": 7
+       },
+       {
+        "name": "Zavion Thomas",
+        "pos": "WR",
+        "car": 1,
+        "yds": 11,
+        "td": 0,
+        "long": 11
+       },
+       {
+        "name": "Roschon Johnson",
+        "pos": "RB",
+        "car": 5,
+        "yds": 6,
+        "td": 0,
+        "long": 3
+       }
+      ],
+      "receiving": [
+       {
+        "name": "Luther Burden III",
+        "pos": "WR",
+        "rec": 4,
+        "tgt": 6,
+        "yds": 47,
+        "td": 0
+       },
+       {
+        "name": "Rome Odunze",
+        "pos": "WR",
+        "rec": 3,
+        "tgt": 9,
+        "yds": 40,
+        "td": 0
+       },
+       {
+        "name": "Roschon Johnson",
+        "pos": "RB",
+        "rec": 5,
+        "tgt": 7,
+        "yds": 34,
+        "td": 0
+       },
+       {
+        "name": "D'Andre Swift",
+        "pos": "RB",
+        "rec": 4,
+        "tgt": 5,
+        "yds": 30,
+        "td": 0
+       },
+       {
+        "name": "Colston Loveland",
+        "pos": "TE",
+        "rec": 2,
+        "tgt": 5,
+        "yds": 19,
+        "td": 0
+       },
+       {
+        "name": "Zavion Thomas",
+        "pos": "WR",
+        "rec": 1,
+        "tgt": 1,
+        "yds": 11,
+        "td": 0
+       }
+      ]
+     },
+     "GB": {
+      "passing": [
+       {
+        "name": "Jordan Love",
+        "pos": "QB",
+        "c_att": "25/31",
+        "yds": 367,
+        "td": 2,
+        "int": 0,
+        "sacks": "2-9",
+        "rating": 137.5
+       }
+      ],
+      "rushing": [
+       {
+        "name": "MarShawn Lloyd",
+        "pos": "RB",
+        "car": 10,
+        "yds": 31,
+        "td": 2,
+        "long": 10
+       },
+       {
+        "name": "Kaleb Johnson",
+        "pos": "RB",
+        "car": 7,
+        "yds": 26,
+        "td": 0,
+        "long": 23
+       },
+       {
+        "name": "Pierre Strong Jr.",
+        "pos": "RB",
+        "car": 5,
+        "yds": 7,
+        "td": 0,
+        "long": 5
+       },
+       {
+        "name": "Jordan Love",
+        "pos": "QB",
+        "car": 1,
+        "yds": 6,
+        "td": 0,
+        "long": 6
+       }
+      ],
+      "receiving": [
+       {
+        "name": "Christian Watson",
+        "pos": "WR",
+        "rec": 6,
+        "tgt": 8,
+        "yds": 143,
+        "td": 2
+       },
+       {
+        "name": "Matthew Golden",
+        "pos": "WR",
+        "rec": 6,
+        "tgt": 7,
+        "yds": 123,
+        "td": 0
+       },
+       {
+        "name": "Tucker Kraft",
+        "pos": "TE",
+        "rec": 5,
+        "tgt": 5,
+        "yds": 64,
+        "td": 0
+       },
+       {
+        "name": "Bo Melton",
+        "pos": "WR",
+        "rec": 3,
+        "tgt": 4,
+        "yds": 20,
+        "td": 0
+       },
+       {
+        "name": "Pierre Strong Jr.",
+        "pos": "RB",
+        "rec": 3,
+        "tgt": 4,
+        "yds": 11,
+        "td": 0
+       },
+       {
+        "name": "MarShawn Lloyd",
+        "pos": "RB",
+        "rec": 1,
+        "tgt": 2,
+        "yds": 6,
+        "td": 0
+       }
+      ]
+     }
+    },
+    "weather": {
+     "roof": "outdoors",
+     "temp_f": 74,
+     "wind_mph": 12,
+     "temp_wind_source": "Open-Meteo historical archive (observed, kickoff hour)",
+     "gust_mph": 27,
+     "precip_in_game": 0.0,
+     "conditions": "Clear",
+     "precip_source": "Open-Meteo historical archive (observed, kickoff through +3 h)"
+    },
+    "injury_report": {
+     "CHI": [
+      {
+       "name": "Keyshaun Elliott",
+       "pos": "LB",
+       "status": "Out",
+       "injury": "Quadricep"
+      },
+      {
+       "name": "Kyle Monangai",
+       "pos": "RB",
+       "status": "Out",
+       "injury": "Thumb"
+      },
+      {
+       "name": "Caleb Williams",
+       "pos": "QB",
+       "status": "Questionable",
+       "injury": "Hamstring"
+      },
+      {
+       "name": "Kyler Gordon",
+       "pos": "CB",
+       "status": "Questionable",
+       "injury": "Calf"
+      },
+      {
+       "name": "Noah Sewell",
+       "pos": "LB",
+       "status": "Questionable",
+       "injury": "Achilles"
+      },
+      {
+       "name": "Shemar Turner",
+       "pos": "DE",
+       "status": "Questionable",
+       "injury": "Knee"
+      }
+     ],
+     "GB": [
+      {
+       "name": "Chris Brooks",
+       "pos": "RB",
+       "status": "Out",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Savion Williams",
+       "pos": "WR",
+       "status": "Out",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Aaron Banks",
+       "pos": "G",
+       "status": "Doubtful",
+       "injury": "Knee"
+      },
+      {
+       "name": "Jacob Monk",
+       "pos": "C",
+       "status": "Doubtful",
+       "injury": "Quadricep"
+      },
+      {
+       "name": "Anthony Campbell",
+       "pos": "DT",
+       "status": "Questionable",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Jager Burton",
+       "pos": "C",
+       "status": "Questionable",
+       "injury": "Back"
+      },
+      {
+       "name": "Javon Hargrave",
+       "pos": "DT",
+       "status": "Questionable",
+       "injury": "Toe"
+      }
+     ]
+    },
+    "inactives": {
+     "GB": [
+      {
+       "name": "Anthony Campbell",
+       "pos": "DL"
+      },
+      {
+       "name": "Aaron Banks",
+       "pos": "OL"
+      },
+      {
+       "name": "Donovan Jennings",
+       "pos": "OL"
+      },
+      {
+       "name": "Jacob Monk",
+       "pos": "OL"
+      }
+     ],
+     "CHI": [
+      {
+       "name": "Jamree Kromah",
+       "pos": "DL"
+      },
+      {
+       "name": "Jayden Loving",
+       "pos": "DL"
+      },
+      {
+       "name": "Keyshaun Elliott",
+       "pos": "LB"
+      },
+      {
+       "name": "Ozzy Trapilo",
+       "pos": "OL"
+      },
+      {
+       "name": "Caleb Williams",
+       "pos": "QB"
+      },
+      {
+       "name": "Kyle Monangai",
+       "pos": "RB"
+      }
+     ]
+    },
+    "sources": {
+     "box_score": "ESPN game summary 401872990",
+     "injuries": "nflverse injury report for that week (official game status)",
+     "inactives": "nflverse weekly rosters, status INA for that week",
+     "did_not_play": "nflverse weekly rosters (INA), injury report + snap counts (0 snaps), depth charts (sub)"
+    },
+    "nflverse_game_id": "2026_05_CHI_GB",
+    "did_not_play": {
+     "CHI": [
+      {
+       "name": "Kyler Gordon",
+       "pos": "CB",
+       "sub": null
+      },
+      {
+       "name": "Jamree Kromah",
+       "pos": "DE",
+       "sub": null
+      },
+      {
+       "name": "Shemar Turner",
+       "pos": "DE",
+       "sub": null
+      },
+      {
+       "name": "Jayden Loving",
+       "pos": "DT",
+       "sub": null
+      },
+      {
+       "name": "Keyshaun Elliott",
+       "pos": "MLB",
+       "sub": null
+      },
+      {
+       "name": "Caleb Williams",
+       "pos": "QB",
+       "sub": "Tyson Bagent"
+      },
+      {
+       "name": "Kyle Monangai",
+       "pos": "RB",
+       "sub": null
+      },
+      {
+       "name": "Ozzy Trapilo",
+       "pos": "T",
+       "sub": "Theo Benedet"
+      }
+     ],
+     "GB": [
+      {
+       "name": "Jacob Monk",
+       "pos": "C",
+       "sub": null
+      },
+      {
+       "name": "Jager Burton",
+       "pos": "C",
+       "sub": null
+      },
+      {
+       "name": "Anthony Campbell",
+       "pos": "DT",
+       "sub": null
+      },
+      {
+       "name": "Aaron Banks",
+       "pos": "G",
+       "sub": "Laken Tomlinson"
+      },
+      {
+       "name": "Donovan Jennings",
+       "pos": "G",
+       "sub": null
+      },
+      {
+       "name": "Chris Brooks",
+       "pos": "RB",
+       "sub": null
+      },
+      {
+       "name": "Savion Williams",
+       "pos": "WR",
+       "sub": null
+      }
+     ]
+    },
+    "did_not_play_depth_chart": "2026-10-11T13:56:31Z"
+   }
+  },
+  "BUF@DEN": {
+   "away": "BUF",
+   "home": "DEN",
+   "kickoff_utc": "2026-12-25T21:30Z",
+   "window_start_utc": "2025-12-25T21:30Z",
+   "found": true,
+   "meeting": {
+    "espn_id": "401772982",
+    "date_utc": "2026-01-17T21:30Z",
+    "season": 2025,
+    "round": "2025 season · AFC Divisional Playoffs",
+    "away": "BUF",
+    "home": "DEN",
+    "away_score": 30,
+    "home_score": 33,
+    "periods": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "OT"
+    ],
+    "linescore": {
+     "away": [
+      7,
+      3,
+      7,
+      13,
+      0
+     ],
+     "home": [
+      3,
+      17,
+      3,
+      7,
+      3
+     ]
+    },
+    "venue": "Empower Field at Mile High",
+    "venue_city": "Denver, CO",
+    "neutral_site": false,
+    "team_stats": {
+     "BUF": {
+      "total_yards": 449,
+      "plays": 78,
+      "yards_per_play": 5.8,
+      "net_passing_yards": 266,
+      "comp_att": "25/39",
+      "rushing_yards": 183,
+      "rushing_attempts": 36,
+      "first_downs": 28,
+      "third_down": "10-15",
+      "turnovers": 5,
+      "sacks_yards_lost": "3-17",
+      "penalties": "5-68",
+      "possession": "40:58"
+     },
+     "DEN": {
+      "total_yards": 349,
+      "plays": 68,
+      "yards_per_play": 5.1,
+      "net_passing_yards": 279,
+      "comp_att": "26/46",
+      "rushing_yards": 70,
+      "rushing_attempts": 22,
+      "first_downs": 22,
+      "third_down": "8-16",
+      "turnovers": 1,
+      "sacks_yards_lost": "0-0",
+      "penalties": "3-20",
+      "possession": "29:18"
+     }
+    },
+    "players": {
+     "BUF": {
+      "passing": [
+       {
+        "name": "Josh Allen",
+        "pos": "QB",
+        "c_att": "25/39",
+        "yds": 283,
+        "td": 3,
+        "int": 2,
+        "sacks": "3-17",
+        "rating": 90
+       }
+      ],
+      "rushing": [
+       {
+        "name": "James Cook III",
+        "pos": "RB",
+        "car": 24,
+        "yds": 117,
+        "td": 0,
+        "long": 24
+       },
+       {
+        "name": "Josh Allen",
+        "pos": "QB",
+        "car": 12,
+        "yds": 66,
+        "td": 0,
+        "long": 26
+       }
+      ],
+      "receiving": [
+       {
+        "name": "Dalton Kincaid",
+        "pos": "TE",
+        "rec": 6,
+        "tgt": 6,
+        "yds": 83,
+        "td": 1
+       },
+       {
+        "name": "Khalil Shakir",
+        "pos": "WR",
+        "rec": 7,
+        "tgt": 9,
+        "yds": 75,
+        "td": 0
+       },
+       {
+        "name": "Ray Davis",
+        "pos": "RB",
+        "rec": 2,
+        "tgt": 2,
+        "yds": 33,
+        "td": 0
+       },
+       {
+        "name": "Dawson Knox",
+        "pos": "TE",
+        "rec": 3,
+        "tgt": 5,
+        "yds": 32,
+        "td": 0
+       },
+       {
+        "name": "James Cook III",
+        "pos": "RB",
+        "rec": 2,
+        "tgt": 3,
+        "yds": 24,
+        "td": 0
+       },
+       {
+        "name": "Brandin Cooks",
+        "pos": "WR",
+        "rec": 2,
+        "tgt": 6,
+        "yds": 20,
+        "td": 0
+       }
+      ]
+     },
+     "DEN": {
+      "passing": [
+       {
+        "name": "Bo Nix",
+        "pos": "QB",
+        "c_att": "26/46",
+        "yds": 279,
+        "td": 3,
+        "int": 1,
+        "sacks": "0-0",
+        "rating": 87.1
+       }
+      ],
+      "rushing": [
+       {
+        "name": "Bo Nix",
+        "pos": "QB",
+        "car": 12,
+        "yds": 29,
+        "td": 0,
+        "long": 11
+       },
+       {
+        "name": "Jaleel McLaughlin",
+        "pos": "RB",
+        "car": 4,
+        "yds": 21,
+        "td": 0,
+        "long": 13
+       },
+       {
+        "name": "RJ Harvey",
+        "pos": "RB",
+        "car": 6,
+        "yds": 20,
+        "td": 0,
+        "long": 12
+       }
+      ],
+      "receiving": [
+       {
+        "name": "Marvin Mims Jr.",
+        "pos": "WR",
+        "rec": 8,
+        "tgt": 8,
+        "yds": 93,
+        "td": 1
+       },
+       {
+        "name": "Courtland Sutton",
+        "pos": "WR",
+        "rec": 4,
+        "tgt": 9,
+        "yds": 53,
+        "td": 0
+       },
+       {
+        "name": "RJ Harvey",
+        "pos": "RB",
+        "rec": 5,
+        "tgt": 6,
+        "yds": 46,
+        "td": 0
+       },
+       {
+        "name": "Lil'Jordan Humphrey",
+        "pos": "WR",
+        "rec": 2,
+        "tgt": 5,
+        "yds": 33,
+        "td": 1
+       },
+       {
+        "name": "Pat Bryant",
+        "pos": "WR",
+        "rec": 3,
+        "tgt": 3,
+        "yds": 32,
+        "td": 0
+       },
+       {
+        "name": "Evan Engram",
+        "pos": "TE",
+        "rec": 1,
+        "tgt": 3,
+        "yds": 7,
+        "td": 0
+       }
+      ]
+     }
+    },
+    "weather": {
+     "roof": "outdoors",
+     "temp_f": 36,
+     "wind_mph": 5,
+     "temp_wind_source": "nflverse games.csv (recorded game-time weather)",
+     "gust_mph": 15,
+     "precip_in_game": 0.0,
+     "conditions": "Mostly clear",
+     "precip_source": "Open-Meteo historical archive (observed, kickoff through +3 h)"
+    },
+    "injury_report": {
+     "BUF": [
+      {
+       "name": "Jordan Poyer",
+       "pos": "S",
+       "status": "Out",
+       "injury": "Hamstring"
+      },
+      {
+       "name": "Maxwell Hairston",
+       "pos": "CB",
+       "status": "Out",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Tyrell Shavers",
+       "pos": "WR",
+       "status": "Out",
+       "injury": "Knee"
+      },
+      {
+       "name": "Curtis Samuel",
+       "pos": "WR",
+       "status": "Questionable",
+       "injury": "Elbow"
+      },
+      {
+       "name": "Damar Hamlin",
+       "pos": "S",
+       "status": "Questionable",
+       "injury": "Pectoral"
+      },
+      {
+       "name": "Ed Oliver",
+       "pos": "DT",
+       "status": "Questionable",
+       "injury": "Biceps"
+      },
+      {
+       "name": "Terrel Bernard",
+       "pos": "LB",
+       "status": "Questionable",
+       "injury": "Calf"
+      },
+      {
+       "name": "Ty Johnson",
+       "pos": "RB",
+       "status": "Questionable",
+       "injury": "Ankle"
+      }
+     ],
+     "DEN": [
+      {
+       "name": "Drew Sanders",
+       "pos": "LB",
+       "status": "Out",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Lucas Krull",
+       "pos": "TE",
+       "status": "Out",
+       "injury": "Foot"
+      }
+     ]
+    },
+    "inactives": {
+     "BUF": [
+      {
+       "name": "Jordan Poyer",
+       "pos": "DB"
+      },
+      {
+       "name": "Maxwell Hairston",
+       "pos": "DB"
+      },
+      {
+       "name": "Phidarian Mathis",
+       "pos": "DL"
+      },
+      {
+       "name": "Terrel Bernard",
+       "pos": "LB"
+      },
+      {
+       "name": "Tylan Grable",
+       "pos": "OL"
+      },
+      {
+       "name": "Ty Johnson",
+       "pos": "RB"
+      },
+      {
+       "name": "Keleki Latu",
+       "pos": "TE"
+      }
+     ],
+     "DEN": [
+      {
+       "name": "Reese Taylor",
+       "pos": "DB"
+      },
+      {
+       "name": "Sai'vion Jones",
+       "pos": "DL"
+      },
+      {
+       "name": "Karene Reid",
+       "pos": "LB"
+      },
+      {
+       "name": "Que Robinson",
+       "pos": "LB"
+      },
+      {
+       "name": "Sam Ehlinger",
+       "pos": "QB"
+      },
+      {
+       "name": "Caleb Lohner",
+       "pos": "TE"
+      },
+      {
+       "name": "Elijah Moore",
+       "pos": "WR"
+      }
+     ]
+    },
+    "sources": {
+     "box_score": "ESPN game summary 401772982",
+     "injuries": "nflverse injury report for that week (official game status)",
+     "inactives": "nflverse weekly rosters, status INA for that week",
+     "did_not_play": "nflverse weekly rosters (INA), injury report + snap counts (0 snaps), depth charts (sub)"
+    },
+    "nflverse_game_id": "2025_20_BUF_DEN",
+    "did_not_play": {
+     "BUF": [
+      {
+       "name": "Maxwell Hairston",
+       "pos": "CB",
+       "sub": null
+      },
+      {
+       "name": "Phidarian Mathis",
+       "pos": "DT",
+       "sub": null
+      },
+      {
+       "name": "Terrel Bernard",
+       "pos": "MLB",
+       "sub": null
+      },
+      {
+       "name": "Ty Johnson",
+       "pos": "RB",
+       "sub": null
+      },
+      {
+       "name": "Damar Hamlin",
+       "pos": "SS",
+       "sub": null
+      },
+      {
+       "name": "Jordan Poyer",
+       "pos": "SS",
+       "sub": "Cam Lewis"
+      },
+      {
+       "name": "Tylan Grable",
+       "pos": "T",
+       "sub": null
+      },
+      {
+       "name": "Keleki Latu",
+       "pos": "TE",
+       "sub": null
+      },
+      {
+       "name": "Tyrell Shavers",
+       "pos": "WR",
+       "sub": null
+      }
+     ],
+     "DEN": [
+      {
+       "name": "Reese Taylor",
+       "pos": "CB",
+       "sub": null
+      },
+      {
+       "name": "Sai'vion Jones",
+       "pos": "DE",
+       "sub": null
+      },
+      {
+       "name": "Karene Reid",
+       "pos": "ILB",
+       "sub": null
+      },
+      {
+       "name": "Drew Sanders",
+       "pos": "OLB",
+       "sub": null
+      },
+      {
+       "name": "Que Robinson",
+       "pos": "OLB",
+       "sub": null
+      },
+      {
+       "name": "Sam Ehlinger",
+       "pos": "QB",
+       "sub": null
+      },
+      {
+       "name": "Caleb Lohner",
+       "pos": "TE",
+       "sub": null
+      },
+      {
+       "name": "Lucas Krull",
+       "pos": "TE",
+       "sub": null
+      },
+      {
+       "name": "Elijah Moore",
+       "pos": "WR",
+       "sub": null
+      }
+     ]
+    },
+    "did_not_play_depth_chart": "2026-01-17T07:16:00Z"
+   }
+  },
+  "LAR@SEA": {
+   "away": "LAR",
+   "home": "SEA",
+   "kickoff_utc": "2026-12-26T01:15Z",
+   "window_start_utc": "2025-12-26T01:15Z",
+   "found": true,
+   "meeting": {
+    "espn_id": "401772987",
+    "date_utc": "2026-01-25T23:30Z",
+    "season": 2025,
+    "round": "2025 season · NFC Championship",
+    "away": "LAR",
+    "home": "SEA",
+    "away_score": 27,
+    "home_score": 31,
+    "periods": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "linescore": {
+     "away": [
+      3,
+      10,
+      14,
+      0
+     ],
+     "home": [
+      10,
+      7,
+      14,
+      0
+     ]
+    },
+    "venue": "Lumen Field",
+    "venue_city": "Seattle, WA",
+    "neutral_site": false,
+    "team_stats": {
+     "LAR": {
+      "total_yards": 479,
+      "plays": 58,
+      "yards_per_play": 8.3,
+      "net_passing_yards": 365,
+      "comp_att": "22/35",
+      "rushing_yards": 114,
+      "rushing_attempts": 22,
+      "first_downs": 26,
+      "third_down": "1-8",
+      "turnovers": 1,
+      "sacks_yards_lost": "1-9",
+      "penalties": "4-30",
+      "possession": "28:10"
+     },
+     "SEA": {
+      "total_yards": 396,
+      "plays": 65,
+      "yards_per_play": 6.1,
+      "net_passing_yards": 321,
+      "comp_att": "25/36",
+      "rushing_yards": 75,
+      "rushing_attempts": 26,
+      "first_downs": 24,
+      "third_down": "7-13",
+      "turnovers": 0,
+      "sacks_yards_lost": "3-25",
+      "penalties": "6-50",
+      "possession": "31:50"
+     }
+    },
+    "players": {
+     "LAR": {
+      "passing": [
+       {
+        "name": "Matthew Stafford",
+        "pos": "QB",
+        "c_att": "22/35",
+        "yds": 374,
+        "td": 3,
+        "int": 0,
+        "sacks": "1-9",
+        "rating": 127.6
+       }
+      ],
+      "rushing": [
+       {
+        "name": "Blake Corum",
+        "pos": "RB",
+        "car": 9,
+        "yds": 55,
+        "td": 0,
+        "long": 19
+       },
+       {
+        "name": "Kyren Williams",
+        "pos": "RB",
+        "car": 10,
+        "yds": 39,
+        "td": 0,
+        "long": 11
+       },
+       {
+        "name": "Matthew Stafford",
+        "pos": "QB",
+        "car": 2,
+        "yds": 16,
+        "td": 0,
+        "long": 13
+       },
+       {
+        "name": "Puka Nacua",
+        "pos": "WR",
+        "car": 1,
+        "yds": 4,
+        "td": 0,
+        "long": 4
+       }
+      ],
+      "receiving": [
+       {
+        "name": "Puka Nacua",
+        "pos": "WR",
+        "rec": 9,
+        "tgt": 14,
+        "yds": 165,
+        "td": 1
+       },
+       {
+        "name": "Davante Adams",
+        "pos": "WR",
+        "rec": 4,
+        "tgt": 6,
+        "yds": 89,
+        "td": 1
+       },
+       {
+        "name": "Colby Parkinson",
+        "pos": "TE",
+        "rec": 3,
+        "tgt": 4,
+        "yds": 62,
+        "td": 0
+       },
+       {
+        "name": "Blake Corum",
+        "pos": "RB",
+        "rec": 3,
+        "tgt": 3,
+        "yds": 24,
+        "td": 0
+       },
+       {
+        "name": "Kyren Williams",
+        "pos": "RB",
+        "rec": 2,
+        "tgt": 2,
+        "yds": 22,
+        "td": 1
+       },
+       {
+        "name": "Tyler Higbee",
+        "pos": "TE",
+        "rec": 1,
+        "tgt": 1,
+        "yds": 12,
+        "td": 0
+       }
+      ]
+     },
+     "SEA": {
+      "passing": [
+       {
+        "name": "Sam Darnold",
+        "pos": "QB",
+        "c_att": "25/36",
+        "yds": 346,
+        "td": 3,
+        "int": 0,
+        "sacks": "3-25",
+        "rating": 127.8
+       }
+      ],
+      "rushing": [
+       {
+        "name": "Kenneth Walker III",
+        "pos": "RB",
+        "car": 19,
+        "yds": 62,
+        "td": 1,
+        "long": 11
+       },
+       {
+        "name": "Sam Darnold",
+        "pos": "QB",
+        "car": 3,
+        "yds": 9,
+        "td": 0,
+        "long": 14
+       },
+       {
+        "name": "George Holani",
+        "pos": "RB",
+        "car": 3,
+        "yds": 4,
+        "td": 0,
+        "long": 3
+       },
+       {
+        "name": "Rashid Shaheed",
+        "pos": "WR",
+        "car": 1,
+        "yds": 0,
+        "td": 0,
+        "long": 0
+       }
+      ],
+      "receiving": [
+       {
+        "name": "Jaxon Smith-Njigba",
+        "pos": "WR",
+        "rec": 10,
+        "tgt": 12,
+        "yds": 153,
+        "td": 1
+       },
+       {
+        "name": "Rashid Shaheed",
+        "pos": "WR",
+        "rec": 1,
+        "tgt": 3,
+        "yds": 51,
+        "td": 0
+       },
+       {
+        "name": "Kenneth Walker III",
+        "pos": "RB",
+        "rec": 4,
+        "tgt": 4,
+        "yds": 49,
+        "td": 0
+       },
+       {
+        "name": "Cooper Kupp",
+        "pos": "WR",
+        "rec": 4,
+        "tgt": 6,
+        "yds": 36,
+        "td": 1
+       },
+       {
+        "name": "George Holani",
+        "pos": "RB",
+        "rec": 3,
+        "tgt": 4,
+        "yds": 27,
+        "td": 0
+       },
+       {
+        "name": "Jake Bobo",
+        "pos": "WR",
+        "rec": 1,
+        "tgt": 2,
+        "yds": 17,
+        "td": 1
+       }
+      ]
+     }
+    },
+    "weather": {
+     "roof": "outdoors",
+     "temp_f": 41,
+     "wind_mph": 2,
+     "temp_wind_source": "nflverse games.csv (recorded game-time weather)",
+     "gust_mph": 8,
+     "precip_in_game": 0.0,
+     "conditions": "Overcast",
+     "precip_source": "Open-Meteo historical archive (observed, kickoff through +3 h)"
+    },
+    "injury_report": {
+     "LAR": [
+      {
+       "name": "Rob Havenstein",
+       "pos": "T",
+       "status": "Out",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Byron Young",
+       "pos": "LB",
+       "status": "Questionable",
+       "injury": "Knee"
+      }
+     ],
+     "SEA": [
+      {
+       "name": "Chazz Surratt",
+       "pos": "LB",
+       "status": "Out",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Amari Kight",
+       "pos": "T",
+       "status": "Doubtful",
+       "injury": "Knee"
+      },
+      {
+       "name": "Josh Jones",
+       "pos": "T",
+       "status": "Questionable",
+       "injury": "Knee"
+      },
+      {
+       "name": "Robbie Ouzts",
+       "pos": "FB",
+       "status": "Questionable",
+       "injury": "Neck"
+      }
+     ]
+    },
+    "inactives": {
+     "LAR": [
+      {
+       "name": "Derion Kendrick",
+       "pos": "DB"
+      },
+      {
+       "name": "Larrell Murchison",
+       "pos": "DL"
+      },
+      {
+       "name": "Beaux Limmer",
+       "pos": "OL"
+      },
+      {
+       "name": "Stetson Bennett",
+       "pos": "QB"
+      },
+      {
+       "name": "Jarquez Hunter",
+       "pos": "RB"
+      },
+      {
+       "name": "Nick Vannett",
+       "pos": "TE"
+      },
+      {
+       "name": "Tutu Atwell",
+       "pos": "WR"
+      }
+     ],
+     "SEA": [
+      {
+       "name": "Jared Ivey",
+       "pos": "LB"
+      },
+      {
+       "name": "Amari Kight",
+       "pos": "OL"
+      },
+      {
+       "name": "Christian Haynes",
+       "pos": "OL"
+      },
+      {
+       "name": "Jalen Milroe",
+       "pos": "QB"
+      },
+      {
+       "name": "Robbie Ouzts",
+       "pos": "RB"
+      },
+      {
+       "name": "Velus Jones Jr.",
+       "pos": "RB"
+      },
+      {
+       "name": "Elijah Arroyo",
+       "pos": "TE"
+      }
+     ]
+    },
+    "sources": {
+     "box_score": "ESPN game summary 401772987",
+     "injuries": "nflverse injury report for that week (official game status)",
+     "inactives": "nflverse weekly rosters, status INA for that week",
+     "did_not_play": "nflverse weekly rosters (INA), injury report + snap counts (0 snaps), depth charts (sub)"
+    },
+    "nflverse_game_id": "2025_21_LA_SEA",
+    "did_not_play": {
+     "LAR": [
+      {
+       "name": "Beaux Limmer",
+       "pos": "C",
+       "sub": null
+      },
+      {
+       "name": "Derion Kendrick",
+       "pos": "CB",
+       "sub": null
+      },
+      {
+       "name": "Larrell Murchison",
+       "pos": "DE",
+       "sub": null
+      },
+      {
+       "name": "Stetson Bennett",
+       "pos": "QB",
+       "sub": null
+      },
+      {
+       "name": "Jarquez Hunter",
+       "pos": "RB",
+       "sub": null
+      },
+      {
+       "name": "Rob Havenstein",
+       "pos": "T",
+       "sub": null
+      },
+      {
+       "name": "Nick Vannett",
+       "pos": "TE",
+       "sub": null
+      },
+      {
+       "name": "Tutu Atwell",
+       "pos": "WR",
+       "sub": null
+      }
+     ],
+     "SEA": [
+      {
+       "name": "Robbie Ouzts",
+       "pos": "FB",
+       "sub": "Brady Russell"
+      },
+      {
+       "name": "Christian Haynes",
+       "pos": "G",
+       "sub": null
+      },
+      {
+       "name": "Chazz Surratt",
+       "pos": "ILB",
+       "sub": null
+      },
+      {
+       "name": "Jared Ivey",
+       "pos": "OLB",
+       "sub": null
+      },
+      {
+       "name": "Jalen Milroe",
+       "pos": "QB",
+       "sub": null
+      },
+      {
+       "name": "Velus Jones Jr.",
+       "pos": "RB",
+       "sub": null
+      },
+      {
+       "name": "Amari Kight",
+       "pos": "T",
+       "sub": null
+      },
+      {
+       "name": "Elijah Arroyo",
+       "pos": "TE",
+       "sub": null
+      }
+     ]
+    },
+    "did_not_play_depth_chart": "2026-01-25T07:18:48Z"
+   }
+  },
+  "CIN@IND": {
+   "away": "CIN",
+   "home": "IND",
+   "kickoff_utc": "2026-12-26T21:30Z",
+   "window_start_utc": "2025-12-26T21:30Z",
+   "found": false,
+   "message": "No meeting in the last 12 months"
+  },
+  "WSH@MIN": {
+   "away": "WSH",
+   "home": "MIN",
+   "kickoff_utc": "2026-12-27T01:00Z",
+   "window_start_utc": "2025-12-27T01:00Z",
+   "found": false,
+   "message": "No meeting in the last 12 months"
+  },
+  "TB@ATL": {
+   "away": "TB",
+   "home": "ATL",
+   "kickoff_utc": "2026-12-27T18:00Z",
+   "window_start_utc": "2025-12-27T18:00Z",
+   "found": true,
+   "meeting": {
+    "espn_id": "401873025",
+    "date_utc": "2026-11-01T18:00Z",
+    "season": 2026,
+    "round": "2026 regular season · Week 8",
+    "away": "ATL",
+    "home": "TB",
+    "away_score": 0,
+    "home_score": 16,
+    "periods": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "linescore": {
+     "away": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "home": [
+      6,
+      3,
+      7,
+      0
+     ]
+    },
+    "venue": "Raymond James Stadium",
+    "venue_city": "Tampa, FL",
+    "neutral_site": false,
+    "team_stats": {
+     "ATL": {
+      "total_yards": 224,
+      "plays": 52,
+      "yards_per_play": 4.3,
+      "net_passing_yards": 125,
+      "comp_att": "8/24",
+      "rushing_yards": 99,
+      "rushing_attempts": 28,
+      "first_downs": 8,
+      "third_down": "0-12",
+      "turnovers": 4,
+      "sacks_yards_lost": "0-0",
+      "penalties": "3-25",
+      "possession": "24:44"
+     },
+     "TB": {
+      "total_yards": 322,
+      "plays": 60,
+      "yards_per_play": 5.4,
+      "net_passing_yards": -2,
+      "comp_att": "0/3",
+      "rushing_yards": 324,
+      "rushing_attempts": 56,
+      "first_downs": 16,
+      "third_down": "4-13",
+      "turnovers": 1,
+      "sacks_yards_lost": "1-2",
+      "penalties": "5-40",
+      "possession": "35:16"
+     }
+    },
+    "players": {
+     "ATL": {
+      "passing": [
+       {
+        "name": "Michael Penix Jr.",
+        "pos": "QB",
+        "c_att": "8/24",
+        "yds": 125,
+        "td": 0,
+        "int": 4,
+        "sacks": "0-0",
+        "rating": 12
+       }
+      ],
+      "rushing": [
+       {
+        "name": "Bijan Robinson",
+        "pos": "RB",
+        "car": 19,
+        "yds": 76,
+        "td": 0,
+        "long": 26
+       },
+       {
+        "name": "Khalil Herbert",
+        "pos": "RB",
+        "car": 4,
+        "yds": 12,
+        "td": 0,
+        "long": 9
+       },
+       {
+        "name": "Michael Penix Jr.",
+        "pos": "QB",
+        "car": 5,
+        "yds": 11,
+        "td": 0,
+        "long": 7
+       }
+      ],
+      "receiving": [
+       {
+        "name": "Jahan Dotson",
+        "pos": "WR",
+        "rec": 2,
+        "tgt": 5,
+        "yds": 95,
+        "td": 0
+       },
+       {
+        "name": "Austin Hooper",
+        "pos": "TE",
+        "rec": 1,
+        "tgt": 1,
+        "yds": 9,
+        "td": 0
+       },
+       {
+        "name": "Drake London",
+        "pos": "WR",
+        "rec": 1,
+        "tgt": 6,
+        "yds": 8,
+        "td": 0
+       },
+       {
+        "name": "Kyle Pitts Sr.",
+        "pos": "TE",
+        "rec": 2,
+        "tgt": 5,
+        "yds": 6,
+        "td": 0
+       },
+       {
+        "name": "Olamide Zaccheaus",
+        "pos": "WR",
+        "rec": 1,
+        "tgt": 2,
+        "yds": 4,
+        "td": 0
+       },
+       {
+        "name": "Khalil Herbert",
+        "pos": "RB",
+        "rec": 1,
+        "tgt": 1,
+        "yds": 3,
+        "td": 0
+       }
+      ]
+     },
+     "TB": {
+      "passing": [
+       {
+        "name": "Baker Mayfield",
+        "pos": "QB",
+        "c_att": "0/3",
+        "yds": 0,
+        "td": 0,
+        "int": 0,
+        "sacks": "1-2",
+        "rating": 39.6
+       }
+      ],
+      "rushing": [
+       {
+        "name": "Bucky Irving",
+        "pos": "RB",
+        "car": 27,
+        "yds": 170,
+        "td": 1,
+        "long": 46
+       },
+       {
+        "name": "Kenny Gainwell",
+        "pos": "RB",
+        "car": 25,
+        "yds": 140,
+        "td": 0,
+        "long": 28
+       },
+       {
+        "name": "Baker Mayfield",
+        "pos": "QB",
+        "car": 4,
+        "yds": 14,
+        "td": 0,
+        "long": 7
+       }
+      ],
+      "receiving": [
+       {
+        "name": "Chris Godwin Jr.",
+        "pos": "WR",
+        "rec": 0,
+        "tgt": 1,
+        "yds": 0,
+        "td": 0
+       },
+       {
+        "name": "Kenny Gainwell",
+        "pos": "RB",
+        "rec": 0,
+        "tgt": 1,
+        "yds": 0,
+        "td": 0
+       },
+       {
+        "name": "Ted Hurst III",
+        "pos": "WR",
+        "rec": 0,
+        "tgt": 1,
+        "yds": 0,
+        "td": 0
+       }
+      ]
+     }
+    },
+    "weather": {
+     "roof": "outdoors",
+     "temp_f": 74,
+     "wind_mph": 10,
+     "temp_wind_source": "Open-Meteo historical archive (observed, kickoff hour)",
+     "gust_mph": 29,
+     "precip_in_game": 0.43,
+     "conditions": "Rain",
+     "precip_source": "Open-Meteo historical archive (observed, kickoff through +3 h)"
+    },
+    "injury_report": {
+     "ATL": [
+      {
+       "name": "Brian Robinson",
+       "pos": "RB",
+       "status": "Out",
+       "injury": "Hamstring"
+      },
+      {
+       "name": "Avieon Terrell",
+       "pos": "CB",
+       "status": "Questionable",
+       "injury": "Illness"
+      },
+      {
+       "name": "Beaux Collins",
+       "pos": "WR",
+       "status": "Questionable",
+       "injury": "Hip"
+      },
+      {
+       "name": "Billy Bowman Jr.",
+       "pos": "CB",
+       "status": "Questionable",
+       "injury": "Hamstring"
+      },
+      {
+       "name": "Cameron Williams",
+       "pos": "T",
+       "status": "Questionable",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Charles Snowden",
+       "pos": "DE",
+       "status": "Questionable",
+       "injury": "Back"
+      },
+      {
+       "name": "Divine Deablo",
+       "pos": "LB",
+       "status": "Questionable",
+       "injury": "Forearm"
+      },
+      {
+       "name": "Olamide Zaccheaus",
+       "pos": "WR",
+       "status": "Questionable",
+       "injury": "Shoulder"
+      },
+      {
+       "name": "Samson Ebukam",
+       "pos": "DE",
+       "status": "Questionable",
+       "injury": "Hamstring"
+      }
+     ],
+     "TB": [
+      {
+       "name": "Emeka Egbuka",
+       "pos": "WR",
+       "status": "Out",
+       "injury": "Foot"
+      },
+      {
+       "name": "Kenny Gainwell",
+       "pos": "RB",
+       "status": "Questionable",
+       "injury": "Hip"
+      },
+      {
+       "name": "Luke Goedeke",
+       "pos": "T",
+       "status": "Questionable",
+       "injury": "Calf"
+      }
+     ]
+    },
+    "inactives": {
+     "ATL": [
+      {
+       "name": "Billy Bowman Jr.",
+       "pos": "DB"
+      },
+      {
+       "name": "Robert Longerbeam",
+       "pos": "DB"
+      },
+      {
+       "name": "Divine Deablo",
+       "pos": "LB"
+      },
+      {
+       "name": "Drake Jackson",
+       "pos": "LB"
+      },
+      {
+       "name": "Andy Dalton",
+       "pos": "QB"
+      },
+      {
+       "name": "Jack Strand",
+       "pos": "QB"
+      },
+      {
+       "name": "Brian Robinson",
+       "pos": "RB"
+      }
+     ],
+     "TB": [
+      {
+       "name": "Ayden Garnes",
+       "pos": "DB"
+      },
+      {
+       "name": "DeMonte Capehart",
+       "pos": "DL"
+      },
+      {
+       "name": "Billy Schrauth",
+       "pos": "OL"
+      },
+      {
+       "name": "Luke Haggard",
+       "pos": "OL"
+      },
+      {
+       "name": "Emeka Egbuka",
+       "pos": "WR"
+      }
+     ]
+    },
+    "sources": {
+     "box_score": "ESPN game summary 401873025",
+     "injuries": "nflverse injury report for that week (official game status)",
+     "inactives": "nflverse weekly rosters, status INA for that week",
+     "did_not_play": "nflverse weekly rosters (INA), injury report + snap counts (0 snaps), depth charts (sub)"
+    },
+    "nflverse_game_id": "2026_08_ATL_TB",
+    "did_not_play": {
+     "ATL": [
+      {
+       "name": "Billy Bowman Jr.",
+       "pos": "CB",
+       "sub": "Sydney Brown"
+      },
+      {
+       "name": "Robert Longerbeam",
+       "pos": "CB",
+       "sub": null
+      },
+      {
+       "name": "Divine Deablo",
+       "pos": "ILB",
+       "sub": "Harold Perkins Jr."
+      },
+      {
+       "name": "Drake Jackson",
+       "pos": "OLB",
+       "sub": null
+      },
+      {
+       "name": "Andy Dalton",
+       "pos": "QB",
+       "sub": null
+      },
+      {
+       "name": "Jack Strand",
+       "pos": "QB",
+       "sub": null
+      },
+      {
+       "name": "Brian Robinson",
+       "pos": "RB",
+       "sub": null
+      },
+      {
+       "name": "Cameron Williams",
+       "pos": "T",
+       "sub": null
+      },
+      {
+       "name": "Beaux Collins",
+       "pos": "WR",
+       "sub": null
+      }
+     ],
+     "TB": [
+      {
+       "name": "Ayden Garnes",
+       "pos": "CB",
+       "sub": null
+      },
+      {
+       "name": "DeMonte Capehart",
+       "pos": "DT",
+       "sub": null
+      },
+      {
+       "name": "Billy Schrauth",
+       "pos": "G",
+       "sub": null
+      },
+      {
+       "name": "Luke Haggard",
+       "pos": "G",
+       "sub": null
+      },
+      {
+       "name": "Emeka Egbuka",
+       "pos": "WR",
+       "sub": "Chris Godwin Jr."
+      }
+     ]
+    },
+    "did_not_play_depth_chart": "2026-11-01T14:14:27Z"
+   }
+  },
+  "LAC@MIA": {
+   "away": "LAC",
+   "home": "MIA",
+   "kickoff_utc": "2026-12-27T18:00Z",
+   "window_start_utc": "2025-12-27T18:00Z",
+   "found": false,
+   "message": "No meeting in the last 12 months"
+  },
+  "ARI@NO": {
+   "away": "ARI",
+   "home": "NO",
+   "kickoff_utc": "2026-12-27T18:00Z",
+   "window_start_utc": "2025-12-27T18:00Z",
+   "found": false,
+   "message": "No meeting in the last 12 months"
+  },
+  "NE@NYJ": {
+   "away": "NE",
+   "home": "NYJ",
+   "kickoff_utc": "2026-12-27T18:00Z",
+   "window_start_utc": "2025-12-27T18:00Z",
+   "found": true,
+   "meeting": {
+    "espn_id": "401873001",
+    "date_utc": "2026-10-18T17:00Z",
+    "season": 2026,
+    "round": "2026 regular season · Week 6",
+    "away": "NYJ",
+    "home": "NE",
+    "away_score": 19,
+    "home_score": 26,
+    "periods": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "linescore": {
+     "away": [
+      3,
+      0,
+      10,
+      6
+     ],
+     "home": [
+      7,
+      10,
+      0,
+      9
+     ]
+    },
+    "venue": "Gillette Stadium",
+    "venue_city": "Foxborough, MA",
+    "neutral_site": false,
+    "team_stats": {
+     "NYJ": {
+      "total_yards": 324,
+      "plays": 60,
+      "yards_per_play": 5.4,
+      "net_passing_yards": 227,
+      "comp_att": "20/30",
+      "rushing_yards": 97,
+      "rushing_attempts": 27,
+      "first_downs": 21,
+      "third_down": "3-10",
+      "turnovers": 1,
+      "sacks_yards_lost": "3-25",
+      "penalties": "5-35",
+      "possession": "30:03"
+     },
+     "NE": {
+      "total_yards": 383,
+      "plays": 68,
+      "yards_per_play": 5.6,
+      "net_passing_yards": 235,
+      "comp_att": "18/32",
+      "rushing_yards": 148,
+      "rushing_attempts": 36,
+      "first_downs": 22,
+      "third_down": "8-15",
+      "turnovers": 2,
+      "sacks_yards_lost": "0-0",
+      "penalties": "5-57",
+      "possession": "29:57"
+     }
+    },
+    "players": {
+     "NYJ": {
+      "passing": [
+       {
+        "name": "Geno Smith",
+        "pos": "QB",
+        "c_att": "20/30",
+        "yds": 252,
+        "td": 1,
+        "int": 1,
+        "sacks": "3-25",
+        "rating": 89.9
+       }
+      ],
+      "rushing": [
+       {
+        "name": "Braelon Allen",
+        "pos": "RB",
+        "car": 17,
+        "yds": 78,
+        "td": 0,
+        "long": 16
+       },
+       {
+        "name": "Isaiah Davis",
+        "pos": "RB",
+        "car": 7,
+        "yds": 16,
+        "td": 0,
+        "long": 9
+       },
+       {
+        "name": "Isaiah Williams",
+        "pos": "WR",
+        "car": 1,
+        "yds": 4,
+        "td": 0,
+        "long": 4
+       },
+       {
+        "name": "Geno Smith",
+        "pos": "QB",
+        "car": 2,
+        "yds": -1,
+        "td": 0,
+        "long": 0
+       }
+      ],
+      "receiving": [
+       {
+        "name": "Omar Cooper Jr.",
+        "pos": "WR",
+        "rec": 6,
+        "tgt": 7,
+        "yds": 103,
+        "td": 1
+       },
+       {
+        "name": "Garrett Wilson",
+        "pos": "WR",
+        "rec": 4,
+        "tgt": 6,
+        "yds": 44,
+        "td": 0
+       },
+       {
+        "name": "Mason Taylor",
+        "pos": "TE",
+        "rec": 4,
+        "tgt": 6,
+        "yds": 33,
+        "td": 0
+       },
+       {
+        "name": "Braelon Allen",
+        "pos": "RB",
+        "rec": 2,
+        "tgt": 2,
+        "yds": 26,
+        "td": 0
+       },
+       {
+        "name": "Tim Patrick",
+        "pos": "WR",
+        "rec": 1,
+        "tgt": 3,
+        "yds": 15,
+        "td": 0
+       },
+       {
+        "name": "Kenyon Sadiq",
+        "pos": "TE",
+        "rec": 1,
+        "tgt": 3,
+        "yds": 12,
+        "td": 0
+       }
+      ]
+     },
+     "NE": {
+      "passing": [
+       {
+        "name": "Drake Maye",
+        "pos": "QB",
+        "c_att": "18/32",
+        "yds": 235,
+        "td": 3,
+        "int": 0,
+        "sacks": "0-0",
+        "rating": 110.8
+       }
+      ],
+      "rushing": [
+       {
+        "name": "Corey Kiner",
+        "pos": "RB",
+        "car": 11,
+        "yds": 57,
+        "td": 0,
+        "long": 12
+       },
+       {
+        "name": "Rhamondre Stevenson",
+        "pos": "RB",
+        "car": 14,
+        "yds": 36,
+        "td": 0,
+        "long": 12
+       },
+       {
+        "name": "TreVeyon Henderson",
+        "pos": "RB",
+        "car": 7,
+        "yds": 31,
+        "td": 0,
+        "long": 8
+       },
+       {
+        "name": "Drake Maye",
+        "pos": "QB",
+        "car": 4,
+        "yds": 24,
+        "td": 0,
+        "long": 21
+       }
+      ],
+      "receiving": [
+       {
+        "name": "DeMario Douglas",
+        "pos": "WR",
+        "rec": 7,
+        "tgt": 8,
+        "yds": 86,
+        "td": 1
+       },
+       {
+        "name": "Hunter Henry",
+        "pos": "TE",
+        "rec": 4,
+        "tgt": 5,
+        "yds": 48,
+        "td": 1
+       },
+       {
+        "name": "Romeo Doubs",
+        "pos": "WR",
+        "rec": 1,
+        "tgt": 1,
+        "yds": 42,
+        "td": 1
+       },
+       {
+        "name": "A.J. Brown",
+        "pos": "WR",
+        "rec": 3,
+        "tgt": 10,
+        "yds": 27,
+        "td": 0
+       },
+       {
+        "name": "Kyle Williams",
+        "pos": "WR",
+        "rec": 1,
+        "tgt": 1,
+        "yds": 12,
+        "td": 0
+       },
+       {
+        "name": "Eli Raridon",
+        "pos": "TE",
+        "rec": 1,
+        "tgt": 3,
+        "yds": 11,
+        "td": 0
+       }
+      ]
+     }
+    },
+    "weather": {
+     "roof": "outdoors",
+     "temp_f": 51,
+     "wind_mph": 2,
+     "temp_wind_source": "Open-Meteo historical archive (observed, kickoff hour)",
+     "gust_mph": 10,
+     "precip_in_game": 0.0,
+     "conditions": "Clear",
+     "precip_source": "Open-Meteo historical archive (observed, kickoff through +3 h)"
+    },
+    "injury_report": {
+     "NE": [
+      {
+       "name": "Carlton Davis III",
+       "pos": "CB",
+       "status": "Out",
+       "injury": "Neck"
+      },
+      {
+       "name": "Karon Prunty",
+       "pos": "CB",
+       "status": "Out",
+       "injury": "Hamstring"
+      },
+      {
+       "name": "A.J. Brown",
+       "pos": "WR",
+       "status": "Questionable",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Channing Canada",
+       "pos": "CB",
+       "status": "Questionable",
+       "injury": "Hamstring"
+      },
+      {
+       "name": "Christian Elliss",
+       "pos": "LB",
+       "status": "Questionable",
+       "injury": "Chest"
+      },
+      {
+       "name": "Craig Woodson",
+       "pos": "S",
+       "status": "Questionable",
+       "injury": "Shoulder"
+      },
+      {
+       "name": "Marcus Bryant",
+       "pos": "T",
+       "status": "Questionable",
+       "injury": "Ankle"
+      },
+      {
+       "name": "TreVeyon Henderson",
+       "pos": "RB",
+       "status": "Questionable",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Will Campbell",
+       "pos": "T",
+       "status": "Questionable",
+       "injury": "Knee"
+      }
+     ],
+     "NYJ": [
+      {
+       "name": "Adonai Mitchell",
+       "pos": "WR",
+       "status": "Out",
+       "injury": "Finger"
+      },
+      {
+       "name": "Breece Hall",
+       "pos": "RB",
+       "status": "Out",
+       "injury": "Quadricep"
+      },
+      {
+       "name": "Dylan Parham",
+       "pos": "G",
+       "status": "Out",
+       "injury": "Knee"
+      },
+      {
+       "name": "Joseph Ossai",
+       "pos": "DE",
+       "status": "Out",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Dane Belton",
+       "pos": "S",
+       "status": "Questionable",
+       "injury": "Knee"
+      },
+      {
+       "name": "Kenyon Sadiq",
+       "pos": "TE",
+       "status": "Questionable",
+       "injury": "Concussion"
+      },
+      {
+       "name": "Omar Cooper Jr.",
+       "pos": "WR",
+       "status": "Questionable",
+       "injury": "Ankle"
+      }
+     ]
+    },
+    "inactives": {
+     "NE": [
+      {
+       "name": "Carlton Davis III",
+       "pos": "DB"
+      },
+      {
+       "name": "Channing Canada",
+       "pos": "DB"
+      },
+      {
+       "name": "Karon Prunty",
+       "pos": "DB"
+      },
+      {
+       "name": "Dametrious Crownover",
+       "pos": "OL"
+      },
+      {
+       "name": "Behren Morton",
+       "pos": "QB"
+      },
+      {
+       "name": "Tanner Arkin",
+       "pos": "TE"
+      }
+     ],
+     "NYJ": [
+      {
+       "name": "Nahshon Wright",
+       "pos": "DB"
+      },
+      {
+       "name": "Jack Heflin",
+       "pos": "DL"
+      },
+      {
+       "name": "Joseph Ossai",
+       "pos": "LB"
+      },
+      {
+       "name": "Dylan Parham",
+       "pos": "OL"
+      },
+      {
+       "name": "Breece Hall",
+       "pos": "RB"
+      },
+      {
+       "name": "Adonai Mitchell",
+       "pos": "WR"
+      }
+     ]
+    },
+    "sources": {
+     "box_score": "ESPN game summary 401873001",
+     "injuries": "nflverse injury report for that week (official game status)",
+     "inactives": "nflverse weekly rosters, status INA for that week",
+     "did_not_play": "nflverse weekly rosters (INA), injury report + snap counts (0 snaps), depth charts (sub)"
+    },
+    "nflverse_game_id": "2026_06_NYJ_NE",
+    "did_not_play": {
+     "NYJ": [
+      {
+       "name": "Nahshon Wright",
+       "pos": "CB",
+       "sub": null
+      },
+      {
+       "name": "Jack Heflin",
+       "pos": "DT",
+       "sub": null
+      },
+      {
+       "name": "Dylan Parham",
+       "pos": "G",
+       "sub": "Jordan Meredith"
+      },
+      {
+       "name": "Joseph Ossai",
+       "pos": "OLB",
+       "sub": null
+      },
+      {
+       "name": "Breece Hall",
+       "pos": "RB",
+       "sub": "Braelon Allen"
+      },
+      {
+       "name": "Adonai Mitchell",
+       "pos": "WR",
+       "sub": null
+      }
+     ],
+     "NE": [
+      {
+       "name": "Carlton Davis III",
+       "pos": "CB",
+       "sub": null
+      },
+      {
+       "name": "Channing Canada",
+       "pos": "CB",
+       "sub": null
+      },
+      {
+       "name": "Karon Prunty",
+       "pos": "CB",
+       "sub": null
+      },
+      {
+       "name": "Behren Morton",
+       "pos": "QB",
+       "sub": null
+      },
+      {
+       "name": "Dametrious Crownover",
+       "pos": "T",
+       "sub": null
+      },
+      {
+       "name": "Marcus Bryant",
+       "pos": "T",
+       "sub": null
+      },
+      {
+       "name": "Tanner Arkin",
+       "pos": "TE",
+       "sub": null
+      }
+     ]
+    },
+    "did_not_play_depth_chart": "2026-10-18T12:02:37Z"
+   }
+  },
+  "CAR@PIT": {
+   "away": "CAR",
+   "home": "PIT",
+   "kickoff_utc": "2026-12-27T18:00Z",
+   "window_start_utc": "2025-12-27T18:00Z",
+   "found": false,
+   "message": "No meeting in the last 12 months"
+  },
+  "CLE@BAL": {
+   "away": "CLE",
+   "home": "BAL",
+   "kickoff_utc": "2026-12-27T18:00Z",
+   "window_start_utc": "2025-12-27T18:00Z",
+   "found": true,
+   "meeting": {
+    "espn_id": "401872997",
+    "date_utc": "2026-10-18T17:00Z",
+    "season": 2026,
+    "round": "2026 regular season · Week 6",
+    "away": "BAL",
+    "home": "CLE",
+    "away_score": 10,
+    "home_score": 13,
+    "periods": [
+     "1",
+     "2",
+     "3",
+     "4"
+    ],
+    "linescore": {
+     "away": [
+      10,
+      0,
+      0,
+      0
+     ],
+     "home": [
+      0,
+      0,
+      3,
+      10
+     ]
+    },
+    "venue": "Huntington Bank Field",
+    "venue_city": "Cleveland, OH",
+    "neutral_site": false,
+    "team_stats": {
+     "BAL": {
+      "total_yards": 235,
+      "plays": 57,
+      "yards_per_play": 4.1,
+      "net_passing_yards": 148,
+      "comp_att": "19/31",
+      "rushing_yards": 87,
+      "rushing_attempts": 23,
+      "first_downs": 13,
+      "third_down": "6-16",
+      "turnovers": 1,
+      "sacks_yards_lost": "3-17",
+      "penalties": "6-29",
+      "possession": "28:07"
+     },
+     "CLE": {
+      "total_yards": 237,
+      "plays": 60,
+      "yards_per_play": 4,
+      "net_passing_yards": 144,
+      "comp_att": "16/26",
+      "rushing_yards": 93,
+      "rushing_attempts": 29,
+      "first_downs": 14,
+      "third_down": "5-16",
+      "turnovers": 0,
+      "sacks_yards_lost": "5-20",
+      "penalties": "6-45",
+      "possession": "31:53"
+     }
+    },
+    "players": {
+     "BAL": {
+      "passing": [
+       {
+        "name": "Tyler Huntley",
+        "pos": "QB",
+        "c_att": "19/31",
+        "yds": 165,
+        "td": 1,
+        "int": 0,
+        "sacks": "3-17",
+        "rating": 86.1
+       }
+      ],
+      "rushing": [
+       {
+        "name": "Derrick Henry",
+        "pos": "RB",
+        "car": 17,
+        "yds": 58,
+        "td": 0,
+        "long": 17
+       },
+       {
+        "name": "Tyler Huntley",
+        "pos": "QB",
+        "car": 5,
+        "yds": 28,
+        "td": 0,
+        "long": 10
+       },
+       {
+        "name": "Zay Flowers",
+        "pos": "WR",
+        "car": 1,
+        "yds": 1,
+        "td": 0,
+        "long": 1
+       }
+      ],
+      "receiving": [
+       {
+        "name": "Zay Flowers",
+        "pos": "WR",
+        "rec": 6,
+        "tgt": 11,
+        "yds": 66,
+        "td": 0
+       },
+       {
+        "name": "Josh Cuevas",
+        "pos": "TE",
+        "rec": 4,
+        "tgt": 5,
+        "yds": 44,
+        "td": 1
+       },
+       {
+        "name": "Ja'Kobi Lane",
+        "pos": "WR",
+        "rec": 4,
+        "tgt": 5,
+        "yds": 40,
+        "td": 0
+       },
+       {
+        "name": "Justice Hill",
+        "pos": "RB",
+        "rec": 3,
+        "tgt": 3,
+        "yds": 9,
+        "td": 0
+       },
+       {
+        "name": "Mark Andrews",
+        "pos": "TE",
+        "rec": 1,
+        "tgt": 3,
+        "yds": 4,
+        "td": 0
+       },
+       {
+        "name": "Derrick Henry",
+        "pos": "RB",
+        "rec": 1,
+        "tgt": 1,
+        "yds": 2,
+        "td": 0
+       }
+      ]
+     },
+     "CLE": {
+      "passing": [
+       {
+        "name": "Deshaun Watson",
+        "pos": "QB",
+        "c_att": "16/26",
+        "yds": 164,
+        "td": 0,
+        "int": 0,
+        "sacks": "5-20",
+        "rating": 79.6
+       }
+      ],
+      "rushing": [
+       {
+        "name": "Jaleel McLaughlin",
+        "pos": "RB",
+        "car": 9,
+        "yds": 41,
+        "td": 0,
+        "long": 9
+       },
+       {
+        "name": "Deshaun Watson",
+        "pos": "QB",
+        "car": 8,
+        "yds": 29,
+        "td": 0,
+        "long": 6
+       },
+       {
+        "name": "Audric Estime",
+        "pos": "RB",
+        "car": 9,
+        "yds": 19,
+        "td": 1,
+        "long": 7
+       },
+       {
+        "name": "Michael Burton",
+        "pos": "FB",
+        "car": 1,
+        "yds": 2,
+        "td": 0,
+        "long": 2
+       }
+      ],
+      "receiving": [
+       {
+        "name": "Jerry Jeudy",
+        "pos": "WR",
+        "rec": 4,
+        "tgt": 4,
+        "yds": 69,
+        "td": 0
+       },
+       {
+        "name": "KC Concepcion",
+        "pos": "WR",
+        "rec": 4,
+        "tgt": 6,
+        "yds": 37,
+        "td": 0
+       },
+       {
+        "name": "Denzel Boston",
+        "pos": "WR",
+        "rec": 1,
+        "tgt": 5,
+        "yds": 15,
+        "td": 0
+       },
+       {
+        "name": "Jaleel McLaughlin",
+        "pos": "RB",
+        "rec": 4,
+        "tgt": 4,
+        "yds": 14,
+        "td": 0
+       },
+       {
+        "name": "Tylan Wallace",
+        "pos": "WR",
+        "rec": 1,
+        "tgt": 1,
+        "yds": 12,
+        "td": 0
+       },
+       {
+        "name": "Harold Fannin Jr.",
+        "pos": "TE",
+        "rec": 1,
+        "tgt": 3,
+        "yds": 9,
+        "td": 0
+       }
+      ]
+     }
+    },
+    "weather": {
+     "roof": "outdoors",
+     "temp_f": 57,
+     "wind_mph": 8,
+     "temp_wind_source": "Open-Meteo historical archive (observed, kickoff hour)",
+     "gust_mph": 13,
+     "precip_in_game": 0.0,
+     "conditions": "Clear",
+     "precip_source": "Open-Meteo historical archive (observed, kickoff through +3 h)"
+    },
+    "injury_report": {
+     "BAL": [
+      {
+       "name": "Broderick Washington",
+       "pos": "DE",
+       "status": "Out",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Cam Jurgens",
+       "pos": "C",
+       "status": "Out",
+       "injury": "Concussion"
+      },
+      {
+       "name": "Lamar Jackson",
+       "pos": "QB",
+       "status": "Out",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Matthew Hibner",
+       "pos": "TE",
+       "status": "Out",
+       "injury": "Hand"
+      },
+      {
+       "name": "Andrew Vorhees",
+       "pos": "G",
+       "status": "Questionable",
+       "injury": "Foot"
+      },
+      {
+       "name": "Emery Jones Jr.",
+       "pos": "G",
+       "status": "Questionable",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Ja'Kobi Lane",
+       "pos": "WR",
+       "status": "Questionable",
+       "injury": "Wrist"
+      }
+     ],
+     "CLE": [
+      {
+       "name": "Dillon Gabriel",
+       "pos": "QB",
+       "status": "Out",
+       "injury": "Back"
+      },
+      {
+       "name": "Dylan Sampson",
+       "pos": "RB",
+       "status": "Out",
+       "injury": "Knee"
+      },
+      {
+       "name": "Kalia Davis",
+       "pos": "DT",
+       "status": "Out",
+       "injury": "Quadricep"
+      },
+      {
+       "name": "Mike Hall Jr.",
+       "pos": "DT",
+       "status": "Out",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Teven Jenkins",
+       "pos": "G",
+       "status": "Out",
+       "injury": "Back"
+      },
+      {
+       "name": "Carson Schwesinger",
+       "pos": "LB",
+       "status": "Questionable",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Derek Barnett",
+       "pos": "DE",
+       "status": "Questionable",
+       "injury": "Ankle"
+      },
+      {
+       "name": "Mason Graham",
+       "pos": "DT",
+       "status": "Questionable",
+       "injury": "Knee"
+      },
+      {
+       "name": "Quinshon Judkins",
+       "pos": "RB",
+       "status": "Questionable",
+       "injury": "Ankle"
+      }
+     ]
+    },
+    "inactives": {
+     "BAL": [
+      {
+       "name": "K'Von Wallace",
+       "pos": "DB"
+      },
+      {
+       "name": "Broderick Washington",
+       "pos": "DL"
+      },
+      {
+       "name": "Andrew Vorhees",
+       "pos": "OL"
+      },
+      {
+       "name": "Cam Jurgens",
+       "pos": "OL"
+      },
+      {
+       "name": "Lamar Jackson",
+       "pos": "QB"
+      },
+      {
+       "name": "Matthew Hibner",
+       "pos": "TE"
+      },
+      {
+       "name": "Elijah Sarratt",
+       "pos": "WR"
+      }
+     ],
+     "CLE": [
+      {
+       "name": "Noah Igbinoghene",
+       "pos": "DB"
+      },
+      {
+       "name": "Mason Graham",
+       "pos": "DL"
+      },
+      {
+       "name": "Mike Hall Jr.",
+       "pos": "DL"
+      },
+      {
+       "name": "Parker Brailsford",
+       "pos": "OL"
+      },
+      {
+       "name": "Teven Jenkins",
+       "pos": "OL"
+      },
+      {
+       "name": "Taylen Green",
+       "pos": "QB"
+      },
+      {
+       "name": "Quinshon Judkins",
+       "pos": "RB"
+      }
+     ]
+    },
+    "sources": {
+     "box_score": "ESPN game summary 401872997",
+     "injuries": "nflverse injury report for that week (official game status)",
+     "inactives": "nflverse weekly rosters, status INA for that week",
+     "did_not_play": "nflverse weekly rosters (INA), injury report + snap counts (0 snaps), depth charts (sub)"
+    },
+    "nflverse_game_id": "2026_06_BAL_CLE",
+    "did_not_play": {
+     "BAL": [
+      {
+       "name": "Cam Jurgens",
+       "pos": "C",
+       "sub": "Olaivavega Ioane"
+      },
+      {
+       "name": "Broderick Washington",
+       "pos": "DE",
+       "sub": null
+      },
+      {
+       "name": "K'Von Wallace",
+       "pos": "FS",
+       "sub": null
+      },
+      {
+       "name": "Andrew Vorhees",
+       "pos": "G",
+       "sub": null
+      },
+      {
+       "name": "Lamar Jackson",
+       "pos": "QB",
+       "sub": "Tyler Huntley"
+      },
+      {
+       "name": "Matthew Hibner",
+       "pos": "TE",
+       "sub": null
+      },
+      {
+       "name": "Elijah Sarratt",
+       "pos": "WR",
+       "sub": null
+      }
+     ],
+     "CLE": [
+      {
+       "name": "Parker Brailsford",
+       "pos": "C",
+       "sub": null
+      },
+      {
+       "name": "Noah Igbinoghene",
+       "pos": "CB",
+       "sub": null
+      },
+      {
+       "name": "Kalia Davis",
+       "pos": "DT",
+       "sub": null
+      },
+      {
+       "name": "Mason Graham",
+       "pos": "DT",
+       "sub": "Adin Huntington"
+      },
+      {
+       "name": "Mike Hall Jr.",
+       "pos": "DT",
+       "sub": null
+      },
+      {
+       "name": "Teven Jenkins",
+       "pos": "G",
+       "sub": null
+      },
+      {
+       "name": "Dillon Gabriel",
+       "pos": "QB",
+       "sub": null
+      },
+      {
+       "name": "Taylen Green",
+       "pos": "QB",
+       "sub": null
+      },
+      {
+       "name": "Dylan Sampson",
+       "pos": "RB",
+       "sub": null
+      },
+      {
+       "name": "Quinshon Judkins",
+       "pos": "RB",
+       "sub": "Jaleel McLaughlin"
+      }
+     ]
+    },
+    "did_not_play_depth_chart": "2026-10-18T12:02:37Z"
+   }
+  },
+  "TEN@LV": {
+   "away": "TEN",
+   "home": "LV",
+   "kickoff_utc": "2026-12-27T21:05Z",
+   "window_start_utc": "2025-12-27T21:05Z",
+   "found": false,
+   "message": "No meeting in the last 12 months"
+  },
+  "SF@KC": {
+   "away": "SF",
+   "home": "KC",
+   "kickoff_utc": "2026-12-27T21:25Z",
+   "window_start_utc": "2025-12-27T21:25Z",
+   "found": false,
+   "message": "No meeting in the last 12 months"
+  },
+  "JAX@DAL": {
+   "away": "JAX",
+   "home": "DAL",
+   "kickoff_utc": "2026-12-28T01:20Z",
+   "window_start_utc": "2025-12-28T01:20Z",
+   "found": false,
+   "message": "No meeting in the last 12 months"
+  },
+  "NYG@DET": {
+   "away": "NYG",
+   "home": "DET",
+   "kickoff_utc": "2026-12-29T01:15Z",
+   "window_start_utc": "2025-12-29T01:15Z",
+   "found": false,
+   "message": "No meeting in the last 12 months"
+  }
+ },
+ "did_not_play_note": "Didn't Play = game-day inactives plus injury-report players with 0 snaps. Subbed by = next player on the depth chart at that spot who played snaps, only when the missing player was the top available player there."
+}

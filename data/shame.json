@@ -1,0 +1,37 @@
+{
+  "title": "Hall of Shame",
+  "subtitle": "Nick's do-not-bet list. Display only.",
+  "updated": "2026-12-25",
+  "entries": [
+    {
+      "id": "caleb-williams",
+      "name": "Caleb Williams",
+      "team": "CHI",
+      "pos": "QB",
+      "image": "img/shame-caleb.jpg",
+      "caption": "HALL OF SHAME · DO NOT BET",
+      "reason": "5 carries, 6 yards on Christmas Day vs GB when Nick needed 15. Benched until further notice.",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "baker-mayfield-emeka-egbuka",
+      "name": "Baker Mayfield & Emeka Egbuka",
+      "team": "TB",
+      "pos": "QB/WR",
+      "image": "img/shame-baker-egbuka.jpg",
+      "caption": "HALL OF SHAME · DO NOT BET",
+      "reason": "Inducted into the Hall of Shame — do not bet.",
+      "added": "2026-12-25"
+    },
+    {
+      "id": "omar-cooper-jr",
+      "name": "Omar Cooper Jr.",
+      "team": "",
+      "pos": "",
+      "image": null,
+      "caption": "DO NOT BET",
+      "reason": "Nick's standing do-not-bet list — never again.",
+      "added": "2026-12-25"
+    }
+  ]
+}

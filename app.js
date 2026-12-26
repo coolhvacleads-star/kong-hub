@@ -3166,7 +3166,7 @@ function render() {
   if (typeof closeAllTips === "function") closeAllTips();
   setTimeout(updateBackBtn, 0);
   const reviewWeek = state.review && state.review.week ? state.review.week : "";
-  const title = { home: "Home", scriptpick: "Game Script", statspick: "Team & Player Stats", stats: (state.statsFor && state.statsFor.name ? state.statsFor.name + " · Season stats" : "Season stats"), board: "Board", games: "Matchups", match: "Matchup", calc: "Calculator", bankroll: "Bankroll", slip: "Bet slip", review: reviewWeek ? ("Week " + reviewWeek + " Review") : "Review", streaks: "Alt streaks", warroom: "War Room", juicy: "Juicy Matchup", locker: lockerTitle(), refs: refsTitle(), notes: "Notes", player: state.player || "Player" };
+  const title = { home: "Home", scriptpick: "Game Script", statspick: "Team & Player Stats", stats: (state.statsFor && state.statsFor.name ? state.statsFor.name + " · Season stats" : "Season stats"), board: "Board", games: "Matchups", match: "Matchup", calc: "Calculator", bankroll: "Bankroll", slip: "Bet slip", review: reviewWeek ? ("Week " + reviewWeek + " Review") : "Review", streaks: "Alt streaks", warroom: "War Room", juicy: "Juicy Matchup", locker: lockerTitle(), refs: refsTitle(), notes: "Notes", shame: "Hall of Shame", player: state.player || "Player" };
   const live = document.getElementById("week-live");
   if (live && state.data) live.textContent = "WEEK " + state.data.week + " LIVE SIM";
   document.getElementById("title").textContent = title[state.tab] || "Board";
@@ -3199,7 +3199,7 @@ function render() {
     updateHomeBtn();
     return;
   }
-  if (!state.data && state.tab !== "notes") {
+  if (!state.data && state.tab !== "notes" && state.tab !== "shame") {
     app.textContent = "The week file did not load. Use Refresh when a new JSON is published.";
     return;
   }
@@ -3221,6 +3221,7 @@ function render() {
   else if (state.tab === "warroom") renderWarRoom(app);
   else if (state.tab === "locker") renderLocker(app);
   else if (state.tab === "refs") renderRefs(app);
+  else if (state.tab === "shame") renderShame(app);
   else if (state.tab === "juicy") renderJuicy(app);
   else if (state.tab === "stats") renderStats(app);
   else if (state.tab === "scriptpick" || state.tab === "statspick") renderGamePicker(app, state.tab === "scriptpick" ? "script" : "stats");
@@ -8067,6 +8068,7 @@ if (!window.__kongTipBound) {
     refs: "<rect x='6' y='3' width='12' height='18' rx='2'/><path d='M6 8h12M6 12h12M6 16h12'/>",
     review: "<path d='M4 19V5'/><path d='M4 19h16'/><path d='M8 15l3-4 3 2 4-6'/>",
     notes: "<path d='M6 3h9l5 5v13H6z'/><path d='M15 3v5h5'/><path d='M8 12h8M8 16h6'/>",
+    shame: "<circle cx='12' cy='12' r='9'/><path d='M5.6 5.6l12.8 12.8'/>",
     slip: "<path d='M7 3h10a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z'/>",
   };
 })();
@@ -8219,6 +8221,7 @@ function renderHome(app) {
     { key: "locker", icon: "locker", title: "Locker Room Chatter", sub: "32 teams \u00b7 beat notes, pressers and usage", a: "#A855F7", b: "#6366F1", on: () => navTo("locker") },
     { key: "refs", icon: "refs", title: "Refs", sub: "Referee tendencies and flags per game", a: "#EAB308", b: "#F97316", on: () => navTo("refs") },
     { key: "review", icon: "review", title: "Review", sub: "How last week's picks graded", a: "#64748B", b: "#3B82F6", on: () => navTo("review") },
+    { key: "shame", icon: "shame", title: "\u{1F6AB} Hall of Shame", sub: "Do-not-bet list \u00b7 Caleb, Baker & Egbuka, Omar Cooper Jr.", a: "#EF4444", b: "#7F1D1D", on: () => navTo("shame") },
     { key: "notes", icon: "notes", title: "Notes", sub: "Send Kong a note or idea \u00b7 saved in the hub", a: "#F43F5E", b: "#A855F7", on: () => navTo("notes") },
     { key: "slip", icon: "slip", title: "Bet Slip", sub: slipN ? slipN + " leg" + (slipN === 1 ? "" : "s") + " on your slip" : "Your saved legs", a: "#06B6D4", b: "#10B981", on: () => navTo("slip") },
   ];
@@ -9833,3 +9836,89 @@ function renderLineMatchup(app, game) {
   wrap.append(det);
   app.append(wrap);
 }
+
+// ==== Hall of Shame (Nick, 12/25): do-not-bet wall. data/shame.json drives the cards; add/remove entries there. Display only, not in the sim or picks. ====
+const SHAME = { data: null, loading: false, error: false };
+function shameEnsure() {
+  if (SHAME.data || SHAME.loading) return;
+  SHAME.loading = true;
+  fetch("data/shame.json", { cache: "no-store" }).then(res => res.ok ? res.json() : null).then(data => {
+    SHAME.data = data && Array.isArray(data.entries) ? data : { entries: [] };
+    SHAME.error = !data;
+    SHAME.loading = false;
+    if (state.tab === "shame") render();
+  }).catch(() => { SHAME.loading = false; SHAME.error = true; SHAME.data = { entries: [] }; if (state.tab === "shame") render(); });
+}
+function shameEl(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+function shameSetSrc(img, src) {
+  // Image files pushed through the text-only GitHub tool land as base64 text; decode those, use real JPEGs as-is.
+  img.src = src;
+  fetch(src, { cache: "no-store" }).then(res => res.ok ? res.arrayBuffer() : null).then(buf => {
+    if (!buf) return;
+    const b = new Uint8Array(buf);
+    if (b[0] === 0xFF && b[1] === 0xD8) return;
+    const txt = new TextDecoder().decode(b).trim();
+    if (/^\/9j\//.test(txt) || /^iVBOR/.test(txt)) img.src = (txt.startsWith("iVBOR") ? "data:image/png;base64," : "data:image/jpeg;base64,") + txt;
+  }).catch(() => {});
+}
+function renderShame(app) {
+  shameEnsure();
+  const wrap = shameEl("section", "shame");
+  const head = shameEl("div", "shame-head");
+  head.append(shameEl("span", "shame-kicker", "DO NOT BET LIST"));
+  head.append(shameEl("h2", "", "\u{1F6AB} Hall of Shame"));
+  head.append(shameEl("p", "shame-sub", "Players Nick benched. No props on these until Nick clears them."));
+  wrap.append(head);
+  const d = SHAME.data;
+  if (!d) { wrap.append(shameEl("p", "shame-muted", "Loading the Hall of Shame\u2026")); app.append(wrap); return; }
+  if (SHAME.error) wrap.append(shameEl("p", "shame-muted", "Hall of Shame list did not load. Tap Refresh."));
+  const grid = shameEl("div", "shame-grid");
+  (d.entries || []).forEach(e => {
+    const card = shameEl("article", "shame-card" + (e.image ? "" : " shame-text"));
+    if (e.image) {
+      const fig = shameEl("div", "shame-img");
+      const img = document.createElement("img");
+      shameSetSrc(img, e.image);
+      img.alt = e.name + " \u00b7 Hall of Shame";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.onerror = () => { fig.classList.add("shame-img-missing"); fig.textContent = "\u{1F6AB}"; };
+      fig.append(img);
+      fig.append(shameEl("span", "shame-stamp", "DO NOT BET"));
+      card.append(fig);
+    } else {
+      const ph = shameEl("div", "shame-img shame-ph");
+      ph.append(shameEl("span", "shame-ph-ico", "\u{1F6AB}"));
+      ph.append(shameEl("span", "shame-stamp", "DO NOT BET"));
+      card.append(ph);
+    }
+    const body = shameEl("div", "shame-body");
+    body.append(shameEl("h3", "", e.name || ""));
+    const meta = [e.team, e.pos].filter(Boolean).join(" \u00b7 ");
+    if (meta) body.append(shameEl("span", "shame-meta", meta));
+    body.append(shameEl("p", "shame-reason", e.reason || ""));
+    if (e.added) body.append(shameEl("span", "shame-added", "Inducted " + e.added));
+    card.append(body);
+    grid.append(card);
+  });
+  if (!(d.entries || []).length && !SHAME.error) grid.append(shameEl("p", "shame-muted", "Nobody is in the Hall of Shame right now."));
+  wrap.append(grid);
+  app.append(wrap);
+}
+(function shameInstallNav() {
+  const nav = document.querySelector("nav");
+  if (!nav || nav.querySelector('button[data-tab="shame"]')) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.dataset.tab = "shame";
+  btn.innerHTML = "<svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='9'/><path d='M5.6 5.6l12.8 12.8'/></svg><span>Shame</span>";
+  const slip = nav.querySelector('button[data-tab="slip"]');
+  if (slip) nav.insertBefore(btn, slip); else nav.append(btn);
+  btn.onclick = () => navTo("shame");
+  document.body.classList.add("has-shame-tab");
+})();

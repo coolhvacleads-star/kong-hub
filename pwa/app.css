@@ -2847,3 +2847,27 @@ html { scroll-padding-bottom: 0; }
 .lx-meetings { margin: 8px 0; padding: 8px 10px; border-radius: 12px; background: rgba(7,11,20,0.45); color: #E2E8F0; font-size: 13px; }
 .lx-meet-title { font-weight: 900; color: #FDE68A; }
 .lx-table td, .lx-table th { font-size: 13px; }
+
+/* ==== Hall of Shame (sw v104) ==== */
+body.has-shame-tab nav { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+nav button[data-tab="shame"].on { background: linear-gradient(180deg, rgba(239, 68, 68, 0.35), rgba(127, 29, 29, 0.25)); }
+.shame { display: flex; flex-direction: column; gap: 14px; padding-bottom: 12px; }
+.shame-head { padding: 16px; border-radius: 18px; border: 1px solid rgba(239, 68, 68, 0.45); background: linear-gradient(135deg, rgba(127, 29, 29, 0.55), rgba(17, 25, 42, 0.9)); }
+.shame-kicker { font-family: "JetBrains Mono", monospace; font-size: 11px; letter-spacing: 2px; color: #FCA5A5; }
+.shame-head h2 { margin: 4px 0 6px; font-family: "Space Grotesk", sans-serif; font-size: 30px; color: #fff; }
+.shame-sub { margin: 0; color: #FECACA; font-size: 14px; }
+.shame-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.shame-card { border-radius: 18px; overflow: hidden; border: 1px solid rgba(239, 68, 68, 0.4); background: rgba(17, 25, 42, 0.92); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); display: flex; flex-direction: column; }
+.shame-img { position: relative; background: #0B1120; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; }
+.shame-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shame-img-missing { font-size: 64px; }
+.shame-ph { background: repeating-linear-gradient(135deg, #1f0d12 0 14px, #2a0f16 14px 28px); flex-direction: column; }
+.shame-ph-ico { font-size: 84px; line-height: 1; filter: drop-shadow(0 6px 14px rgba(0,0,0,.6)); }
+.shame-stamp { position: absolute; top: 10px; right: 10px; transform: rotate(-8deg); border: 3px solid #EF4444; color: #FCA5A5; background: rgba(7, 11, 20, 0.72); font-family: "Space Grotesk", sans-serif; font-weight: 700; letter-spacing: 1.5px; font-size: 14px; padding: 3px 8px; border-radius: 6px; }
+.shame-img:not(.shame-ph) .shame-stamp { display: none; }
+.shame-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; }
+.shame-body h3 { margin: 0; font-size: 20px; color: #fff; font-family: "Space Grotesk", sans-serif; }
+.shame-meta { font-family: "JetBrains Mono", monospace; font-size: 12px; color: #FCA5A5; }
+.shame-reason { margin: 0; color: #E5E7EB; font-size: 15px; line-height: 1.4; }
+.shame-added { color: var(--muted); font-size: 12px; }
+.shame-muted { color: var(--muted); }

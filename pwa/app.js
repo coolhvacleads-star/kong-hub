@@ -9855,6 +9855,17 @@ function shameEl(tag, cls, text) {
   if (text != null) n.textContent = text;
   return n;
 }
+function shameSetSrc(img, src) {
+  // Image files pushed through the text-only GitHub tool land as base64 text; decode those, use real JPEGs as-is.
+  img.src = src;
+  fetch(src, { cache: "no-store" }).then(res => res.ok ? res.arrayBuffer() : null).then(buf => {
+    if (!buf) return;
+    const b = new Uint8Array(buf);
+    if (b[0] === 0xFF && b[1] === 0xD8) return;
+    const txt = new TextDecoder().decode(b).trim();
+    if (/^\/9j\//.test(txt) || /^iVBOR/.test(txt)) img.src = (txt.startsWith("iVBOR") ? "data:image/png;base64," : "data:image/jpeg;base64,") + txt;
+  }).catch(() => {});
+}
 function renderShame(app) {
   shameEnsure();
   const wrap = shameEl("section", "shame");
@@ -9872,7 +9883,7 @@ function renderShame(app) {
     if (e.image) {
       const fig = shameEl("div", "shame-img");
       const img = document.createElement("img");
-      img.src = e.image;
+      shameSetSrc(img, e.image);
       img.alt = e.name + " \u00b7 Hall of Shame";
       img.loading = "lazy";
       img.decoding = "async";

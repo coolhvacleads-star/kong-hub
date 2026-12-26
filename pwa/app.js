@@ -3163,6 +3163,7 @@ function renderNotes(app) {
 }
 
 function render() {
+  wrcTabWatch(); // War Room shout: once per entry into the War Room tab.
   if (typeof closeAllTips === "function") closeAllTips();
   setTimeout(updateBackBtn, 0);
   const reviewWeek = state.review && state.review.week ? state.review.week : "";
@@ -9366,6 +9367,46 @@ function wrcShout(btn) {
   }
 }
 
+// War Room sound autoplay (Nick, 12/26): the shout plays once every time the War Room tab is opened
+// (nav tab, Home cards, Back). render() runs synchronously inside the tap, so play() starts inside the
+// iPhone/iPad user gesture. Background rerenders and data refreshes stay on the same tab and never replay.
+let wrcSeenTab = null;
+let wrcRetryArmed = false;
+function wrcTabWatch() {
+  const prev = wrcSeenTab;
+  wrcSeenTab = state.tab;
+  if (state.tab === "warroom" && prev !== "warroom") wrcAutoShout();
+  else if (state.tab !== "warroom") wrcRetryArmed = false;
+}
+function wrcAutoShout() {
+  try {
+    if (!state.wrcAudio) {
+      state.wrcAudio = new Audio(WRC_SHOUT);
+      state.wrcAudio.preload = "auto";
+    }
+    const a = state.wrcAudio;
+    try { a.pause(); } catch (e) {}
+    try { a.currentTime = 0; } catch (e) {}
+    const pr = a.play();
+    window.__wrcAutoPlays = (window.__wrcAutoPlays || 0) + 1;
+    if (pr && pr.catch) pr.catch(() => wrcArmRetry());
+  } catch (e) { wrcArmRetry(); }
+}
+// Opened straight into the War Room with no tap yet (autoplay blocked): play on the first touch instead.
+function wrcArmRetry() {
+  if (wrcRetryArmed || state.tab !== "warroom") return;
+  wrcRetryArmed = true;
+  const evs = ["pointerdown", "touchend", "click", "keydown"];
+  const off = () => evs.forEach(t => document.removeEventListener(t, go, true));
+  function go() {
+    if (!wrcRetryArmed) return;
+    wrcRetryArmed = false;
+    off();
+    if (state.tab === "warroom") wrcAutoShout();
+  }
+  evs.forEach(t => document.addEventListener(t, go, true));
+}
+
 function wrcSection() {
   const wrap = wrcEl("section", "wrc");
   wrap.id = "wrc-consensus";
@@ -9389,10 +9430,6 @@ function wrcSection() {
   wrap.append(hero);
 
   const bar = wrcEl("div", "wrc-bar");
-  const shout = wrcEl("button", "wrc-play", "\ud83d\udd0a Tap to hear it");
-  shout.type = "button";
-  shout.onclick = () => wrcShout(shout);
-  bar.append(shout);
   bar.append(wrcEl("span", "wrc-next", "Next drop: Thursdays 6:00 PM CT"));
   wrap.append(bar);
 

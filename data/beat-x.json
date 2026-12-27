@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-27T00:59:38Z",
-  "updated_ct": "Sat 6:59 PM CT",
+  "generated_at": "2026-12-27T16:14:23Z",
+  "updated_ct": "Sun 10:14 AM CT",
   "timezone": "America/Chicago",
   "source": "session_compiler",
   "note": "Compiled outside the GitHub Action from beat-writer posts (last 48 hours). The Action will replace this file automatically if an X_BEARER_TOKEN repo secret is added.",
@@ -64,6 +64,50 @@
       }
     ],
     "BAL": [
+      {
+        "handle": "jeffzrebiec",
+        "name": "Jeff Zrebiec",
+        "text": "Inactives due in an hour. Ravens will have seven scratches. S Jaylinn Hawkins (back) and CB Nate Wiggins (concussion) have already been declared out, so Ravens will need five more inactives.",
+        "published_at": "2026-12-27T15:29:42.000Z",
+        "url": "https://x.com/jeffzrebiec/status/2137209315798720839",
+        "players": [
+          "Jaylinn Hawkins",
+          "Nate Wiggins"
+        ],
+        "impact": "-1 Ravens secondary thin: Hawkins and Wiggins out.",
+        "score": -1,
+        "published_ct": "Sun 9:29 AM CT"
+      },
+      {
+        "handle": "jamisonhensley",
+        "name": "Jamison Hensley",
+        "text": "Pro Bowl safety Kyle Hamilton (groin) and CB Marlon Humphrey (concussion) are set to play today vs Browns, per @MikeGarafolo and @RapSheet.\n\nThe Ravens secondary is banged up and will be without CB Nate Wiggins (concussion) and S Jaylinn Hawkins (back). https://t.co/DoB2O2LQ0Y",
+        "published_at": "2026-12-27T14:12:53.000Z",
+        "url": "https://x.com/jamisonhensley/status/2137189981206786345",
+        "players": [
+          "Kyle Hamilton",
+          "Marlon Humphrey",
+          "Nate Wiggins",
+          "Jaylinn Hawkins"
+        ],
+        "impact": "+1 Hamilton and Humphrey set to play vs CLE; Wiggins and Hawkins out.",
+        "score": 1,
+        "published_ct": "Sun 8:12 AM CT"
+      },
+      {
+        "handle": "AdamSchefter",
+        "name": "Adam Schefter",
+        "text": "With three games remaining and Baltimore eliminated from the playoffs, sources around the league do not expect the Ravens to play Lamar Jackson again this season. https://t.co/ic7N9cZ6oA",
+        "published_at": "2026-12-27T12:51:54.000Z",
+        "url": "https://x.com/AdamSchefter/status/2137169603881206023",
+        "players": [
+          "Lamar Jackson",
+          "Tyler Huntley"
+        ],
+        "impact": "-3 Lamar not expected to play again this season; Huntley stays QB.",
+        "score": -3,
+        "published_ct": "Sun 6:51 AM CT"
+      },
       {
         "handle": "jamisonhensley",
         "name": "Jamison Hensley",
@@ -154,6 +198,37 @@
         "published_ct": "Fri 2:31 PM CT"
       }
     ],
+    "CHI": [
+      {
+        "handle": "RapSheet",
+        "name": "Ian Rapoport",
+        "text": "Sources: #Bears RB Kyle Monangai’s ACL is intact and there is no meniscus damage. The MRI and additional opinions revealed an MCL sprain. Best-case scenario for Chicago. \n\nThe injury was a result of #Packers LB Zaire Franklin grabbing his ankle after the play. https://t.co/iPAnkp8bGb",
+        "published_at": "2026-12-27T14:23:13.000Z",
+        "url": "https://x.com/RapSheet/status/2137192583315206317",
+        "players": [
+          "Kyle Monangai",
+          "D'Andre Swift"
+        ],
+        "impact": "-2 Monangai MCL sprain, ACL intact; return TBD. Swift's workload up.",
+        "score": -2,
+        "published_ct": "Sun 8:23 AM CT"
+      }
+    ],
+    "CIN": [
+      {
+        "handle": "RapSheet",
+        "name": "Ian Rapoport",
+        "text": "From NFL GameDay Morning: #Bengals QB Joe Burrow needs to play through his ribs injury on another short week, plus #Bucs RB Bucky Irving has played his last down in Tampa. https://t.co/ZgwUMmSTQh",
+        "published_at": "2026-12-27T14:52:06.000Z",
+        "url": "https://x.com/RapSheet/status/2137199852945567948",
+        "players": [
+          "Joe Burrow"
+        ],
+        "impact": "-1 Burrow playing through rib injury on a short week.",
+        "score": -1,
+        "published_ct": "Sun 8:52 AM CT"
+      }
+    ],
     "CLE": [
       {
         "handle": "ScottPetrak",
@@ -218,6 +293,19 @@
       }
     ],
     "DET": [
+      {
+        "handle": "RapSheet",
+        "name": "Ian Rapoport",
+        "text": "Sources: #Lions LT Penei Sewell needs knee surgery — but he wants to return this season regardless. \n\nStory with @MikeGarafolo on Sewell’s fight to return to the field: https://t.co/kADqSDubE2\n\nhttps://t.co/kADqSDubE2",
+        "published_at": "2026-12-27T13:08:25.000Z",
+        "url": "https://x.com/RapSheet/status/2137173758435893449",
+        "players": [
+          "Penei Sewell"
+        ],
+        "impact": "-1 Sewell needs knee surgery; wants to return this season.",
+        "score": -1,
+        "published_ct": "Sun 7:08 AM CT"
+      },
       {
         "handle": "AdamSchefter",
         "name": "Adam Schefter",
@@ -346,6 +434,19 @@
     ],
     "MIN": [
       {
+        "handle": "BenGoessling",
+        "name": "Ben Goessling",
+        "text": "Tackle Ryan Van Demark is questionable to return with a knee injury, the Vikings announced.",
+        "published_at": "2026-12-27T01:31:35.000Z",
+        "url": "https://x.com/BenGoessling/status/2136998392899285243",
+        "players": [
+          "Ryan Van Demark"
+        ],
+        "impact": "-1 RT Van Demark knee injury vs WSH.",
+        "score": -1,
+        "published_ct": "Sat 7:31 PM CT"
+      },
+      {
         "handle": "SeifertESPN",
         "name": "Kevin Seifert",
         "text": "Vikings Week 16 inactives: QB Max Brosmer, LB Kyle Van Noy, CB James Pierre, LB Kenny Dyson, LB Josh Ross, WR Jeshaun Jones. Carson Wentz is the emergency QB.",
@@ -366,6 +467,32 @@
       }
     ],
     "NE": [
+      {
+        "handle": "RapSheet",
+        "name": "Ian Rapoport",
+        "text": "#Patriots RB Rhamondre Stevenson is expected to play today, despite a knee injury. He was listed as questionable.",
+        "published_at": "2026-12-27T15:26:09.000Z",
+        "url": "https://x.com/RapSheet/status/2137208419262320647",
+        "players": [
+          "Rhamondre Stevenson"
+        ],
+        "impact": "+2 Stevenson expected to play through knee; lead RB with Henderson out.",
+        "score": 2,
+        "published_ct": "Sun 9:26 AM CT"
+      },
+      {
+        "handle": "MikeReiss",
+        "name": "Mike Reiss",
+        "text": "CB Christian Gonzalez, who was added to the injury report Saturday (illness), arrives at MetLife Stadium. https://t.co/ZQ8fcKXiwU",
+        "published_at": "2026-12-27T15:02:12.000Z",
+        "url": "https://x.com/MikeReiss/status/2137202395050594623",
+        "players": [
+          "Christian Gonzalez"
+        ],
+        "impact": "0 CB Gonzalez (illness) arrived at MetLife.",
+        "score": 0,
+        "published_ct": "Sun 9:02 AM CT"
+      },
       {
         "handle": "MikeReiss",
         "name": "Mike Reiss",
@@ -466,6 +593,19 @@
       {
         "handle": "RichCimini",
         "name": "Rich Cimini",
+        "text": "David Bailey, listed as questionable with a hamstring injury, is warming up under the supervision of a member of the conditioning staff. #Jets",
+        "published_at": "2026-12-27T16:10:50.000Z",
+        "url": "https://x.com/RichCimini/status/2137219666707886565",
+        "players": [
+          "David Bailey"
+        ],
+        "impact": "0 Edge Bailey (hamstring, questionable) testing in warmups.",
+        "score": 0,
+        "published_ct": "Sun 10:10 AM CT"
+      },
+      {
+        "handle": "RichCimini",
+        "name": "Rich Cimini",
         "text": "Jets injury update: LG Dylan Parham (knee) has been downgraded to doubtful for tomorrow. Jordan Meredith likely to start at LG, with Kohl Levao elevated the the practice squad. #Jets",
         "published_at": "2026-12-26T21:08:12.000Z",
         "url": "https://x.com/RichCimini/status/2136932112397701427",
@@ -493,6 +633,19 @@
       }
     ],
     "PIT": [
+      {
+        "handle": "AdamSchefter",
+        "name": "Adam Schefter",
+        "text": "Steelers starting QB Will Howard will make not only his first NFL start today, but he also will play his first NFL regular-season snap. The Steelers are hoping that Howard will be hoping to upgrade an offense that, since Week 12, has only three offensive touchdowns, the fewest in the NFL during that span.",
+        "published_at": "2026-12-27T14:12:17.000Z",
+        "url": "https://x.com/AdamSchefter/status/2137189831788650987",
+        "players": [
+          "Will Howard"
+        ],
+        "impact": "-1 Will Howard makes first NFL start vs CAR.",
+        "score": -1,
+        "published_ct": "Sun 8:12 AM CT"
+      },
       {
         "handle": "bepryor",
         "name": "Brooke Pryor",
@@ -587,6 +740,19 @@
     ],
     "TB": [
       {
+        "handle": "AdamSchefter",
+        "name": "Adam Schefter",
+        "text": "Buccaneers RB Bucky Irving is not expected to play again this season, per league sources.\n\nhttps://t.co/8FOTCHIFAs",
+        "published_at": "2026-12-27T12:00:55.000Z",
+        "url": "https://x.com/AdamSchefter/status/2137156773295403173",
+        "players": [
+          "Bucky Irving"
+        ],
+        "impact": "-3 Irving not expected to play again this season.",
+        "score": -3,
+        "published_ct": "Sun 6:00 AM CT"
+      },
+      {
         "handle": "gregauman",
         "name": "Greg Auman",
         "text": "Final injury report for Bucs and Falcons. Antoine Winfield misses a sixth straight game. Bijan Robinson and Drake London ruled out for the Falcons. https://t.co/zHsKwBy7Ma",
@@ -660,6 +826,20 @@
       }
     ],
     "WSH": [
+      {
+        "handle": "john_keim",
+        "name": "John Keim",
+        "text": "Sam Cosmi down on the field. Allegretti entering the game.\n\nCosmi has gone through a LOT to play with that sprained ankle.",
+        "published_at": "2026-12-27T02:15:58.000Z",
+        "url": "https://x.com/john_keim/status/2137009563518087273",
+        "players": [
+          "Sam Cosmi",
+          "Nick Allegretti"
+        ],
+        "impact": "-1 RG Cosmi (ankle) went down vs MIN; Allegretti in.",
+        "score": -1,
+        "published_ct": "Sat 8:15 PM CT"
+      },
       {
         "handle": "john_keim",
         "name": "John Keim",

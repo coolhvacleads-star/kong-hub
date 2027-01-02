@@ -1,0 +1,1096 @@
+{
+ "ready": true,
+ "season": 2026,
+ "week": "10-17",
+ "held_out": true,
+ "method": "walk-forward: weights fit on earlier weeks only, then the next week scored; repeated for every week",
+ "training_weeks": [
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17
+ ],
+ "plain_sim": {
+  "n": 3053,
+  "wins": 1574,
+  "losses": 1479,
+  "hit": 0.516,
+  "hit_shrunk": 0.5151,
+  "units": -142.97,
+  "roi": -0.047,
+  "clv_n": 3000,
+  "clv": -3.11,
+  "clv_beat_pct": 0.18,
+  "brier": 0.2652,
+  "brier_n": 3443
+ },
+ "old_war_room": {
+  "n": 50,
+  "wins": 22,
+  "losses": 28,
+  "hit": 0.44,
+  "hit_shrunk": 0.48,
+  "units": -7.34,
+  "roi": -0.147,
+  "clv_n": 49,
+  "clv": 0.8,
+  "clv_beat_pct": 0.469,
+  "brier": 0.2474,
+  "brier_n": 3443
+ },
+ "war_room": {
+  "n": 50,
+  "wins": 22,
+  "losses": 28,
+  "hit": 0.44,
+  "hit_shrunk": 0.48,
+  "units": -7.34,
+  "roi": -0.147,
+  "clv_n": 49,
+  "clv": 0.96,
+  "clv_beat_pct": 0.469,
+  "brier": 0.2474,
+  "brier_n": 3443
+ },
+ "war_room_equal_weights": {
+  "n": 50,
+  "wins": 22,
+  "losses": 28,
+  "hit": 0.44,
+  "hit_shrunk": 0.48,
+  "units": -7.34,
+  "roi": -0.147,
+  "clv_n": 49,
+  "clv": 0.8,
+  "clv_beat_pct": 0.469,
+  "brier": 0.2474,
+  "brier_n": 3443
+ },
+ "by_week": {
+  "10": {
+   "plain_sim": {
+    "n": 0,
+    "wins": 0,
+    "losses": 0,
+    "hit": null,
+    "hit_shrunk": null,
+    "units": 0.0,
+    "roi": null,
+    "clv_n": 0,
+    "clv": null,
+    "clv_beat_pct": null,
+    "brier": 0.2585,
+    "brier_n": 390
+   },
+   "war_room": {
+    "n": 0,
+    "wins": 0,
+    "losses": 0,
+    "hit": null,
+    "hit_shrunk": null,
+    "units": 0.0,
+    "roi": null,
+    "clv_n": 0,
+    "clv": null,
+    "clv_beat_pct": null,
+    "brier": 0.2525,
+    "brier_n": 390
+   },
+   "war_room_equal": {
+    "n": 0,
+    "wins": 0,
+    "losses": 0,
+    "hit": null,
+    "hit_shrunk": null,
+    "units": 0.0,
+    "roi": null,
+    "clv_n": 0,
+    "clv": null,
+    "clv_beat_pct": null,
+    "brier": 0.2525,
+    "brier_n": 390
+   },
+   "trained_on": [
+    9
+   ]
+  },
+  "11": {
+   "plain_sim": {
+    "n": 362,
+    "wins": 186,
+    "losses": 176,
+    "hit": 0.514,
+    "hit_shrunk": 0.5108,
+    "units": -13.28,
+    "roi": -0.037,
+    "clv_n": 362,
+    "clv": -3.05,
+    "clv_beat_pct": 0.083,
+    "brier": 0.2556,
+    "brier_n": 362
+   },
+   "war_room": {
+    "n": 8,
+    "wins": 4,
+    "losses": 4,
+    "hit": 0.5,
+    "hit_shrunk": 0.5,
+    "units": -0.22,
+    "roi": -0.027,
+    "clv_n": 8,
+    "clv": -1.81,
+    "clv_beat_pct": 0.25,
+    "brier": 0.2484,
+    "brier_n": 362
+   },
+   "war_room_equal": {
+    "n": 8,
+    "wins": 4,
+    "losses": 4,
+    "hit": 0.5,
+    "hit_shrunk": 0.5,
+    "units": -0.22,
+    "roi": -0.027,
+    "clv_n": 8,
+    "clv": -1.81,
+    "clv_beat_pct": 0.25,
+    "brier": 0.2484,
+    "brier_n": 362
+   },
+   "trained_on": [
+    9,
+    10
+   ]
+  },
+  "12": {
+   "plain_sim": {
+    "n": 487,
+    "wins": 246,
+    "losses": 241,
+    "hit": 0.505,
+    "hit_shrunk": 0.5043,
+    "units": -29.66,
+    "roi": -0.061,
+    "clv_n": 487,
+    "clv": -2.37,
+    "clv_beat_pct": 0.216,
+    "brier": 0.2607,
+    "brier_n": 487
+   },
+   "war_room": {
+    "n": 25,
+    "wins": 11,
+    "losses": 14,
+    "hit": 0.44,
+    "hit_shrunk": 0.488,
+    "units": -3.71,
+    "roi": -0.148,
+    "clv_n": 25,
+    "clv": 1.97,
+    "clv_beat_pct": 0.6,
+    "brier": 0.2467,
+    "brier_n": 487
+   },
+   "war_room_equal": {
+    "n": 24,
+    "wins": 11,
+    "losses": 13,
+    "hit": 0.458,
+    "hit_shrunk": 0.4919,
+    "units": -2.71,
+    "roi": -0.113,
+    "clv_n": 24,
+    "clv": 2.13,
+    "clv_beat_pct": 0.625,
+    "brier": 0.2467,
+    "brier_n": 487
+   },
+   "trained_on": [
+    9,
+    10,
+    11
+   ]
+  },
+  "13": {
+   "plain_sim": {
+    "n": 488,
+    "wins": 267,
+    "losses": 221,
+    "hit": 0.547,
+    "hit_shrunk": 0.5391,
+    "units": 7.9,
+    "roi": 0.016,
+    "clv_n": 446,
+    "clv": -2.25,
+    "clv_beat_pct": 0.244,
+    "brier": 0.2588,
+    "brier_n": 488
+   },
+   "war_room": {
+    "n": 11,
+    "wins": 5,
+    "losses": 6,
+    "hit": 0.455,
+    "hit_shrunk": 0.4955,
+    "units": -1.22,
+    "roi": -0.111,
+    "clv_n": 11,
+    "clv": 1.98,
+    "clv_beat_pct": 0.455,
+    "brier": 0.2493,
+    "brier_n": 488
+   },
+   "war_room_equal": {
+    "n": 12,
+    "wins": 5,
+    "losses": 7,
+    "hit": 0.417,
+    "hit_shrunk": 0.4911,
+    "units": -2.22,
+    "roi": -0.185,
+    "clv_n": 12,
+    "clv": 0.99,
+    "clv_beat_pct": 0.417,
+    "brier": 0.2493,
+    "brier_n": 488
+   },
+   "trained_on": [
+    9,
+    10,
+    11,
+    12
+   ]
+  },
+  "14": {
+   "plain_sim": {
+    "n": 535,
+    "wins": 263,
+    "losses": 272,
+    "hit": 0.492,
+    "hit_shrunk": 0.4929,
+    "units": -55.97,
+    "roi": -0.105,
+    "clv_n": 527,
+    "clv": -3.82,
+    "clv_beat_pct": 0.148,
+    "brier": 0.2802,
+    "brier_n": 535
+   },
+   "war_room": {
+    "n": 3,
+    "wins": 1,
+    "losses": 2,
+    "hit": 0.333,
+    "hit_shrunk": 0.4951,
+    "units": -1.09,
+    "roi": -0.364,
+    "clv_n": 3,
+    "clv": -3.1,
+    "clv_beat_pct": 0.0,
+    "brier": 0.2457,
+    "brier_n": 535
+   },
+   "war_room_equal": {
+    "n": 3,
+    "wins": 1,
+    "losses": 2,
+    "hit": 0.333,
+    "hit_shrunk": 0.4951,
+    "units": -1.09,
+    "roi": -0.364,
+    "clv_n": 3,
+    "clv": -3.1,
+    "clv_beat_pct": 0.0,
+    "brier": 0.2457,
+    "brier_n": 535
+   },
+   "trained_on": [
+    9,
+    10,
+    11,
+    12,
+    13
+   ]
+  },
+  "15": {
+   "plain_sim": {
+    "n": 582,
+    "wins": 286,
+    "losses": 296,
+    "hit": 0.491,
+    "hit_shrunk": 0.4927,
+    "units": -55.27,
+    "roi": -0.095,
+    "clv_n": 582,
+    "clv": -3.4,
+    "clv_beat_pct": 0.189,
+    "brier": 0.273,
+    "brier_n": 582
+   },
+   "war_room": {
+    "n": 0,
+    "wins": 0,
+    "losses": 0,
+    "hit": null,
+    "hit_shrunk": null,
+    "units": 0.0,
+    "roi": null,
+    "clv_n": 0,
+    "clv": null,
+    "clv_beat_pct": null,
+    "brier": 0.2457,
+    "brier_n": 582
+   },
+   "war_room_equal": {
+    "n": 0,
+    "wins": 0,
+    "losses": 0,
+    "hit": null,
+    "hit_shrunk": null,
+    "units": 0.0,
+    "roi": null,
+    "clv_n": 0,
+    "clv": null,
+    "clv_beat_pct": null,
+    "brier": 0.2456,
+    "brier_n": 582
+   },
+   "trained_on": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ]
+  },
+  "16": {
+   "plain_sim": {
+    "n": 560,
+    "wins": 303,
+    "losses": 257,
+    "hit": 0.541,
+    "hit_shrunk": 0.5348,
+    "units": 0.57,
+    "roi": 0.001,
+    "clv_n": 559,
+    "clv": -3.41,
+    "clv_beat_pct": 0.19,
+    "brier": 0.2632,
+    "brier_n": 560
+   },
+   "war_room": {
+    "n": 2,
+    "wins": 1,
+    "losses": 1,
+    "hit": 0.5,
+    "hit_shrunk": 0.5,
+    "units": -0.1,
+    "roi": -0.05,
+    "clv_n": 2,
+    "clv": 0.02,
+    "clv_beat_pct": 0.5,
+    "brier": 0.246,
+    "brier_n": 560
+   },
+   "war_room_equal": {
+    "n": 2,
+    "wins": 1,
+    "losses": 1,
+    "hit": 0.5,
+    "hit_shrunk": 0.5,
+    "units": -0.1,
+    "roi": -0.05,
+    "clv_n": 2,
+    "clv": 0.02,
+    "clv_beat_pct": 0.5,
+    "brier": 0.2459,
+    "brier_n": 560
+   },
+   "trained_on": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "17": {
+   "plain_sim": {
+    "n": 39,
+    "wins": 23,
+    "losses": 16,
+    "hit": 0.59,
+    "hit_shrunk": 0.5252,
+    "units": 2.73,
+    "roi": 0.07,
+    "clv_n": 37,
+    "clv": -4.28,
+    "clv_beat_pct": 0.081,
+    "brier": 0.2639,
+    "brier_n": 39
+   },
+   "war_room": {
+    "n": 1,
+    "wins": 0,
+    "losses": 1,
+    "hit": 0.0,
+    "hit_shrunk": 0.495,
+    "units": -1.0,
+    "roi": -1.0,
+    "clv_n": 0,
+    "clv": null,
+    "clv_beat_pct": null,
+    "brier": 0.2438,
+    "brier_n": 39
+   },
+   "war_room_equal": {
+    "n": 1,
+    "wins": 0,
+    "losses": 1,
+    "hit": 0.0,
+    "hit_shrunk": 0.495,
+    "units": -1.0,
+    "roi": -1.0,
+    "clv_n": 0,
+    "clv": null,
+    "clv_beat_pct": null,
+    "brier": 0.2439,
+    "brier_n": 39
+   },
+   "trained_on": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ]
+  }
+ },
+ "beats_plain_sim": false,
+ "trusted": false,
+ "persona_records": {
+  "professor": {
+   "n": 1061,
+   "wins": 618,
+   "losses": 443,
+   "hit": 0.582,
+   "hit_shrunk": 0.5754,
+   "units": -28.64,
+   "roi": -0.027,
+   "clv_n": 1042,
+   "clv": -2.69,
+   "clv_beat_pct": 0.202,
+   "brier": 0.2477,
+   "brier_n": 3443
+  },
+  "alpha": {
+   "n": 1077,
+   "wins": 637,
+   "losses": 440,
+   "hit": 0.591,
+   "hit_shrunk": 0.5837,
+   "units": -15.18,
+   "roi": -0.014,
+   "clv_n": 1061,
+   "clv": -2.1,
+   "clv_beat_pct": 0.24,
+   "brier": 0.2473,
+   "brier_n": 3443
+  },
+  "actuary": {
+   "n": 937,
+   "wins": 572,
+   "losses": 365,
+   "hit": 0.61,
+   "hit_shrunk": 0.5998,
+   "units": -0.42,
+   "roi": -0.0,
+   "clv_n": 922,
+   "clv": -2.98,
+   "clv_beat_pct": 0.185,
+   "brier": 0.247,
+   "brier_n": 3443
+  },
+  "coordinator": {
+   "n": 1412,
+   "wins": 792,
+   "losses": 620,
+   "hit": 0.561,
+   "hit_shrunk": 0.5569,
+   "units": -43.19,
+   "roi": -0.031,
+   "clv_n": 1392,
+   "clv": -2.77,
+   "clv_beat_pct": 0.188,
+   "brier": 0.2483,
+   "brier_n": 3443
+  },
+  "nick_notes": {
+   "n": 457,
+   "wins": 230,
+   "losses": 227,
+   "hit": 0.503,
+   "hit_shrunk": 0.5027,
+   "units": -22.5,
+   "roi": -0.049,
+   "clv_n": 454,
+   "clv": -3.62,
+   "clv_beat_pct": 0.178,
+   "brier": 0.2507,
+   "brier_n": 3443
+  }
+ },
+ "persona_records_weeks": [
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17
+ ],
+ "war_room_picks": {
+  "personas": {
+   "nick_notes": {
+    "n": 6,
+    "wins": 2,
+    "losses": 4,
+    "hit": 0.333,
+    "hit_shrunk": 0.4906,
+    "units": -1.98,
+    "roi": -0.33,
+    "clv_n": 6,
+    "clv": -2.63,
+    "clv_beat_pct": 0.0
+   },
+   "professor": {
+    "n": 7,
+    "wins": 4,
+    "losses": 3,
+    "hit": 0.571,
+    "hit_shrunk": 0.5047,
+    "units": 0.02,
+    "roi": 0.003,
+    "clv_n": 7,
+    "clv": -2.28,
+    "clv_beat_pct": 0.143
+   },
+   "actuary": {
+    "n": 7,
+    "wins": 5,
+    "losses": 2,
+    "hit": 0.714,
+    "hit_shrunk": 0.514,
+    "units": 3.12,
+    "roi": 0.445,
+    "clv_n": 7,
+    "clv": -2.41,
+    "clv_beat_pct": 0.143
+   },
+   "alpha": {
+    "n": 7,
+    "wins": 2,
+    "losses": 5,
+    "hit": 0.286,
+    "hit_shrunk": 0.486,
+    "units": -3.15,
+    "roi": -0.45,
+    "clv_n": 7,
+    "clv": -2.22,
+    "clv_beat_pct": 0.143
+   },
+   "coordinator": {
+    "n": 6,
+    "wins": 5,
+    "losses": 1,
+    "hit": 0.833,
+    "hit_shrunk": 0.5189,
+    "units": 3.29,
+    "roi": 0.548,
+    "clv_n": 6,
+    "clv": -2.4,
+    "clv_beat_pct": 0.167
+   }
+  },
+  "all_persona_picks": {
+   "n": 33,
+   "wins": 18,
+   "losses": 15,
+   "hit": 0.545,
+   "hit_shrunk": 0.5113,
+   "units": 1.29,
+   "roi": 0.039,
+   "clv_n": 33,
+   "clv": -2.38,
+   "clv_beat_pct": 0.121
+  },
+  "bet_of_the_night": {
+   "n": 57,
+   "wins": 19,
+   "losses": 38,
+   "hit": 0.333,
+   "hit_shrunk": 0.4395,
+   "units": -8.24,
+   "roi": -0.145,
+   "clv_n": 51,
+   "clv": -1.14,
+   "clv_beat_pct": 0.235
+  },
+  "picks": [
+   {
+    "week": 11,
+    "persona": "nick_notes",
+    "pick": "Dohnte Meyers receptions over 2.5",
+    "price": 140,
+    "result": "loss",
+    "clv_pts": -1.65
+   },
+   {
+    "week": 11,
+    "persona": "professor",
+    "pick": "Ja'Marr Chase receptions under 8.5",
+    "price": -127,
+    "result": "win",
+    "clv_pts": -2.85
+   },
+   {
+    "week": 11,
+    "persona": "actuary",
+    "pick": "Stefon Diggs receptions under 4.5",
+    "price": 113,
+    "result": "win",
+    "clv_pts": -3.55
+   },
+   {
+    "week": 11,
+    "persona": "alpha",
+    "pick": "Mike Gesicki receptions under 2.5",
+    "price": -123,
+    "result": "loss",
+    "clv_pts": -3.19
+   },
+   {
+    "week": 11,
+    "persona": "coordinator",
+    "pick": "Stefon Diggs rec_yds under 55.5",
+    "price": -114,
+    "result": "win",
+    "clv_pts": -2.85
+   },
+   {
+    "week": 12,
+    "persona": "actuary",
+    "pick": "Bucky Irving receptions under 2.5",
+    "price": 120,
+    "result": "win",
+    "clv_pts": -5.23
+   },
+   {
+    "week": 12,
+    "persona": "alpha",
+    "pick": "Cade Otton receptions under 2.5",
+    "price": 110,
+    "result": "loss",
+    "clv_pts": 1.34
+   },
+   {
+    "week": 12,
+    "persona": "professor",
+    "pick": "Emeka Egbuka receptions under 3.5",
+    "price": -117,
+    "result": "loss",
+    "clv_pts": -3.18
+   },
+   {
+    "week": 12,
+    "persona": "coordinator",
+    "pick": "Darren Waller receptions under 2.5",
+    "price": -120,
+    "result": "win",
+    "clv_pts": -3.09
+   },
+   {
+    "week": 12,
+    "persona": "nick_notes",
+    "pick": "Bucky Irving rush_yds over 84.5",
+    "price": -110,
+    "result": "win",
+    "clv_pts": -2.8
+   },
+   {
+    "week": 13,
+    "persona": "professor",
+    "pick": "Rashid Shaheed receptions under 2.5",
+    "price": -172,
+    "result": "win",
+    "clv_pts": -3.56
+   },
+   {
+    "week": 13,
+    "persona": "nick_notes",
+    "pick": "Javonte Williams anytime_td yes 0.5",
+    "price": -130,
+    "result": "loss",
+    "clv_pts": -1.55
+   },
+   {
+    "week": 13,
+    "persona": "alpha",
+    "pick": "Sam Darnold completions under 20.5",
+    "price": -106,
+    "result": "win",
+    "clv_pts": -2.82
+   },
+   {
+    "week": 13,
+    "persona": "coordinator",
+    "pick": "Sam Darnold pass_yds under 245.5",
+    "price": -113,
+    "result": "win",
+    "clv_pts": -3.05
+   },
+   {
+    "week": 13,
+    "persona": "actuary",
+    "pick": "Jaxon Smith-Njigba receptions under 7.5",
+    "price": 110,
+    "result": "win",
+    "clv_pts": -2.68
+   },
+   {
+    "week": 14,
+    "persona": "nick_notes",
+    "pick": "Amon-Ra St. Brown receptions over 7.5",
+    "price": 111,
+    "result": "win",
+    "clv_pts": -0.79
+   },
+   {
+    "week": 14,
+    "persona": "alpha",
+    "pick": "Jaylen Warren receptions under 2.5",
+    "price": -107,
+    "result": "loss",
+    "clv_pts": -3.24
+   },
+   {
+    "week": 14,
+    "persona": "professor",
+    "pick": "Germie Bernard receptions under 2.5",
+    "price": -139,
+    "result": "loss",
+    "clv_pts": -3.3
+   },
+   {
+    "week": 14,
+    "persona": "actuary",
+    "pick": "Rico Dowdle rush_yds under 29.5",
+    "price": -113,
+    "result": "win",
+    "clv_pts": -3.05
+   },
+   {
+    "week": 14,
+    "persona": "coordinator",
+    "pick": "DK Metcalf receptions under 3.5",
+    "price": -132,
+    "result": "win",
+    "clv_pts": -3.67
+   },
+   {
+    "week": 15,
+    "persona": "professor",
+    "pick": "Patrick Mahomes completions under 20.5",
+    "price": -107,
+    "result": "win",
+    "clv_pts": 0.28
+   },
+   {
+    "week": 15,
+    "persona": "nick_notes",
+    "pick": "Rashee Rice receptions over 3.5",
+    "price": 102,
+    "result": "loss",
+    "clv_pts": -6.24
+   },
+   {
+    "week": 15,
+    "persona": "coordinator",
+    "pick": "Patrick Mahomes completions under 20.5",
+    "price": -107,
+    "result": "win",
+    "clv_pts": 0.28
+   },
+   {
+    "week": 15,
+    "persona": "actuary",
+    "pick": "Patrick Mahomes pass_td under 1.5",
+    "price": -125,
+    "result": "win",
+    "clv_pts": -3.91
+   },
+   {
+    "week": 15,
+    "persona": "alpha",
+    "pick": "Hunter Henry rec_yds over 26.5",
+    "price": -110,
+    "result": "win",
+    "clv_pts": -2.59
+   },
+   {
+    "week": 16,
+    "persona": "actuary",
+    "pick": "Jameson Williams anytime_td yes 0.5",
+    "price": 100,
+    "result": "loss",
+    "clv_pts": -0.99
+   },
+   {
+    "week": 16,
+    "persona": "alpha",
+    "pick": "Jared Goff completions under 22.5",
+    "price": -114,
+    "result": "loss",
+    "clv_pts": -2.02
+   },
+   {
+    "week": 16,
+    "persona": "professor",
+    "pick": "Amon-Ra St. Brown anytime_td yes 0.5",
+    "price": -130,
+    "result": "loss",
+    "clv_pts": -2.43
+   },
+   {
+    "week": 16,
+    "persona": "coordinator",
+    "pick": "Jared Goff completions under 22.5",
+    "price": -114,
+    "result": "loss",
+    "clv_pts": -2.02
+   },
+   {
+    "week": 16,
+    "persona": "nick_notes",
+    "pick": "Cam Skattebo anytime_td yes 0.5",
+    "price": 130,
+    "result": "loss",
+    "clv_pts": -2.76
+   },
+   {
+    "week": 17,
+    "persona": "professor",
+    "pick": "Ja'Marr Chase anytime_td yes 0.5",
+    "price": -140,
+    "result": "win",
+    "clv_pts": -0.92
+   },
+   {
+    "week": 17,
+    "persona": "actuary",
+    "pick": "Tee Higgins anytime_td yes 0.5",
+    "price": 110,
+    "result": "loss",
+    "clv_pts": 2.51
+   },
+   {
+    "week": 17,
+    "persona": "alpha",
+    "pick": "Joe Burrow completions under 24.5",
+    "price": -113,
+    "result": "loss",
+    "clv_pts": -3.05
+   }
+  ]
+ },
+ "weights": {
+  "completions": {
+   "professor": 0.2496,
+   "alpha": 0.2542,
+   "actuary": 0.2483,
+   "coordinator": 0.2479
+  },
+  "pass_td": {
+   "professor": 0.2457,
+   "alpha": 0.2521,
+   "actuary": 0.2403,
+   "coordinator": 0.2619
+  },
+  "pass_yds": {
+   "professor": 0.2445,
+   "alpha": 0.2557,
+   "actuary": 0.2639,
+   "coordinator": 0.2359
+  },
+  "rec_yds": {
+   "professor": 0.2441,
+   "alpha": 0.2873,
+   "actuary": 0.281,
+   "coordinator": 0.1877
+  },
+  "receptions": {
+   "professor": 0.242,
+   "alpha": 0.2468,
+   "actuary": 0.2938,
+   "coordinator": 0.2174
+  },
+  "rush_yds": {
+   "professor": 0.2441,
+   "alpha": 0.2499,
+   "actuary": 0.2977,
+   "coordinator": 0.2084
+  }
+ },
+ "note": "Held out Weeks 10-17 walk-forward: the War Room did NOT beat the plain sim on ROI (-14.7% vs -4.7%). Not trusted yet. Small sample (50 War Room bets); treat it as noise until it clears 200. War Room CLV +0.96 pts on 49 bets (first pre-kick capture vs the kickoff capture).",
+ "parlays": {
+  "season": 2026,
+  "week": 9,
+  "held_out": true,
+  "draws": 800,
+  "desk": {
+   "n": 1,
+   "wins": 0,
+   "losses": 1,
+   "units": -0.15,
+   "roi": -0.15
+  },
+  "naive_stack": {
+   "n": 2,
+   "wins": 0,
+   "losses": 2,
+   "units": -0.02,
+   "roi": -0.01
+  },
+  "tickets": [
+   {
+    "hit": false,
+    "stake": 0.15,
+    "units": -0.15,
+    "joint_p": 0.3713,
+    "label": "Michael Wilson over receptions / Trey McBride over rec_yds",
+    "ev": 0.3811
+   }
+  ],
+  "calibration": [
+   {
+    "bucket": "0.20-0.30",
+    "n": 1,
+    "predicted": 0.244,
+    "actual": 1.0
+   },
+   {
+    "bucket": "0.30-0.40",
+    "n": 2,
+    "predicted": 0.374,
+    "actual": 0.0
+   },
+   {
+    "bucket": "0.40-0.50",
+    "n": 0,
+    "predicted": null,
+    "actual": null
+   },
+   {
+    "bucket": "0.50-1.00",
+    "n": 0,
+    "predicted": null,
+    "actual": null
+   }
+  ],
+  "beats_naive": false,
+  "note": "Week 9 is held out. The desk put up 0-1 for -0.15u across 1 ticket(s). The naive stack was 0-2 for -0.02u. Too few tickets to call a winner.",
+  "correlation": [
+   {
+    "pair": "qb_wr1_yds",
+    "empirical": 0.498,
+    "sim": 0.493,
+    "gap": -0.005
+   },
+   {
+    "pair": "qb_wr1_rec",
+    "empirical": 0.404,
+    "sim": 0.431,
+    "gap": 0.027
+   },
+   {
+    "pair": "qb_wr2_yds",
+    "empirical": 0.433,
+    "sim": 0.458,
+    "gap": 0.025
+   },
+   {
+    "pair": "qb_wr2_rec",
+    "empirical": 0.339,
+    "sim": 0.299,
+    "gap": -0.04
+   },
+   {
+    "pair": "qb_te_yds",
+    "empirical": 0.353,
+    "sim": 0.351,
+    "gap": -0.002
+   },
+   {
+    "pair": "qb_te_rec",
+    "empirical": 0.284,
+    "sim": 0.267,
+    "gap": -0.017
+   },
+   {
+    "pair": "qb_rb_rush",
+    "empirical": -0.09,
+    "sim": -0.059,
+    "gap": 0.031
+   },
+   {
+    "pair": "opp_qb",
+    "empirical": 0.146,
+    "sim": 0.179,
+    "gap": 0.033
+   },
+   {
+    "pair": "wr_wr_yds",
+    "empirical": 0.037,
+    "sim": 0.021,
+    "gap": -0.016
+   },
+   {
+    "pair": "wr_wr_rec",
+    "empirical": 0.078,
+    "sim": 0.049,
+    "gap": -0.029
+   },
+   {
+    "pair": "same_rec_yds",
+    "empirical": 0.777,
+    "sim": 0.766,
+    "gap": -0.011
+   },
+   {
+    "pair": "rb_margin",
+    "empirical": 0.314,
+    "sim": 0.32,
+    "gap": 0.006
+   },
+   {
+    "pair": "qb_margin",
+    "empirical": 0.184,
+    "sim": 0.204,
+    "gap": 0.02
+   }
+  ],
+  "weeks_6_8": "No priced board for weeks 6-8 is on disk, so those parlays were not graded."
+ }
+}
